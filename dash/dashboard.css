@@ -3911,3 +3911,38 @@ body.sheet-open{overflow:hidden}
   .bud-kpi-value{font-size:19px}
   .bud-chart{height:110px}
 }
+
+/* ── パイプライン (control-plane.js) ── one raised card per business pipeline above the office.
+   The toggle hides whichever view is off; the office's draw loop stops while it is hidden. */
+.cp-bar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.cp-toggle{display:flex;gap:4px;background:var(--bg);box-shadow:var(--d-well);border-radius:12px;padding:4px}
+.cp-toggle button{border:0;background:transparent;color:var(--m);font:inherit;font-size:12px;padding:6px 14px;border-radius:9px;cursor:pointer}
+.cp-toggle button.on{background:var(--bg);box-shadow:var(--d-raise);color:var(--acc);font-weight:700}
+.cp-refresh{margin-left:auto;border:0;background:var(--bg);box-shadow:var(--d-raise);color:var(--m);font:inherit;font-size:12px;padding:6px 12px;border-radius:12px;cursor:pointer}
+.bud-notice .cp-refresh{margin-left:8px}
+#page-overview.cp-office #cp-body,#page-overview:not(.cp-office) #hachi-office{display:none}
+.cp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px;align-items:start}
+.cp-card{background:var(--bg);box-shadow:var(--sh);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.cp-card.is-off{opacity:.7}
+.cp-hd{display:flex;align-items:center;gap:8px}
+.cp-hd b{font-size:14px;color:var(--txt)}
+.cp-pill{margin-left:auto;font-size:11px;font-weight:700;padding:2px 10px;border-radius:99px;box-shadow:var(--sh-in);color:var(--m)}
+.cp-pill.is-ok{color:var(--grn)}
+.cp-pill.is-bad{color:var(--red)}
+.cp-cadence{font-size:11px;color:var(--m);line-height:1.5}
+.cp-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.cp-stats div{min-width:0}
+.cp-stats dt{font-size:10px;color:var(--m)}
+.cp-stats dd{margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
+.cp-stats dd small{font-size:11px;font-weight:600;color:var(--m)}
+.cp-stats dd.is-bad{color:var(--red)}
+.cp-err{font-size:11px;line-height:1.5;color:var(--red);background:var(--bg);box-shadow:var(--sh-in);border-radius:12px;padding:8px 10px;overflow-wrap:anywhere;max-height:4.5em;overflow:hidden}
+.cp-more summary{font-size:12px;color:var(--acc);cursor:pointer;padding:2px 0}
+.cp-sub{font-size:10px;color:var(--m);margin:8px 0 4px}
+.cp-list{list-style:none;margin:0;padding:0}
+.cp-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--m2) 22%,transparent)}
+.cp-row:first-child{border-top:0}
+.cp-row.is-off{color:var(--m)}
+.cp-row-meta{color:var(--m);text-align:right;min-width:0;overflow-wrap:anywhere}
+.cp-row-meta em{font-style:normal;color:var(--yel)}
+.cp-foot{font-size:11px;color:var(--m);margin:12px 0 16px;line-height:1.6}

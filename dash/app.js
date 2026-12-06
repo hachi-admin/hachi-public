@@ -472,6 +472,7 @@ function _renderDestSub(dest, pageId) {
 // Per-page lazy initialisation, unchanged in behaviour — just moved out of navTo so the
 // destination logic above stays readable.
 /* global _loadBudget, _loadNoteImport */ // dash/budget.js, loaded before this file
+/* global _loadPipelines */ // dash/control-plane.js, loaded before this file
 function _initPage(pageId) {
   if (pageId === 'analytics') { _initCharts(); _loadAnalytics(); }
   if (pageId === 'docs') _initDocsIfNeeded();
@@ -482,6 +483,7 @@ function _initPage(pageId) {
   if (pageId === 'image-prompts') _loadImagePrompts();
   if (pageId === 'budget') _loadBudget();            // dash/budget.js
   if (pageId === 'note-import') _loadNoteImport();   // dash/budget.js
+  if (pageId === 'overview') _loadPipelines();       // dash/control-plane.js
   // 概要 is the section the page opens on, so it has to be populated here too — setSettingsSection
   // only fires when a nav button is clicked.
   if (pageId === 'settings') { _renderSettingsOverview(); _loadContextSettings(); _loadAccessUsers(); _renderSettingsLocation(); }

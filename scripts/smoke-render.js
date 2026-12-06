@@ -612,6 +612,49 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
   });
 }
 
+/* control-plane.js — the パイプライン cards. Its render is pure, so it runs against the shapes
+ * GET /api/pipelines actually returns: a healthy card, a failing one, an untracked (X) one, a
+ * switched-off one, and the empty and missing-field cases. */
+{
+  const cpSrc = fs.readFileSync(path.join(root, 'dash/control-plane.js'), 'utf8');
+  const cp = new Function('esc', 'localStorage', 'document', `${cpSrc}\nreturn { _cpRender, _cpState };`)(
+    esc, { getItem: () => null, setItem() {} }, { getElementById: () => null, querySelectorAll: () => [] });
+  const now = Date.parse('2026-12-07T00:00:00Z');
+  const money = (jpy, tracked = true) => ({ usd: jpy / 150, jpy, calls: 3, tracked });
+  const data = { generatedAt: '2026-12-06T23:58:00Z', jpyPerUsd: 150, unassignedAgents: ['pr-agent'], pipelines: [
+    { id: 'note-publishing', title: 'Note Publishing', cadence: 'x', enabled: true,
+      jobs: [{ type: 'note_stats', label: 'note 集計', enabled: true, freq: 'daily', nextRunAt: '2026-12-07T09:00:00Z', lastQueuedAt: '2026-12-06T09:00:00Z' }],
+      lastRun: { at: '2026-12-06T21:00:00Z', status: 'completed', taskType: 'article_generate', error: null },
+      errorRate7d: { failed: 1, total: 40, rate: 0.025 }, spend7d: money(1234), spend30d: money(5678),
+      agents: [{ id: 'article-writer', enabled: true, effectiveModel: 'gemini-pro', overrideModel: null, tokens7d: 9, spend7dUsd: 2 }] },
+    { id: 'audits-health', title: 'Audits & Health', cadence: 'y', enabled: true, jobs: [],
+      lastRun: { at: '2026-12-06T23:00:00Z', status: 'failed', taskType: 'log_monitor', error: '<b>boom</b>' },
+      errorRate7d: { failed: 5, total: 10, rate: 0.5 }, spend7d: money(0), spend30d: money(0), agents: [] },
+    { id: 'x-affiliate', title: 'X Affiliate', cadence: 'z', enabled: false, jobs: [{ type: 'x_affiliate_heartbeat', label: 'X 自動投稿', enabled: false, freq: 'daily', nextRunAt: null, lastQueuedAt: null }],
+      lastRun: null, errorRate7d: { failed: 0, total: 0, rate: 0 }, spend7d: money(0, false), spend30d: money(0, false), agents: [] },
+    { id: 'brand-new', title: 'Brand New', enabled: true },
+  ] };
+  run('_cpRender empty',   () => cp._cpRender({}, now));
+  run('_cpRender null',    () => cp._cpRender(null, now));
+  run('_cpRender mixed',   () => {
+    const h = cp._cpRender(data, now);
+    if ((h.match(/class="cp-card /g) || []).length !== 4) throw new Error('expected 4 cards');
+    for (const want of ['note 記事', '動作中', '要確認', '停止中', '未計測', '¥1,234', '1/40', 'Brand New', 'pr-agent', '&lt;b&gt;boom']) {
+      if (!h.includes(want)) throw new Error(`missing ${want}`);
+    }
+    if (h.includes('<b>boom</b>')) throw new Error('an error message was not escaped');
+    return h;
+  });
+  run('_cpState thresholds', () => {
+    const s = (p) => cp._cpState({ enabled: true, lastRun: { status: 'completed' }, ...p })[0];
+    if (s({ errorRate7d: { total: 2, rate: 0.5 } }) !== 'ok') throw new Error('2 runs should not flag');
+    if (s({ errorRate7d: { total: 5, rate: 0.2 } }) !== 'bad') throw new Error('20% of 5 should flag');
+    if (s({ lastRun: { status: 'abandoned' } }) !== 'bad') throw new Error('a failed last run should flag');
+    if (s({ lastRun: null }) !== 'idle') throw new Error('no runs should read as idle');
+    return 'ok';
+  });
+}
+
 if (missing) console.log(`\n${missing} function(s) missing from app.js — update scripts/smoke-render.js`);
 console.log(fail || missing ? `\nFAILED (${fail} render, ${missing} missing)` : '\nall render checks passed');
 process.exit(fail || missing ? 1 : 0);
