@@ -3911,3 +3911,32 @@ body.sheet-open{overflow:hidden}
   .bud-kpi-value{font-size:19px}
   .bud-chart{height:110px}
 }
+
+/* ══════════════════════════════════════════════════════════════
+   確認待ち (dash/held.js)
+   The compact list (hachi-note-bulk mockup held-list-a): one raised row per draft — check, thumbnail,
+   title, magazine · characters, flags — with 公開 / 外す stacked on the right, and a bulk bar pinned
+   to the foot of the screen so twelve drafts clear without scrolling back up.
+══════════════════════════════════════════════════════════════ */
+.held-tabs{display:flex;gap:4px;background:var(--bg);box-shadow:var(--sh-in);border-radius:99px;padding:4px;margin-bottom:12px;overflow-x:auto}
+.held-tabs .cat-tab{flex:1;white-space:nowrap;border-radius:99px}
+.held-count{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--acc);color:var(--bg);font-size:11px;line-height:18px;margin-left:4px}
+.held-summary{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--m);margin:0 4px 10px}
+.held-link{background:none;border:none;color:var(--acc);font-weight:700;font-size:12px;cursor:pointer;padding:6px 0}
+.held-list{display:flex;flex-direction:column;gap:12px;padding-bottom:84px}
+.held-row{display:flex;align-items:center;gap:12px;background:var(--bg);box-shadow:var(--sh);border-radius:12px;padding:12px}
+.held-check{width:22px;height:22px;flex:none;accent-color:var(--acc)}
+.held-thumb{width:56px;height:56px;flex:none;border-radius:12px;object-fit:cover;background:color-mix(in srgb,var(--m2) 22%,var(--bg))}
+.held-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.held-title{font-size:14px;font-weight:700;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.held-meta{font-size:12px;color:var(--m);font-variant-numeric:tabular-nums}
+.held-flags{display:flex;flex-wrap:wrap;gap:6px}
+.held-flags .chip{text-decoration:none}
+.held-acts{display:flex;flex-direction:column;gap:8px;flex:none}
+.held-acts .act-btn,.held-bar .is-go{color:var(--acc)}
+.held-acts .act-btn.cancel{color:var(--red)}
+.held-bar{position:sticky;bottom:12px;display:flex;align-items:center;gap:10px;background:var(--bg);box-shadow:var(--sh);border-radius:14px;padding:10px 12px;margin-top:-72px;z-index:3}
+.held-bar span{flex:1;font-size:13px;font-weight:700;color:var(--txt)}
+@media(max-width:768px){
+  .held-bar{bottom:calc(var(--mob-tab-h) + 12px)}
+}
