@@ -176,6 +176,12 @@
     <div id="budget-body"></div>
   </section>
 
+  <!-- 確認待ち — drafts a `hold` magazine wrote and stopped before publishing (dash/held.js). -->
+  <section class="page" id="page-held" data-dest="articles">
+    <div class="page-hd"><div class="page-title">確認待ち</div></div>
+    <div id="held-body"></div>
+  </section>
+
   <!-- noteインポート — every finished article not yet on note, in as few import files as possible. -->
   <section class="page" id="page-note-import" data-dest="articles">
     <div class="page-hd"><div class="page-title">noteインポート</div></div>
@@ -1099,6 +1105,7 @@
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
 <script src="budget.js?v=161"></script>
 <script src="control-plane.js?v=161"></script>
+<script src="held.js?v=161"></script>
 <script src="app.js?v=161"></script>
 <script src="office.js?v=161"></script>
 </body>
