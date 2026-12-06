@@ -840,7 +840,8 @@
     root.innerHTML = `<div class="office-hud"><b>株式会社ハチ</b><span class="office-time"></span><span class="office-counts"></span></div>
       <div class="office-chips" role="tablist" aria-label="階"></div>
       <div class="office-box"><canvas aria-label="エージェントのオフィス。タップするとそのエージェントの詳細を開きます"></canvas></div>`;
-    page.insertBefore(root, page.firstChild);
+    // Under the パイプライン toggle (control-plane.js) when it is there, so the toggle stays on top.
+    page.insertBefore(root, document.getElementById('control-plane')?.nextSibling ?? page.firstChild);
     box = root.querySelector('.office-box'); cv = root.querySelector('canvas');
     cv.addEventListener('click', onTap);
     box.addEventListener('scroll', () => syncChips(), { passive: true });
