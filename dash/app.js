@@ -1,5 +1,5 @@
 /* Bumped with every change to a cached asset — see scripts/check-asset-version.js. */
-const DASH_BUILD = '160';
+const DASH_BUILD = '168';
 
 /* ═══════════════════════════════════════════════════════════
    app.js — hachi Dashboard (static GitHub Pages edition)
@@ -797,29 +797,52 @@ const isRoutine = (t) => ('source' in t) ? t.source !== 'user'
   : ROUTINE_TYPES.has(t.type) || /^(log_monitor|cost_report|mail_check|note_stats|feed_health)_/.test(String(t.id || ''));
 
 /* ═══════════════════════════════════════════════════════════
-   OVERVIEW — AGENT STATS BOX
+   TODAY & OVERVIEW — STATS STRIP
 ══════════════════════════════════════════════════════════════ */
+function _todayStatsHtml(registry, detailData, byStatus, lang) {
+  const total = (registry || []).length;
+  const vals = Object.values(detailData || {});
+  const disabled = vals.filter((d) => d && d.enabled === false).length;
+  const enabled = Math.max(0, total - disabled);
+  const t = (_I18N && (_I18N[lang || PROJECT_LANG] || _I18N.JP)) || {};
+  const bs = byStatus || {};
+  const n = (k) => (bs[k] || []).length;
+  const pending = n('pending');
+  const running = n('running');
+  const completed = n('completed');
+  const failed = n('failed');
+  const agentLbl = disabled > 0 ? `${t['stat-agents'] || 'エージェント'}（${disabled}停止）` : (t['stat-agents'] || 'エージェント');
+  const failCls = failed > 0 ? ' is-fail' : ' is-zero';
+  return `<button type="button" class="dg-stats-strip" onclick="navTo('analytics',true)" aria-label="稼働状況・分析を開く">
+    <span class="dg-stats-row">
+      <span class="dg-stat" title="${enabled} / ${total} 有効"><b class="dg-stat-val" data-count="${enabled}">${enabled}</b><i class="dg-stat-lbl">${esc(agentLbl)}</i></span>
+      <span class="dg-stat"><b class="dg-stat-val" data-count="${pending}">${pending}</b><i class="dg-stat-lbl">待機</i></span>
+      <span class="dg-stat"><b class="dg-stat-val">${running > 0 ? '<span class="dg-dot is-run" aria-hidden="true"></span>' : ''}<span data-count="${running}">${running}</span></b><i class="dg-stat-lbl">${esc(t['kpi-running'] || '実行中')}</i></span>
+      <span class="dg-stat"><b class="dg-stat-val" data-count="${completed}">${completed}</b><i class="dg-stat-lbl">${esc(t['kpi-completed'] || '完了')}</i></span>
+      <span class="dg-stat"><b class="dg-stat-val${failCls}" data-count="${failed}">${failed}</b><i class="dg-stat-lbl">${esc(t['kpi-failed'] || '失敗')}</i></span>
+    </span>
+    <span class="dg-stats-go" aria-hidden="true">分析 ›</span>
+  </button>`;
+}
+
 function _renderAgentStatsBox() {
-  const running = Object.values(DETAIL_DATA).filter(d => d.status === 'running').length;
-  const failed  = Object.values(DETAIL_DATA).filter(d => d.status === 'failed').length;
-  const enabled = Object.values(DETAIL_DATA).filter(d => d.enabled !== false).length;
-  const pending = (TASK_STATS.upcoming || []).length;
+  const todayEl = document.getElementById('today-stats');
+  if (todayEl) todayEl.innerHTML = _todayStatsHtml(REGISTRY, DETAIL_DATA, ALL_BY_STATUS, PROJECT_LANG);
+  const box = document.getElementById('agent-stats-box');
+  if (!box) return;
+  const enabled = Object.values(DETAIL_DATA).filter((d) => d.enabled !== false).length;
   const t = _I18N[PROJECT_LANG] || _I18N.JP;
-  // One strip, at the top, answering "what is this system doing right now". The four task-state
-  // cards used to sit at the bottom of the same page saying half of it, so the answer was split
-  // across a scroll. The task states are clickable; the roster counts are not.
   const bs = ALL_BY_STATUS || {};
   const n = (k) => (bs[k] || []).length;
-  document.getElementById('agent-stats-box').innerHTML = `
+  const failedN = n('failed');
+  box.innerHTML = `
     <div class="asb-stat" title="${enabled} / ${REGISTRY.length} 有効"><div class="asb-val" data-count="${REGISTRY.length}">0</div><div class="asb-label">${
-      // Two figures that are the same number whenever nothing is disabled, taking two slots.
-      // One figure, and the disabled count only appears when there is one to report.
       enabled < REGISTRY.length ? `${t['stat-agents']}（${REGISTRY.length - enabled}停止）` : t['stat-agents']}</div></div>
     <div class="asb-sep"></div>
     <div class="asb-stat act" role="button" tabindex="0" onclick="openTaskModal('pending')"><div class="asb-val" data-count="${n('pending')}">0</div><div class="asb-label">${t['kpi-pending']}</div></div>
-    <div class="asb-stat act" role="button" tabindex="0" onclick="openTaskModal('running')"><div class="asb-val${n('running') ? ' run' : ''}" data-count="${n('running')}">0</div><div class="asb-label">${t['kpi-running']}</div></div>
+    <div class="asb-stat act" role="button" tabindex="0" onclick="openTaskModal('running')"><div class="asb-val" data-count="${n('running')}">0</div><div class="asb-label">${t['kpi-running']}</div></div>
     <div class="asb-stat act" role="button" tabindex="0" onclick="openTaskModal('completed')"><div class="asb-val" data-count="${n('completed')}">0</div><div class="asb-label">${t['kpi-completed']}</div></div>
-    <div class="asb-stat act" role="button" tabindex="0" onclick="openTaskModal('failed')"><div class="asb-val${n('failed') ? ' fail' : ''}" data-count="${n('failed')}">0</div><div class="asb-label">${t['kpi-failed']}</div></div>
+    <div class="asb-stat act" role="button" tabindex="0" onclick="openTaskModal('failed')"><div class="asb-val${failedN ? ' fail' : ' is-zero'}" data-count="${failedN}">0</div><div class="asb-label">${t['kpi-failed']}</div></div>
   `;
 }
 
@@ -1038,6 +1061,46 @@ function setTaskFilter(el, status) {
   _renderTaskFeed();
 }
 
+function _taskTone(status) {
+  if (status === 'completed') return 'ok';
+  if (status === 'running') return 'run';
+  if (status === 'failed') return 'bad';
+  if (status === 'pending') return 'warn';
+  return 'off';
+}
+
+function _taskAgentName(taskType) {
+  const agentId = (typeof TASK_TO_AGENT_ID !== 'undefined' && TASK_TO_AGENT_ID[taskType]) || null;
+  const reg = agentId && Array.isArray(REGISTRY) ? REGISTRY.find((r) => r.id === agentId) : null;
+  return reg?.name || (TASK_TYPE_LABELS && TASK_TYPE_LABELS[taskType]) || '';
+}
+
+function _taskCard(t) {
+  const isUpcoming = t.status === 'pending' || t.status === 'running';
+  const tone = _taskTone(t.status);
+  const statusLabel = (typeof STATUS_JA !== 'undefined' && STATUS_JA[t.status]) || t.status || '';
+  const agentName = _taskAgentName(t.type);
+  const timeStr = isUpcoming ? `${relTime(t.createdAt)}に追加` : `${fmtDate(t.updatedAt)} · ${relTime(t.updatedAt)}`;
+  const sub = [statusLabel, agentName, timeStr].filter(Boolean).join(' · ');
+  const id = t.id ? esc(t.id) : '';
+  const canRetry = Boolean(id && (t.status === 'failed' || t.status === 'cancelled'));
+  const primary = !id ? ''
+    : canRetry
+      ? `<button type="button" class="ws-btn is-pri" onclick="doTaskAction('${id}','resume',this)">再実行</button>`
+      : `<button type="button" class="ws-btn is-pri" onclick="openTaskDetail('${id}')">${isUpcoming ? '確認' : '見る'}</button>`;
+  const more = canRetry
+    ? `<button type="button" class="ws-more" onclick="openTaskDetail('${id}')">詳細 ›</button>`
+    : '';
+  const openHead = id ? ` onclick="openTaskDetail('${id}')" style="cursor:pointer"` : '';
+  return `<article class="feed-item dg-task-card is-${tone}">
+    <div class="dg-card-main"${openHead}>
+      <div class="dg-card-title"><span class="dg-dot is-${tone}" aria-hidden="true"></span><span class="feed-text" title="${esc(t.goal)}">${esc(taskTitle(t))}</span></div>
+      <div class="dg-card-sub">${esc(sub)}</div>
+    </div>
+    ${primary ? `<div class="dg-card-foot">${primary}${more}</div>` : ''}
+  </article>`;
+}
+
 function _renderTaskFeed() {
   const el = document.getElementById('task-feed'); if (!el) return;
   let tasks;
@@ -1046,24 +1109,9 @@ function _renderTaskFeed() {
   } else {
     tasks = ALL_BY_STATUS[_taskStatusFilter] || [];
   }
-  if (!tasks.length) { const t=_I18N[PROJECT_LANG]||_I18N.JP; el.innerHTML = `<div style="color:var(--m);font-size:11px;padding:12px 0">${t['empty-tasks']}</div>`; return; }
+  if (!tasks.length) { const t=_I18N[PROJECT_LANG]||_I18N.JP; el.innerHTML = `<div class="dg-empty">${t['empty-tasks']}</div>`; return; }
 
-  const row = (t) => {
-    const isUpcoming = t.status === 'pending' || t.status === 'running';
-    const btn = isUpcoming
-      ? (t.id && t.status === 'pending' ? `<button class="act-btn cancel" aria-label="中止" title="中止" onclick="doTaskAction('${t.id}','cancel',this)"><i class="ni ni-close" aria-hidden="true"></i></button>`
-        : t.id && t.status === 'running' ? `<button class="act-btn stop" onclick="doTaskAction('${t.id}','stop',this)">⏹</button>` : '')
-      : (t.id && (t.status === 'failed' || t.status === 'cancelled') ? `<button class="act-btn resume" onclick="doTaskAction('${t.id}','resume',this)">↻</button>` : '');
-    const timeStr = isUpcoming ? `${relTime(t.createdAt)}に追加` : `${fmtDate(t.updatedAt)} · ${relTime(t.updatedAt)}`;
-    const clickable = t.id ? `style="cursor:pointer" onclick="openTaskDetail('${t.id}')"` : '';
-    return `<div class="feed-item" ${clickable ? `role="button" tabindex="0" aria-label="タスクの詳細を開く" ${clickable}` : ''}>
-      <div class="feed-dot ${t.status}"></div>
-      <div class="feed-body">
-        <div class="feed-text" title="${esc(t.goal)}">${esc(taskTitle(t))}</div>
-        <div class="feed-type">${agentChip(t.type)} ${timeStr}</div>
-      </div>${btn}
-    </div>`;
-  };
+  const row = (t) => _taskCard(t);
 
   const shown = tasks.slice(0, 60);
   const oneOff = shown.filter((t) => !isRoutine(t));
@@ -1752,13 +1800,18 @@ const _CAL_ICON = {
 };
 // note's own app icon (assets.st-note.com, unaltered), used to mark what becomes a note article.
 const _CAL_NOTE_MARK = '<img class="cal-note" alt="note" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACTElEQVR42u2YsWoyQRSFz53ZRbAJGBRMFRv7tMkrpEyRN/ERxEryHOksA2K9nb0IVhGs06y7M+evZtD8KyRjom6YC5dlcS/L5865c+4ISaLGoVDziAARIAJEgAgQAWodSUgRSVhrg14oIj5/IuRcXshaC5LQWp/uC5CEiGCz2WC1WkFEUJYljDEoyxJFUcAYA2MMrLUwxoAklFLQWqPRaKDVauH29hbX19ceRKkjVjK/EUVRkCTH4zEBBGe73ebj4yPf3t5IksYYhkYQwMvLC0WEaZpSRKiU2kuttb+6dL99hhmNRkdBqCO+nE9rrRe1E2eVSHefSZIESikMBgNMp1MopWCMOW8bdeu+Kq21vvuQRFmWUEpBRDAcDg9C/0obrWqNJNHv99HpdCAi0FpDRGCtxXa7xWazwXK53KtzIs+yDOv1Gt1u9/uiDtUAACZJQgDUWhMAJ5PJwdo8z/n6+spms0kRoYgQgNfFbDYjSZZleRoNVEVRFLDW+qtLkkjTFE9PT3h+ft7r/27ZrNdrr62zaUBEoJT6L3f3i/v7+8raj4+Py/ZCbjO7urqq/KfzPK+Hmfvcadx9qKM5OcChDlMbgNrPA4dseKg9PznAoaUS6kjjEooAfwUgdEZOQl+mtYbWutLXfLV2d4cOFXEQQJ7n3uc7W+zM3FcMX1VtyDDz7VMJN9QvFgvM53Norf2gYq3Fw8MDbm5u/HNVte/v78iyzM8Qrvbu7g69Xq+y9iKPVS7yYMtZ59+q/ZNfIO4DESACRIAIEAEiwDnjH/GR2N7OVcY5AAAAAElFTkSuQmCC">';
-function _calIcon(e) {
-  if (e.k === 'fail') return '<span class="cal-emo">⚠️</span>';
-  if (e.k === 'cont') return _CAL_NOTE_MARK;
-  const type = e.job?.type || e.task?.type || e.icon;
-  return `<span class="cal-emo">${_CAL_ICON[type] || (e.k === 'job' ? '⚙️' : '🔍')}</span>`;
+function _calTone(k) {
+  if (k === 'fail') return 'bad';
+  if (k === 'cont') return 'ok';
+  if (k === 'job' || k === 'appr') return 'warn';
+  return 'off';
 }
-const _calCard = (e, { date = false } = {}) => `<button class="cal-ev k-${e.k}" onclick="calOpenEvent(${e.i})">
+function _calIcon(e) {
+  const tone = _calTone(e.k);
+  const tag = e.tag || _CAL_KIND_JA[e.k] || '';
+  return `<span class="dg-dot is-${tone}" aria-hidden="true"></span>${tag ? `<span class="cal-ev-tag">${esc(tag)}</span>` : ''}`;
+}
+const _calCard = (e, { date = false } = {}) => `<button type="button" class="cal-ev k-${e.k}" onclick="calOpenEvent(${e.i})">
     <span class="cal-ev-hd">${_calIcon(e)}<time>${date ? `${_calLabel(e.date)} ` : ''}${_calHm(e.at)}</time></span><b class="cal-ev-name">${esc(e.name)}</b>
     ${e.items ? _calItems(e.items) : (e.lines || []).filter(Boolean).length ? `<span class="cal-ev-lines">${e.lines.filter(Boolean).map((l) => `<i>${esc(l)}</i>`).join('')}</span>` : ''}</button>`;
 // A mark in front of each idea says what became of it; the words are in the sheet.
@@ -1910,7 +1963,7 @@ function _calSheet(html) {
   document.getElementById('detail-overlay')?.classList.add('open');
   document.getElementById('detail-panel')?.focus();
 }
-const _calSheetHd = (k, title, sub, label) => `<div class="cal-sheet-k k-${k}">${label || _CAL_KIND_JA[k]}</div><div class="cal-sheet-hd">${esc(title)}</div>${sub ? `<div class="cal-item-meta">${esc(sub)}</div>` : ''}`;
+const _calSheetHd = (k, title, sub, label) => `<div class="cal-sheet-top"><span class="cp-pill is-${_calTone(k)}">${esc(label || _CAL_KIND_JA[k] || '')}</span></div><div class="cal-sheet-hd">${esc(title)}</div>${sub ? `<div class="cal-item-meta">${esc(sub)}</div>` : ''}`;
 
 // The X side of a day: what it is, and where to act on it (the X BOT screen).
 function _calXSheet(e) {
@@ -7304,29 +7357,85 @@ function _renderInbox() {
   _renderFactChecks();
 }
 
+function _inboxTone(status) {
+  if (status === 'done') return 'ok';
+  if (status === 'ignored') return 'off';
+  return 'warn';
+}
+
+function _inboxCard(it, status) {
+  const tone = _inboxTone(status);
+  const i18n = (_I18N && (_I18N[PROJECT_LANG] || _I18N.JP)) || {};
+  const ago = it.lastSeenAt ? relTime(it.lastSeenAt) : '';
+  const metaParts = [it.reason || '', it.occurrences > 1 ? `×${it.occurrences}` : '', ago].filter(Boolean);
+  const id = esc(it.id || '');
+  const st = esc(status || 'pending');
+  const primary = status === 'pending'
+    ? `<button type="button" class="ws-btn is-pri" onclick="inboxDone('${id}')">${esc(i18n['act-done'] || '対応済み')}</button>`
+    : `<button type="button" class="ws-btn is-pri" onclick="openInboxDetail('${id}','${st}')">見る</button>`;
+  const more = status === 'pending'
+    ? `<button type="button" class="ws-more" onclick="openInboxDetail('${id}','${st}')">詳細 ›</button>`
+    : '';
+  return `<article class="inbox-item dg-inbox-card is-${tone}" data-id="${id}">
+    <div class="dg-card-main" onclick="openInboxDetail('${id}','${st}')" style="cursor:pointer">
+      <div class="dg-card-title"><span class="dg-dot is-${tone}" aria-hidden="true"></span><span class="inbox-action">${esc(it.action || '')}</span></div>
+      ${metaParts.length ? `<div class="dg-card-sub">${esc(metaParts.join(' · '))}</div>` : ''}
+    </div>
+    <div class="dg-card-foot">${primary}${more}</div>
+  </article>`;
+}
+
+function _inboxSheetHtml(it, status) {
+  const tone = _inboxTone(status);
+  const i18n = (_I18N && (_I18N[PROJECT_LANG] || _I18N.JP)) || {};
+  const statusLabel = status === 'done' ? (i18n['inbox-done'] || '対応済み')
+    : status === 'ignored' ? (i18n['ignored'] || '無視') : (i18n['inbox-pending'] || '未対応');
+  const seen = it.lastSeenAt ? new Date(it.lastSeenAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '—';
+  const isUrl = it.command && /^https?:\/\//i.test(it.command);
+  const cmdBlock = it.command
+    ? (isUrl
+      ? `<div class="ws-sec"><div class="ws-h2">リンク</div><a class="ws-btn" href="${esc(it.command)}" target="_blank" rel="noopener">開く ↗</a><div class="ws-small">${esc(it.command)}</div></div>`
+      : `<div class="ws-sec"><div class="ws-h2">コマンド</div><code class="mono ws-token">${esc(it.command)}</code></div>`)
+    : '';
+  const id = esc(it.id || '');
+  return `<div class="ws-sheet" id="inbox-sheet" data-inbox-id="${id}">
+    <div class="ws-sheet-hd">
+      <div class="p-title">${esc(it.action || '')}</div>
+      <span class="cp-pill is-${tone}">${esc(statusLabel)}</span>
+    </div>
+    ${it.reason ? `<div class="p-value">${esc(it.reason)}</div>` : ''}
+    <dl class="cp-stats">
+      <div><dt>最終検知</dt><dd>${esc(seen)}</dd></div>
+      <div><dt>発生回数</dt><dd>${Number(it.occurrences) || 1}回</dd></div>
+    </dl>
+    ${cmdBlock}
+    ${status === 'pending' ? `<div class="ws-sec"><div class="ws-row">
+      <button type="button" class="ws-btn is-pri" onclick="inboxDone('${id}')">${esc(i18n['act-done'] || '対応済み')}</button>
+      <button type="button" class="ws-btn is-danger" onclick="inboxIgnore('${id}')">${esc(i18n['act-ignore'] || '無視')}</button>
+    </div></div>` : ''}
+  </div>`;
+}
+
+function openInboxDetail(id, status) {
+  const buckets = window._inboxData || {};
+  const list = buckets[status] || [];
+  const it = list.find((x) => x.id === id)
+    || [...(buckets.pending || []), ...(buckets.done || []), ...(buckets.ignored || [])].find((x) => x.id === id);
+  if (!it) return;
+  const ov = document.getElementById('detail-overlay');
+  const content = document.getElementById('detail-content');
+  if (!ov || !content) return;
+  document.getElementById('detail-panel')?.classList.remove('panel-wide');
+  document.getElementById('detail-panel')?.classList.add('panel-fit');
+  content.innerHTML = _inboxSheetHtml(it, status);
+  ov.classList.add('open');
+}
+
 function _renderInboxList(status) {
   const el = document.getElementById('inbox-list'); if (!el) return;
   const items = (window._inboxData || {})[status] || [];
-  if (!items.length) { const t=_I18N[PROJECT_LANG]||_I18N.JP; el.innerHTML = `<div style="color:var(--m);font-size:11px;padding:12px 0">${status === 'pending' ? t['empty-inbox'] : t['empty-items']}</div>`; return; }
-  el.innerHTML = items.map(it => {
-    const ago = it.lastSeenAt ? new Date(it.lastSeenAt).toLocaleString('en-US', { timeZone:'Asia/Tokyo', hour12:false }) : '';
-    const isUrl = it.command && /^https?:\/\//i.test(it.command);
-    const cmdEl = it.command
-      ? (isUrl ? `<a href="${esc(it.command)}" target="_blank" rel="noopener" style="color:var(--acc);word-break:break-all">${esc(it.command.substring(0,120))}${it.command.length>120?'…':''}</a>`
-          : `<code style="font-size:9px;padding:2px 4px;border-radius:3px">${esc(it.command)}</code>`)
-      : '';
-    return `<div class="inbox-item" data-id="${esc(it.id)}">
-      <div class="inbox-action">🚧 ${esc(it.action)}</div>
-      <div class="inbox-why">${esc(it.reason)}</div>
-      ${cmdEl ? `<div class="inbox-cmd">${cmdEl}</div>` : ''}
-      <div class="inbox-foot">
-        ${status === 'pending' ? `<button class="act-btn resume" onclick="inboxDone('${esc(it.id)}')" style="font-size:9px;padding:3px 10px">${(_I18N[PROJECT_LANG]||_I18N.JP)['act-done']}</button>
-          <button class="act-btn cancel" onclick="inboxIgnore('${esc(it.id)}')" style="font-size:9px;padding:3px 10px">${(_I18N[PROJECT_LANG]||_I18N.JP)['act-ignore']}</button>` : ''}
-        ${it.occurrences > 1 ? `<span style="font-size:9px;color:var(--warn)">×${it.occurrences}</span>` : ''}
-        <span class="inbox-time">${ago}</span>
-      </div>
-    </div>`;
-  }).join('');
+  if (!items.length) { const t=_I18N[PROJECT_LANG]||_I18N.JP; el.innerHTML = `<div class="dg-empty">${status === 'pending' ? t['empty-inbox'] : t['empty-items']}</div>`; return; }
+  el.innerHTML = items.map((it) => _inboxCard(it, status)).join('');
 }
 
 function _renderFactChecks() {
@@ -7385,20 +7494,21 @@ function _renderFactChecks() {
         ? { cls: 'bad',  head: `${bad}件が出典と矛盾`, act: '記事を修正するか取り下げてください' }
         : { cls: 'warn', head: `${soft}件が裏づけ不足`, act: '見出しの言い過ぎを確認してください' });
 
-    return `<details class="fc-row ${state.cls}"${bad > 0 ? ' open' : ''}>
+    return `<details class="fc-row ${state.cls}">
       <summary class="fc-sum">
         <span class="fc-state">
-          <span class="fc-head">${esc(state.head)}</span>
+          <span class="fc-head"><span class="dg-dot is-${state.cls === 'bad' ? 'bad' : 'warn'}" aria-hidden="true"></span>${esc(state.head)}</span>
           <span class="fc-act">${esc(state.act)}</span>
         </span>
         <span class="fc-meta">
           <span class="fc-date">${esc(fc.newsDate || fc.id)} · ${total}件中</span>
+          <span class="fc-open" aria-hidden="true">確認 ›</span>
         </span>
       </summary>
       <div class="fc-body">
         ${issues.slice(0, 6).map((v) => `
           <div class="fc-issue ${v.verdict}">
-            <div class="fc-issue-head">${esc((v.headline || '').substring(0, 90))}</div>
+            <div class="fc-issue-head"><span class="dg-dot is-${v.verdict === 'unsupported' ? 'bad' : 'warn'}" aria-hidden="true"></span>${esc((v.headline || '').substring(0, 90))}</div>
             <div class="fc-issue-why">${esc(v.reason || '')}</div>
           </div>`).join('')}
       </div>
@@ -8741,32 +8851,33 @@ function openTaskModal(status) {
 function openTaskDetail(taskId) {
   const all = [...(TASK_STATS.recent||[]), ...(TASK_STATS.upcoming||[]), ...Object.values(ALL_BY_STATUS).flat()];
   const t = all.find(x => x.id === taskId); if (!t) return;
-  const colors = { completed:'#34D399', running:'#22D3EE', failed:'#EF4444', pending:'#64748B', cancelled:'#6B7280' };
+  const tone = _taskTone(t.status);
   const i18n = _I18N[PROJECT_LANG]||_I18N.JP;
+  const agentName = _taskAgentName(t.type);
+  document.getElementById('detail-panel')?.classList.remove('panel-wide');
   document.getElementById('detail-content').innerHTML = `
-    <div class="p-header">
-      <div style="width:12px;height:12px;border-radius:50%;background:${colors[t.status]||'#64748B'};flex-shrink:0;margin-top:4px"></div>
-      <div>
+    <div class="ws-sheet" id="task-sheet">
+      <div class="ws-sheet-hd">
         <div class="p-title">${esc(taskTitle(t))}</div>
-        <div class="p-sub" style="color:${colors[t.status]||'#64748B'};font-weight:700">${esc(STATUS_JA[t.status] || t.status)}</div>
-        <div class="p-sub">${agentChip(t.type)} ${t.id ? t.id.substring(0,12) : ''}</div>
+        <span class="cp-pill is-${tone}">${esc(STATUS_JA[t.status] || t.status)}</span>
       </div>
-    </div>
-    <div class="p-section"><div class="p-label">${i18n['lbl-goal']}</div><div class="p-value">${esc(t.goal||'—')}</div></div>
-    <div class="p-row">
-      ${t.priority!=null?`<div class="p-stat"><div class="s-label">${i18n['lbl-priority']}</div><div class="s-value">${t.priority}</div></div>`:''}
-      ${t.createdAt?`<div class="p-stat"><div class="s-label">${i18n['lbl-created']}</div><div class="s-value" style="font-size:11px">${fmtDate(t.createdAt)}</div></div>`:''}
-      ${t.updatedAt?`<div class="p-stat"><div class="s-label">${i18n['lbl-updated']}</div><div class="s-value" style="font-size:11px">${fmtDate(t.updatedAt)}</div></div>`:''}
-      ${t.reviewScore!=null?`<div class="p-stat"><div class="s-label">${i18n['lbl-review']}</div><div class="s-value" style="color:var(--grn)">${t.reviewScore}/10</div></div>`:''}
-    </div>
-    ${t.result?`<div class="p-section"><div class="p-label">${i18n['lbl-result']}</div><div class="p-value" style="white-space:pre-wrap;font-size:11px">${esc(t.result.substring(0,500))}</div></div>`:''}
-    ${t.error?`<div class="p-section"><div class="p-label" style="color:var(--error)">${i18n['lbl-error']}</div><div class="p-value" style="color:var(--error)">${esc(t.error)}</div></div>`:''}
-    ${t.branch?`<div class="p-section"><div class="p-label">${i18n['lbl-branch']}</div><div class="p-value" style="font-family:monospace">${esc(t.branch)}</div></div>`:''}
-    ${t.prUrl?`<div class="p-section"><div class="p-label">${i18n['lbl-pr']}</div><div class="p-value"><a href="${esc(t.prUrl)}" target="_blank" rel="noopener" style="color:var(--acc)">${esc(t.prUrl)}</a></div></div>`:''}
-    <div style="display:flex;gap:8px;margin-top:16px">
-      ${t.status==='pending'?`<button class="act-btn cancel" aria-label="中止" title="中止" onclick="doTaskAction('${t.id}','cancel',this)">${i18n['act-cancel']}</button>`:''}
-      ${t.status==='running'?`<button class="act-btn stop" onclick="doTaskAction('${t.id}','stop',this)">${i18n['act-stop']}</button>`:''}
-      ${(t.status==='failed'||t.status==='cancelled')?`<button class="act-btn resume" onclick="doTaskAction('${t.id}','resume',this)">${i18n['act-resume']}</button>`:''}
+      <div class="p-sub">${esc([agentName, t.id ? t.id.substring(0, 12) : ''].filter(Boolean).join(' · '))}</div>
+      <div class="p-section"><div class="p-label">${i18n['lbl-goal']}</div><div class="p-value">${esc(t.goal||'—')}</div></div>
+      <div class="p-row">
+        ${t.priority!=null?`<div class="p-stat"><div class="s-label">${i18n['lbl-priority']}</div><div class="s-value">${t.priority}</div></div>`:''}
+        ${t.createdAt?`<div class="p-stat"><div class="s-label">${i18n['lbl-created']}</div><div class="s-value" style="font-size:11px">${fmtDate(t.createdAt)}</div></div>`:''}
+        ${t.updatedAt?`<div class="p-stat"><div class="s-label">${i18n['lbl-updated']}</div><div class="s-value" style="font-size:11px">${fmtDate(t.updatedAt)}</div></div>`:''}
+        ${t.reviewScore!=null?`<div class="p-stat"><div class="s-label">${i18n['lbl-review']}</div><div class="s-value">${t.reviewScore}/10</div></div>`:''}
+      </div>
+      ${t.result?`<div class="p-section"><div class="p-label">${i18n['lbl-result']}</div><div class="p-value" style="white-space:pre-wrap;font-size:11px">${esc(t.result.substring(0,500))}</div></div>`:''}
+      ${t.error?`<div class="p-section"><div class="p-label" style="color:var(--error)">${i18n['lbl-error']}</div><div class="p-value" style="color:var(--error)">${esc(t.error)}</div></div>`:''}
+      ${t.branch?`<div class="p-section"><div class="p-label">${i18n['lbl-branch']}</div><div class="p-value" style="font-family:monospace">${esc(t.branch)}</div></div>`:''}
+      ${t.prUrl?`<div class="p-section"><div class="p-label">${i18n['lbl-pr']}</div><div class="p-value"><a href="${esc(t.prUrl)}" target="_blank" rel="noopener">${esc(t.prUrl)}</a></div></div>`:''}
+      <div class="ws-row" style="margin-top:8px">
+        ${t.status==='pending'?`<button type="button" class="ws-btn is-danger" aria-label="中止" title="中止" onclick="doTaskAction('${esc(t.id)}','cancel',this)">${i18n['act-cancel']}</button>`:''}
+        ${t.status==='running'?`<button type="button" class="ws-btn is-danger" onclick="doTaskAction('${esc(t.id)}','stop',this)">${i18n['act-stop']}</button>`:''}
+        ${(t.status==='failed'||t.status==='cancelled')?`<button type="button" class="ws-btn is-pri" onclick="doTaskAction('${esc(t.id)}','resume',this)">${i18n['act-resume']}</button>`:''}
+      </div>
     </div>`;
   document.getElementById('detail-overlay').classList.add('open');
 }
@@ -8781,7 +8892,7 @@ async function doTaskAction(taskId, action, btn) {
       method:'POST', headers:{..._authHeaders(),'Content-Type':'application/json'}, body:JSON.stringify({action})
     });
     const j = await r.json();
-    if (j.ok) { btn.textContent = '✓'; btn.style.color = '#34D399'; setTimeout(() => loadDashboard(), 800); }
+    if (j.ok) { btn.textContent = '✓'; btn.style.color = 'var(--grn)'; setTimeout(() => loadDashboard(), 800); }
     else { btn.textContent = j.error || 'ERR'; btn.style.color = 'var(--error)'; setTimeout(()=>{ btn.textContent=orig; btn.style.color=''; btn.disabled=false; }, 2000); }
   } catch { btn.textContent = 'ERR'; btn.style.color = 'var(--error)'; setTimeout(()=>{ btn.textContent=orig; btn.style.color=''; btn.disabled=false; }, 2000); }
 }
@@ -8831,6 +8942,10 @@ async function inboxDone(id) {
   const row = document.querySelector(`[data-id="${id}"]`); if (row) row.style.opacity = '0.3';
   await fetch(apiUrl(`/api/inbox/${id}/done`), { method:'POST', headers:_authHeaders() }).catch(()=>{});
   row?.remove();
+  if (window._inboxData?.pending) window._inboxData.pending = window._inboxData.pending.filter((x) => x.id !== id);
+  _renderBadges();
+  if (!window._inboxData?.pending?.length && _iTab === 'pending') _renderInboxList('pending');
+  if (document.querySelector(`#inbox-sheet[data-inbox-id="${id}"]`)) closeDetail();
 }
 
 function inboxIgnore(id) {
@@ -8839,6 +8954,10 @@ function inboxIgnore(id) {
     if (row) row.style.opacity = '0.3';
     await fetch(apiUrl(`/api/inbox/${id}/ignore`), { method:'POST', headers:_authHeaders() }).catch(()=>{});
     row?.remove();
+    if (window._inboxData?.pending) window._inboxData.pending = window._inboxData.pending.filter((x) => x.id !== id);
+    _renderBadges();
+    if (!window._inboxData?.pending?.length && _iTab === 'pending') _renderInboxList('pending');
+    if (document.querySelector(`#inbox-sheet[data-inbox-id="${id}"]`)) closeDetail();
   }, row);
 }
 

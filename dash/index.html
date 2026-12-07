@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=167">
-<link rel="stylesheet" href="dashboard.css?v=167">
-<link rel="stylesheet" href="../shared/glass.css?v=167">
+<link rel="stylesheet" href="../shared/neu.css?v=168">
+<link rel="stylesheet" href="dashboard.css?v=168">
+<link rel="stylesheet" href="../shared/glass.css?v=168">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -42,26 +42,29 @@
     <span id="live-dot" class="live-dot off" title="システム状態" aria-hidden="true"></span>
     <span id="cost-badge" class="cost-badge"></span>
     <div class="ndrop" id="user-drop">
-      <button class="hbtn pill user-pill-btn" id="user-pill" onclick="toggleDrop('user-drop')" title="アカウント">
+      <button class="hbtn pill user-pill-btn" id="user-pill" onclick="toggleDrop('user-drop')" title="アカウント" aria-label="アカウントメニュー">
         <img id="user-avatar" src="" alt="" style="display:none">
-        <span id="user-name" style="font-size:11px;font-weight:700;color:var(--m);padding:0 4px">—</span>
+        <span id="user-name" class="user-pill-name">—</span>
       </button>
-      <div class="ndrop-panel" id="user-panel" style="right:0;left:auto;min-width:170px">
-        <div style="padding:10px 12px 4px;font-size:11px;font-weight:700;color:var(--txt)" id="user-detail-name">—</div>
-        <div style="padding:0 12px 8px;font-size:10px;color:var(--m2)" id="user-detail-login"></div>
+      <div class="ndrop-panel" id="user-panel">
+        <div class="ndrop-user-name" id="user-detail-name">—</div>
+        <div class="ndrop-user-login" id="user-detail-login"></div>
         <hr class="ndrop-sep">
-        <div style="padding:6px 12px">
-          <div style="font-size:10px;color:var(--m);margin-bottom:4px">記事の言語</div>
-          <select class="form-select" id="lang-select-h" style="font-size:11px;width:100%" onchange="setProjectLanguage(this.value)">
+        <button type="button" class="ndrop-opt" id="refresh-btn" onclick="toggleDrop('user-drop');loadDashboard()" title="再読み込み" aria-label="再読み込み">
+          <span>再読み込み</span>
+          <i class="ni ni-refresh" aria-hidden="true"></i>
+        </button>
+        <div class="ndrop-lang">
+          <label class="ndrop-lang-label" for="lang-select-h">記事の言語</label>
+          <select class="form-select" id="lang-select-h" onchange="setProjectLanguage(this.value)">
             <option value="JP">日本語</option>
             <option value="EN">English</option>
           </select>
         </div>
         <hr class="ndrop-sep">
-        <button class="ndrop-opt" onclick="logoutUser()" style="color:var(--red)">サインアウト</button>
+        <button type="button" class="ndrop-opt is-danger" onclick="logoutUser()">サインアウト</button>
       </div>
     </div>
-    <button class="hbtn" id="refresh-btn" onclick="loadDashboard()" title="再読み込み" aria-label="再読み込み"><i class="ni ni-refresh" aria-hidden="true"></i></button>
   </div>
 </header>
 
@@ -137,6 +140,9 @@
         <div class="page-title">タスク</div>
       </div>
     </div>
+
+    <!-- Frosted glass stats strip (tap opens 分析) -->
+    <div id="today-stats" class="today-stats-wrap"></div>
 
     <!-- Filters -->
     <div class="filter-bar" style="margin-bottom:10px">
@@ -1102,13 +1108,13 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=167"></script>
-<script src="x-affiliate.js?v=167"></script>
+<script src="../shared/ui.js?v=168"></script>
+<script src="x-affiliate.js?v=168"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=167"></script>
-<script src="control-plane.js?v=167"></script>
-<script src="held.js?v=167"></script>
-<script src="app.js?v=167"></script>
-<script src="office.js?v=167"></script>
+<script src="budget.js?v=168"></script>
+<script src="control-plane.js?v=168"></script>
+<script src="held.js?v=168"></script>
+<script src="app.js?v=168"></script>
+<script src="office.js?v=168"></script>
 </body>
 </html>

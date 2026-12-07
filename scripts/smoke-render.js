@@ -56,7 +56,9 @@ const sandbox = {
   _wikiSelectMode:false, _wikiSelected:new Set(),
   CAT_META:{ heroTemplates:[{id:'dark_flat',label:'黒地・白抜き'},{id:'colour_block',label:'色地・白文字'}] },
   _guildsData:[], _selectedGuildId:null,
-  PROJECT_LANG:'JP', _I18N:{ JP:{ 'empty-factchecks':'なし','empty-sources':'なし','empty-blocked':'なし' } },
+  PROJECT_LANG:'JP', _I18N:{ JP:{ 'empty-factchecks':'なし','empty-sources':'なし','empty-blocked':'なし',
+    'stat-agents':'エージェント','kpi-running':'実行中','kpi-completed':'完了','kpi-failed':'失敗',
+    'inbox-pending':'未対応','inbox-done':'対応済み','ignored':'無視','act-done':'対応済み','act-ignore':'無視' } },
   CATEGORIES:[{id:'c1',name:'AI活用'}], CAT_ARTICLES:[], SOURCES:[], REGISTRY:[],
   COSTS:{ 'article-writer':{ tokensUsed:120000, calls:14, estimatedCost:0.42 } },
   _setText:(id,v)=>{ store[id] = v; },
@@ -83,12 +85,12 @@ const sandbox = {
    evaluating to undefined — so the check fails for a reason unrelated to what it guards. That is
    how this suite went quietly red: the editor grew helpers, these lists did not, and thirteen
    checks reported a missing name instead of the behaviour they were written to catch. */
-const need = ['TASK_TYPE_LABELS','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','hostOf','TAG_VOCAB','_SRC_USE','_WIKI_CAT_JA','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
-  '_hpNum','_hpIsStopList','_IP_KIND','_IP_SOURCE','_ALIGN_H','_ALIGN_V',
+const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','hostOf','TAG_VOCAB','_SRC_USE','_WIKI_CAT_JA','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
+  '_hpNum','_hpIsStopList','_IP_KIND','_IP_SOURCE','_ALIGN_H','_ALIGN_V','_CAL_KIND_JA',
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
-const fns  = ['_taskSummary','_routineGrid','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
+const fns  = ['_todayStatsHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_taskSummary','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
   // Helpers the editor renderers call, listed for the same reason as the consts above.
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
@@ -143,6 +145,72 @@ const run = (name, fn) => { try { const out = fn(); if (/undefined|\[object Obje
 run('_taskSummary all clear',  () => api._taskSummary([], [T(), T()]));
 run('_taskSummary failures',   () => api._taskSummary([T({status:'failed', type:'content'})], [T()]));
 run('_taskSummary running',    () => api._taskSummary([T({status:'running'})], []));
+run('_todayStatsHtml zero fail', () => {
+  const h = api._todayStatsHtml([{ id:'a1' }, { id:'a2' }], { a1:{ enabled:true }, a2:{ enabled:true } }, { pending:[T()], running:[], completed:[T(), T()], failed:[] }, 'JP');
+  if (!h.includes("navTo('analytics',true)")) throw new Error('stats strip tap must open analytics');
+  if (!h.includes('dg-stat-val is-zero')) throw new Error('0 failures must render muted');
+  if (h.includes('is-fail')) throw new Error('0 failures must not render red');
+  return h;
+});
+run('_todayStatsHtml with fail + disabled', () => {
+  const h = api._todayStatsHtml([{ id:'a1' }, { id:'a2' }], { a1:{ enabled:true }, a2:{ enabled:false } }, { pending:[], running:[T()], completed:[], failed:[T()] }, 'JP');
+  if (!h.includes('dg-stat-val is-fail')) throw new Error('failed > 0 must render red');
+  if (!h.includes('1停止')) throw new Error('disabled agent count missing');
+  if (!h.includes('dg-dot is-run')) throw new Error('running indicator dot missing');
+  return h;
+});
+run('_todayStatsHtml empty', () => api._todayStatsHtml(null, null, null, 'JP'));
+run('_taskCard failed', () => {
+  const h = api._taskCard(T({ id:'t-fail', status:'failed', type:'content', goal:'記事作成の失敗' }));
+  if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 1) throw new Error('failed task card must have one primary button');
+  if (!h.includes('再実行') || !h.includes('詳細 ›')) throw new Error('failed task card missing retry or detail tap');
+  if (!h.includes('dg-dot is-bad')) throw new Error('failed task card missing red dot');
+  if (/style="color:/.test(h)) throw new Error('task card leaked inline color');
+  return h;
+});
+run('_taskCard running', () => {
+  const h = api._taskCard(T({ id:'t-run', status:'running', type:'article_generate', goal:'執筆中' }));
+  if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 1) throw new Error('running task card must have one primary button');
+  if (!h.includes('確認') || h.includes('doTaskAction')) throw new Error('destructive stop/cancel should stay behind detail tap');
+  return h;
+});
+run('_taskCard completed', () => {
+  const h = api._taskCard(T({ id:'t-ok', status:'completed', goal:'完了タスク' }));
+  if (!h.includes('見る') || !h.includes('dg-dot is-ok')) throw new Error('completed task card missing 見る or ok dot');
+  return h;
+});
+run('_inboxCard pending compact', () => {
+  const it = { id:'in-1', action:'APIキーを更新', reason:'有効期限切れ', command:'https://example.com/keys', occurrences:2, lastSeenAt:new Date().toISOString() };
+  const h = api._inboxCard(it, 'pending');
+  if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 1) throw new Error('inbox card must have one primary button');
+  if (!h.includes('対応済み') || !h.includes('詳細 ›')) throw new Error('pending inbox card missing primary action or detail tap');
+  if (h.includes('inboxIgnore') || h.includes('example.com/keys') || h.includes('🚧')) throw new Error('secondary action, command, or emoji leaked onto inbox card');
+  return h;
+});
+run('_inboxSheetHtml pending', () => {
+  const it = { id:'in-1', action:'APIキーを更新', reason:'有効期限切れ', command:'https://example.com/keys', occurrences:2, lastSeenAt:new Date().toISOString() };
+  const h = api._inboxSheetHtml(it, 'pending');
+  for (const want of ['APIキーを更新', '有効期限切れ', '開く ↗', 'https://example.com/keys', '2回', 'inboxDone', 'inboxIgnore']) {
+    if (!h.includes(want)) throw new Error(`inbox sheet missing ${want}`);
+  }
+  return h;
+});
+run('_calIcon status dots', () => {
+  const h = api._calIcon({ k:'fail', tag:'失敗' }) + api._calIcon({ k:'cont', tag:'記事' }) + api._calIcon({ k:'job', tag:'ジョブ' });
+  for (const want of ['dg-dot is-bad', 'dg-dot is-ok', 'dg-dot is-warn']) {
+    if (!h.includes(want)) throw new Error(`calendar icon missing ${want}`);
+  }
+  return h;
+});
+run('dash/index.html header user menu + today stats', () => {
+  const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
+  const panel = html.match(/id="user-panel"[\s\S]*?<\/div>\s*<\/div>/)?.[0] || '';
+  if (!panel.includes('id="refresh-btn"') || !panel.includes('id="lang-select-h"')) {
+    throw new Error('refresh-btn and lang-select-h must live inside #user-panel');
+  }
+  if (!html.includes('id="today-stats"')) throw new Error('missing #today-stats strip on page-tasks');
+  return 'ok';
+});
 run('_routineGrid empty',      () => api._routineGrid([]));
 run('_routineGrid mixed',      () => api._routineGrid([T(), T({type:'log_monitor'}), T({type:'note_stats'}), T({type:'weird_unlabelled'})]));
 run('_renderFactChecks none',  () => { sandbox.window._factChecks = []; return api._renderFactChecks(), store.last; });
