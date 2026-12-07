@@ -96,12 +96,35 @@ html.dg .save-btn,html.dg .ws-btn,html.dg .act-btn,html.dg .hbtn,html.dg .cp-ref
   transition:transform .5s var(--dg-spring)
 }
 html.dg .save-btn,html.dg .ws-btn.is-pri,html.dg .act-btn.on{font-weight:800}
-html.dg .save-btn{border-radius:999px}
+html.dg .save-btn,html.dg .ws-btn{border-radius:999px}
+html.dg .ws-btn{min-height:36px;padding:0 16px}
+html.dg .ws-btn.is-danger{color:var(--red)!important}
+html.dg .ws-more{color:var(--dg-ink-2);transition:transform .5s var(--dg-spring)}
+html.dg .ws-more:active{transform:scale(.95);transition-duration:.14s}
+html.dg .ws-more:focus-visible,html.dg .ws-btn:focus-visible,html.dg .ws-x:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* Tandem's press: a slight squeeze that springs back */
 html.dg .save-btn:active,html.dg .ws-btn:active,html.dg .act-btn:active,
 html.dg .hbtn:active,html.dg .cp-refresh:active{transform:scale(.95);transition-duration:.14s}
 /* an icon tile painted var(--bg) would stack into a second glass square inside the button */
 html.dg .hbtn .ni{background:transparent;box-shadow:none}
+
+/* ── MAC CARD + TAP SHEET ──────────────────────────────── */
+html.dg .ws-title{color:var(--dg-ink-3);font-size:12px;font-weight:600;margin:14px 4px 8px}
+html.dg .ws-card{padding:16px}
+html.dg .ws-card .cp-hd b{font-size:16px;font-weight:700}
+html.dg .ws-input{background:rgba(255,255,255,.68);border-radius:14px;box-shadow:var(--sh-in)}
+html.dg .ws-sheet .cp-toggle{border-radius:999px;background:rgba(60,60,67,.06);box-shadow:none;padding:3px}
+html.dg .ws-sheet .cp-toggle button{border-radius:999px;padding:6px 12px}
+html.dg .ws-tag,html.dg .ws-tag.is-ok,html.dg .ws-tag.is-bad,html.dg .ws-tag.is-run{
+  background:var(--dg-glass2-bg);color:var(--dg-ink-2);box-shadow:var(--sh-sm)}
+html.dg .ws-tag::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:#8e8e93}
+html.dg .ws-tag.is-ok::before{background:#34c759}
+html.dg .ws-tag.is-run::before{background:#ff9f0a}
+html.dg .ws-tag.is-bad::before{background:#ff453a}
+@media (max-width:768px){
+  html.dg .panel,html.dg .panel.panel-wide{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 -10px 30px rgba(0,0,0,.1);border-radius:22px 22px 0 0}
+  html.dg .panel::before{background:rgba(60,60,67,.22);box-shadow:none}
+}
 
 /* ── STATUS ────────────────────────────────────────────── */
 /* pills are glass2 with ink text; colour stays in the status dot */

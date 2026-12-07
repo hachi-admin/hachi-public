@@ -1,5 +1,5 @@
 /* global apiUrl, _authHeaders, _handleUnauthorized, esc, _currentUser */
-/* exported _loadPipelines, setOpsView, _wsAct, _wsSetViewport */
+/* exported _loadPipelines, setOpsView, _wsAct, _wsSetViewport, _wsOpen */
 /* ═══════════════════════════════════════════════════════════
    control-plane.js — パイプライン cards on top of 運用 › エージェント.
 
@@ -164,14 +164,16 @@ async function _loadPipelines(force = false) {
 /* ═══════════════════════════════════════════════════════════
    ワークステーション — the Mac job runner (hachi-core src/routes/workstations.js, MAC-RUNNER.md).
 
-   One card per registered Mac: online or not (no heartbeat for 2 minutes reads as offline whatever
-   the stored status says), today's browser checks against the per-person limit, a form that queues
-   a browser check, Pause (the kill switch every worker obeys) and Revoke (the token stops working
-   and the worker exits). Beside it: the last 20 jobs and the latest finished check.
+   Compact card on the page: Mac name, status dot + pill (no heartbeat for 2 minutes reads as
+   offline whatever the stored status says), one line for the running or last job, one primary
+   action (実行 when online/offline, 再開 when paused, トークン再発行 when revoked, 登録 when no Mac),
+   and 詳細 ›. Tapping opens the detail sheet (#detail-overlay) holding everything from PR #71:
+   stats, browser check form (URL + viewport), previous result + screenshot, the last 20 jobs with
+   cancel on queued ones, Pause / Resume, and settings (token rotate/revoke, requesters, limits).
 
    Every route needs a requester on system_config/workstations; anyone else gets 403 and sees a
    one-line note instead. Tokens come back once, from register and reissue, and are shown once.
-   _wsRender is pure, like _cpRender, so scripts/smoke-render.js runs it against stub data.
+   _wsRender and _wsSheet are pure, like _cpRender, so scripts/smoke-render.js runs them on stubs.
    ═══════════════════════════════════════════════════════════ */
 
 const _WS_OFFLINE_MS = 2 * 60_000;
@@ -189,6 +191,7 @@ const _wsAgo = (t, now) => (Number.isFinite(_wsMs(t)) ? _cpAgo(new Date(_wsMs(t)
 const _wsDay = (now) => new Date(now).toISOString().slice(0, 10);   // the server counts days in UTC
 const _wsHost = (u) => String(u ?? '').replace(/^https?:\/\//, '');
 const _wsRefused = (j) => j.status === 'failed' && /^refused/.test(j.error ?? '');
+const _wsWhat = (j) => (j.type === 'browser-check' ? _wsHost(j.params?.url) : `${j.type ?? ''} ${j.params?.repo ?? ''}`.trim());
 
 function _wsState(ws, paused, now) {
   if (ws.status === 'revoked') return ['bad', '失効済み'];
@@ -197,13 +200,70 @@ function _wsState(ws, paused, now) {
   return ['ok', 'オンライン'];
 }
 
+function _wsNotices(ui) {
+  const token = ui.token ? `<div class="bud-notice">新しいトークン（この画面でのみ表示）: <code class="mono ws-token">${esc(ui.token)}</code>
+      <br>Mac の config.json に貼り付けてください。閉じると二度と表示されません。</div>` : '';
+  const err = ui.error ? `<div class="bud-notice is-bad">${esc(ui.error)}</div>` : '';
+  return token + err;
+}
+
+function _wsMeta(data, ui, now) {
+  const list = data?.workstations ?? [];
+  const jobs = data?.jobs ?? [];
+  const paused = data?.paused === true;
+  const ws = list.find((w) => w.status !== 'revoked') ?? list[0] ?? null;
+  if (!ws) return { list, jobs, paused, ws: null };
+  const [tone, label] = _wsState(ws, paused, now);
+  const day = _wsDay(now);
+  const perDay = data.limits?.perRequesterDay?.['browser-check'] ?? 20;
+  const today = jobs.filter((j) => j.type === 'browser-check' && j.day === day && (!ui.me || j.requestedBy === ui.me)).length;
+  const queueMax = data.limits?.queueMax ?? 10;
+  const active = jobs.filter((j) => ['queued', 'claimed', 'running'].includes(j.status));
+  const queued = active.filter((j) => j.status === 'queued').length;
+  const running = active.find((j) => j.status === 'running' || j.status === 'claimed') ?? null;
+  const block = ws.status === 'revoked' ? 'このMacのトークンは失効しています（設定から再発行）'
+    : queued >= queueMax ? 'キューが上限に達しています'
+    : today >= perDay ? `本日の上限（${perDay}件）に達しました` : '';
+  const note = block || (tone === 'warn' ? '一時停止中: 依頼はキューに入りますが、再開するまで実行されません'
+    : tone === 'off' ? 'Mac がオフラインです: 依頼はキューで待ちます' : '許可リスト外のURLはMac側で拒否されます');
+  const others = list.filter((w) => w !== ws);
+  return { list, jobs, paused, ws, tone, label, perDay, today, queueMax, active, queued, running, block, note, others };
+}
+
+function _wsLine(m, now) {
+  if (m.ws.status === 'revoked') return { text: 'このMacのトークンは失効しています（設定から再発行）', bad: true };
+  if (m.running) {
+    const st = _WS_JOB[m.running.status]?.[1] ?? '実行中';
+    const what = _wsWhat(m.running);
+    return { text: `${st} · ${what}${m.queued ? ` · 待機 ${m.queued}件` : ''}`, bad: false };
+  }
+  if (m.queued > 0) {
+    const next = m.active[0];
+    return { text: `待機中 ${m.queued}件 · ${_wsWhat(next)}`, bad: false };
+  }
+  const last = m.jobs.find((j) => ['done', 'failed', 'expired', 'cancelled'].includes(j.status));
+  if (last) {
+    const ago = _wsAgo(last.updatedAt, now);
+    const what = _wsWhat(last);
+    if (_wsRefused(last)) return { text: `前回 ${ago} · 拒否 · ${what}`, bad: true };
+    if (last.status === 'done') {
+      const http = last.result?.httpStatus;
+      const bad = Number.isFinite(http) && http >= 400;
+      return { text: `前回 ${ago} · ${what} · ${http ? `HTTP ${http}` : '完了'}`, bad };
+    }
+    const st = _WS_JOB[last.status]?.[1] ?? last.status;
+    return { text: `前回 ${ago} · ${st} · ${what}`, bad: last.status === 'failed' || last.status === 'expired' };
+  }
+  return { text: `最終通信 ${_wsAgo(m.ws.lastSeenAt, now)} · まだ実行されていません`, bad: false };
+}
+
 function _wsJobRow(j) {
   const [tone, label] = _wsRefused(j) ? ['bad', '拒否'] : (_WS_JOB[j.status] ?? ['wait', j.status ?? '—']);
-  const what = j.type === 'browser-check' ? _wsHost(j.params?.url) : `${j.type ?? ''} ${j.params?.repo ?? ''}`;
+  const what = _wsWhat(j);
   return `<li class="ws-job">
       <span class="ws-tag is-${tone}">${esc(label)}</span><span class="ws-u" title="${esc(j.error ?? '')}">${esc(what)}</span>
       <span class="ws-who">${esc(j.requestedBy ?? '')}</span>${j.status === 'queued'
-        ? `<button type="button" class="ws-x" aria-label="取り消す" onclick="_wsAct('cancel','${esc(j.id)}')">✕</button>` : ''}${_wsRefused(j)
+        ? `<button type="button" class="ws-x" aria-label="取り消す" onclick="_wsAct('cancel','${esc(j.id)}')">×</button>` : ''}${_wsRefused(j)
         ? `<span class="ws-why">${esc(j.error.replace(/^refused( on the Mac)?:\s*/, ''))}</span>` : ''}</li>`;
 }
 
@@ -227,72 +287,100 @@ function _wsLast(jobs, now) {
       <div><dt>失敗した通信</dt><dd${n(r.failedRequests) > 0 ? ' class="is-bad"' : ''}>${n(r.failedRequests)}</dd></div>
       <div><dt>ブロック</dt><dd>${n(r.blockedNavigations)}</dd></div>
       <div><dt>画面</dt><dd>${esc(String(view ?? '—').replace('x', '×'))}</dd></div></dl></div>
-    ${errs.length ? `<details class="cp-more"><summary>エラーの詳細（${errs.length}）</summary>
+    ${errs.length ? `<details class="cp-more" data-ws-details="errors"><summary>エラーの詳細（${errs.length}）</summary>
       <ul class="cp-list">${errs.slice(0, 30).map((e) => `<li class="cp-row"><span class="mono ws-err">${esc(e)}</span></li>`).join('')}</ul></details>` : ''}`;
 }
 
-function _wsSettings(ws, data) {
-  return `<details class="cp-more"><summary>設定（トークン再発行・依頼できる人）</summary>
-    ${ws ? `<button type="button" class="ws-btn" onclick="_wsAct('rotate','${esc(ws.id)}')">トークン再発行</button>` : ''}
+function _wsSettings(ws, data, ui) {
+  const perDay = data.limits?.perRequesterDay?.['browser-check'] ?? 20;
+  const queueMax = data.limits?.queueMax ?? 10;
+  return `<details class="cp-more" data-ws-details="settings"><summary>設定（トークン再発行・依頼できる人）</summary>
+    ${ws ? `<div class="ws-row ws-set-acts">
+      <button type="button" class="ws-btn" onclick="_wsAct('rotate','${esc(ws.id)}')"${ui.busy ? ' disabled' : ''}>トークン再発行</button>
+      ${ws.status === 'revoked' ? '' : `<button type="button" class="ws-btn is-danger" onclick="_wsAct('revoke','${esc(ws.id)}')"${ui.busy ? ' disabled' : ''}>トークン失効</button>`}
+    </div>` : ''}
     <div class="cp-sub">依頼できる人</div><div class="mono ws-small">${(data.requesters ?? []).map(esc).join(', ') || '—'}</div>
-    <div class="cp-sub">上限</div><div class="ws-small">ブラウザ確認 ${data.limits?.perRequesterDay?.['browser-check'] ?? 20}件/人・日 · キュー ${data.limits?.queueMax ?? 10}件</div>
+    <div class="cp-sub">上限</div><div class="ws-small">ブラウザ確認 ${perDay}件/人・日 · キュー ${queueMax}件</div>
   </details>`;
 }
 
 /* data: the GET /api/workstations body, or { forbidden: true } after a 403.
-   ui: { me, url, viewport, token, error, busy } — form state and the one-time token, kept by the loader. */
+   ui: { me, url, viewport, token, error, busy } — form state and the one-time token, kept by the loader.
+   Renders the compact Mac card: name, status dot + pill, 1-line job status, 1 primary action, 詳細 ›. */
 function _wsRender(data, ui = {}, now = Date.now()) {
   if (data?.forbidden) return '<div class="bud-empty">ワークステーション: 依頼権限がありません</div>';
-  const list = data?.workstations ?? [];
-  const jobs = data?.jobs ?? [];
-  const paused = data?.paused === true;
-  const token = ui.token ? `<div class="bud-notice">新しいトークン（この画面でのみ表示）: <code class="mono ws-token">${esc(ui.token)}</code>
-      <br>Mac の config.json に貼り付けてください。閉じると二度と表示されません。</div>` : '';
-  const err = ui.error ? `<div class="bud-notice is-bad">${esc(ui.error)}</div>` : '';
-  if (!list.length) {
-    return `<section class="ws"><div class="ws-title">ワークステーション</div>${token}${err}
-      <article class="cp-card"><div class="bud-empty">Mac がまだ登録されていません。名前を付けて登録すると、Mac に設定するトークンが一度だけ表示されます。</div>
-      <div class="ws-row"><input id="ws-name" class="ws-input" placeholder="mac-main" maxlength="60" autocomplete="off">
-        <button type="button" class="ws-btn is-pri" onclick="_wsAct('register')"${ui.busy ? ' disabled' : ''}>登録</button></div></article></section>`;
+  const notices = _wsNotices(ui);
+  const m = _wsMeta(data, ui, now);
+  if (!m.ws) {
+    return `<section class="ws"><div class="ws-title">ワークステーション</div>${notices}
+      <article class="cp-card ws-card">
+        <div class="cp-hd"><b>Mac 未登録</b><span class="cp-pill is-off">未登録</span></div>
+        <div class="ws-line">名前を付けて登録すると、Mac に設定するトークンが一度だけ表示されます。</div>
+        <div class="ws-row"><input id="ws-name" class="ws-input" placeholder="mac-main" maxlength="60" autocomplete="off">
+          <button type="button" class="ws-btn is-pri" onclick="_wsAct('register')"${ui.busy ? ' disabled' : ''}>登録</button></div>
+      </article></section>`;
   }
-  const ws = list.find((w) => w.status !== 'revoked') ?? list[0];
-  const [tone, label] = _wsState(ws, paused, now);
-  const day = _wsDay(now);
-  const perDay = data.limits?.perRequesterDay?.['browser-check'] ?? 20;
-  const today = jobs.filter((j) => j.type === 'browser-check' && j.day === day && (!ui.me || j.requestedBy === ui.me)).length;
-  const queueMax = data.limits?.queueMax ?? 10;
-  const active = jobs.filter((j) => ['queued', 'claimed', 'running'].includes(j.status));
-  const queued = active.filter((j) => j.status === 'queued').length;
-  const block = ws.status === 'revoked' ? 'このMacのトークンは失効しています（設定から再発行）'
-    : queued >= queueMax ? 'キューが上限に達しています'
-    : today >= perDay ? `本日の上限（${perDay}件）に達しました` : '';
+  const line = _wsLine(m, now);
+  const dis = ui.busy ? ' disabled' : '';
+  const primary = m.ws.status === 'revoked'
+    ? `<button type="button" class="ws-btn is-pri" onclick="_wsAct('rotate','${esc(m.ws.id)}')"${dis}>トークン再発行</button>`
+    : (m.paused || m.ws.status === 'paused')
+      ? `<button type="button" class="ws-btn is-pri" onclick="_wsAct('pause')"${dis}>再開</button>`
+      : `<button type="button" class="ws-btn is-pri" onclick="_wsOpen('run')"${dis}>実行</button>`;
+  return `<section class="ws"><div class="ws-title">ワークステーション</div>${notices}
+    <article class="cp-card ws-card is-${m.tone}">
+      <div class="cp-hd"><b>${esc(m.ws.name || m.ws.id)}</b><span class="cp-pill is-${m.tone}">${m.label}</span></div>
+      <div class="ws-line${line.bad ? ' is-bad' : ''}" title="${esc(line.text)}">${esc(line.text)}</div>
+      <div class="ws-foot">${primary}<button type="button" class="ws-more" onclick="_wsOpen()">詳細 ›</button></div>
+    </article></section>`;
+}
+
+/* The tap sheet for the Mac card — every PR #71 control stays reachable in one tap. */
+function _wsSheet(data, ui = {}, now = Date.now()) {
+  if (data?.forbidden) return '<div class="ws-sheet" id="ws-sheet"><div class="bud-empty">ワークステーション: 依頼権限がありません</div></div>';
+  const notices = _wsNotices(ui);
+  const m = _wsMeta(data, ui, now);
+  if (!m.ws) {
+    return `<div class="ws-sheet" id="ws-sheet">
+      <div class="ws-sheet-hd"><div class="p-title">ワークステーション</div><span class="cp-pill is-off">未登録</span></div>
+      ${notices}<div class="bud-empty">Mac がまだ登録されていません</div></div>`;
+  }
   const vp = ui.viewport || '390x844';
-  const note = block || (tone === 'warn' ? '一時停止中: 依頼はキューに入りますが、再開するまで実行されません'
-    : tone === 'off' ? 'Mac がオフラインです: 依頼はキューで待ちます' : '許可リスト外のURLはMac側で拒否されます');
-  const others = list.length > 1 ? `<div class="ws-small">ほかに ${list.length - 1} 台（${list.filter((w) => w !== ws).map((w) => esc(w.name || w.id)).join(', ')}）</div>` : '';
-  return `<section class="ws"><div class="ws-title">ワークステーション</div>${token}${err}<div class="ws-wrap">
-    <article class="cp-card is-${tone}">
-      <div class="cp-hd"><b>${esc(ws.name || ws.id)}</b><span class="cp-pill is-${tone}">● ${label}</span></div>
-      <dl class="cp-stats">
-        <div><dt>最終通信</dt><dd>${_wsAgo(ws.lastSeenAt, now)}</dd></div>
-        <div><dt>今日の実行</dt><dd${today >= perDay ? ' class="is-bad"' : ''}>${today}<small> / ${perDay}</small></dd></div>
-        <div><dt>バージョン</dt><dd>${esc(ws.version || '—')}</dd></div>
-      </dl>${others}
+  const others = m.others.length
+    ? `<div class="ws-small">ほかに ${m.others.length} 台（${m.others.map((w) => esc(w.name || w.id)).join(', ')}）</div>` : '';
+  const canRun = !m.block && !ui.busy;
+  return `<div class="ws-sheet" id="ws-sheet">
+    <div class="ws-sheet-hd">
+      <div class="p-title">${esc(m.ws.name || m.ws.id)}</div>
+      <span class="cp-pill is-${m.tone}">${m.label}</span>
+    </div>
+    ${notices}
+    <dl class="cp-stats">
+      <div><dt>最終通信</dt><dd>${_wsAgo(m.ws.lastSeenAt, now)}</dd></div>
+      <div><dt>今日の実行</dt><dd${m.today >= m.perDay ? ' class="is-bad"' : ''}>${m.today}<small> / ${m.perDay}</small></dd></div>
+      <div><dt>バージョン</dt><dd>${esc(m.ws.version || '—')}</dd></div>
+    </dl>${others}
+    <section class="ws-sec">
       <div class="ws-h2">ブラウザ確認</div>
-      <input id="ws-url" class="ws-input" type="url" inputmode="url" placeholder="https://" value="${esc(ui.url || '')}" autocomplete="off">
-      <div class="ws-row"><div class="cp-toggle">${_WS_VIEWPORTS.map(([v, l]) => `<button type="button" class="${v === vp ? 'on' : ''}" onclick="_wsSetViewport('${v}')">${l}</button>`).join('')}</div>
-        <button type="button" class="ws-btn is-pri" onclick="_wsAct('run')"${block || ui.busy ? ' disabled' : ''}>実行</button></div>
-      <div class="ws-small ws-note${block ? ' is-bad' : ''}">${note}</div>
-      ${ws.status === 'revoked' ? '' : `<div class="ws-row">
-        <button type="button" class="ws-btn" onclick="_wsAct('pause')"${ui.busy ? ' disabled' : ''}>${paused ? '再開' : '一時停止'}</button>
-        <button type="button" class="ws-btn is-danger" onclick="_wsAct('revoke','${esc(ws.id)}')"${ui.busy ? ' disabled' : ''}>トークン失効</button></div>`}
-      ${_wsSettings(ws, data)}
-    </article>
-    <article class="cp-card">
-      <div class="ws-h2">キュー（${active.length} / ${queueMax}）</div>
-      ${jobs.length ? `<ul class="ws-jobs">${jobs.slice(0, 10).map(_wsJobRow).join('')}</ul>` : '<div class="bud-empty">待機中のジョブはありません</div>'}
-      ${_wsLast(jobs, now)}
-    </article></div></section>`;
+      <input id="ws-url" class="ws-input" type="url" inputmode="url" placeholder="https://" value="${esc(ui.url || '')}" autocomplete="off"${canRun ? ' onkeydown="if(event.key===\'Enter\'){event.preventDefault();_wsAct(\'run\')}"' : ''}>
+      <div class="ws-row">
+        <div class="cp-toggle">${_WS_VIEWPORTS.map(([v, l]) => `<button type="button" class="${v === vp ? 'on' : ''}" onclick="_wsSetViewport('${v}')">${l}</button>`).join('')}</div>
+        <button type="button" class="ws-btn is-pri" onclick="_wsAct('run')"${canRun ? '' : ' disabled'}>実行</button>
+      </div>
+      <div class="ws-small ws-note${m.block ? ' is-bad' : ''}">${m.note}</div>
+    </section>
+    <section class="ws-sec">${_wsLast(m.jobs, now)}</section>
+    <section class="ws-sec">
+      <div class="ws-h2">キュー（${m.active.length} / ${m.queueMax}）</div>
+      ${m.jobs.length ? `<ul class="ws-jobs">${m.jobs.slice(0, 20).map(_wsJobRow).join('')}</ul>` : '<div class="bud-empty">待機中のジョブはありません</div>'}
+    </section>
+    <section class="ws-sec">
+      ${m.ws.status === 'revoked' ? '' : `<div class="ws-row">
+        <button type="button" class="ws-btn" onclick="_wsAct('pause')"${ui.busy ? ' disabled' : ''}>${m.paused ? '再開' : '一時停止'}</button>
+      </div>`}
+      ${_wsSettings(m.ws, data, ui)}
+    </section>
+  </div>`;
 }
 
 /* ── load and act ─────────────────────────────────────────── */
@@ -300,9 +388,39 @@ function _wsRender(data, ui = {}, now = Date.now()) {
 const _wsUi = { url: '', viewport: '390x844', token: '', error: '', busy: false };
 let _wsData = null;
 
+function _wsUiState() {
+  return { ..._wsUi, me: (typeof _currentUser !== 'undefined' && _currentUser?.sub) || '' };
+}
+
 function _wsPaint() {
+  if (!_wsData) return;
+  const ui = _wsUiState();
   const body = document.getElementById('ws-body');
-  if (body && _wsData) body.innerHTML = _wsRender(_wsData, { ..._wsUi, me: (typeof _currentUser !== 'undefined' && _currentUser?.sub) || '' });
+  if (body) body.innerHTML = _wsRender(_wsData, ui);
+  const ov = document.getElementById('detail-overlay');
+  const content = document.getElementById('detail-content');
+  if (ov?.classList.contains('open') && content?.querySelector('#ws-sheet')) {
+    const openKeys = [...content.querySelectorAll('details[data-ws-details][open]')].map((el) => el.dataset.wsDetails);
+    content.innerHTML = _wsSheet(_wsData, ui);
+    for (const k of openKeys) {
+      const el = content.querySelector(`details[data-ws-details="${k}"]`);
+      if (el) el.open = true;
+    }
+  }
+}
+
+function _wsOpen(focus) {
+  if (!_wsData) return;
+  const ov = document.getElementById('detail-overlay');
+  const content = document.getElementById('detail-content');
+  if (!ov || !content) return;
+  document.getElementById('detail-panel')?.classList.add('panel-wide');
+  content.innerHTML = _wsSheet(_wsData, _wsUiState());
+  ov.classList.add('open');
+  if (focus === 'run') {
+    const input = document.getElementById('ws-url');
+    if (input) setTimeout(() => input.focus(), 50);
+  }
 }
 
 async function _wsFetch(path, body) {
@@ -343,6 +461,7 @@ function _wsSetViewport(v) {
 async function _wsAct(kind, id) {
   const urlEl = document.getElementById('ws-url');
   if (urlEl) _wsUi.url = urlEl.value.trim();
+  const name = document.getElementById('ws-name')?.value.trim();   // read before _wsPaint redraws the card
   const sure = { revoke: 'このMacのトークンを失効させますか？ Mac は次の通信で停止し、再発行するまで動きません。',
     rotate: 'トークンを再発行しますか？ 今のトークンはすぐに使えなくなります。' }[kind];
   if (sure && !confirm(sure)) return;
@@ -357,7 +476,6 @@ async function _wsAct(kind, id) {
     else if (kind === 'revoke') await _wsFetch(`/api/workstations/${encodeURIComponent(id)}/revoke`, {});
     else if (kind === 'rotate') _wsUi.token = (await _wsFetch(`/api/workstations/${encodeURIComponent(id)}/rotate-token`, {})).token;
     else if (kind === 'register') {
-      const name = document.getElementById('ws-name')?.value.trim();
       if (!name) throw new Error('名前を入力してください');
       _wsUi.token = (await _wsFetch('/api/workstations', { name })).token;
     }

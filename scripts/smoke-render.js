@@ -655,13 +655,14 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
   });
 }
 
-/* control-plane.js, second half — the ワークステーション card, against the GET /api/workstations body
- * (MAC-RUNNER.md section 6) in every state TEST-PLAN-M3.3 lists: never registered, online, offline
- * for over 2 minutes, paused, revoked, empty and full queue, a job refused on the Mac, a failed job,
- * no screenshot, the daily limit, Firestore {_seconds} timestamps, and a 403 for a non-requester. */
+/* control-plane.js, second half — the ワークステーション compact card (_wsRender) and tap sheet
+ * (_wsSheet), against the GET /api/workstations body (MAC-RUNNER.md section 6) in every state
+ * TEST-PLAN-M3.3 lists: never registered, online, offline for over 2 minutes, paused, revoked,
+ * empty and full queue (20-job list), a job refused on the Mac, a failed job, no screenshot,
+ * the daily limit, Firestore {_seconds} timestamps, and a 403 for a non-requester. */
 {
   const cpSrc = fs.readFileSync(path.join(root, 'dash/control-plane.js'), 'utf8');
-  const ws = new Function('esc', 'localStorage', 'document', `${cpSrc}\nreturn { _wsRender, _wsState };`)(
+  const ws = new Function('esc', 'localStorage', 'document', `${cpSrc}\nreturn { _wsRender, _wsSheet, _wsState };`)(
     esc, { getItem: () => null, setItem() {} }, { getElementById: () => null, querySelectorAll: () => [] });
   const now = Date.parse('2026-12-07T03:00:00Z');
   const iso = (agoMs) => new Date(now - agoMs).toISOString();
@@ -677,47 +678,69 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
   const runDisabled = (h) => /onclick="_wsAct\('run'\)" disabled/.test(h);
   const me = { me: 'lucasmasuno' };
 
-  run('_wsRender null',           () => ws._wsRender(null, {}, now));
-  run('_wsRender forbidden',      () => has(ws._wsRender({ forbidden: true }, {}, now), '依頼権限がありません'));
-  run('_wsRender never registered', () => has(ws._wsRender(d({ workstations: [] }), me, now), '登録'));
-  run('_wsRender register token', () => has(ws._wsRender(d({ workstations: [] }), { token: 'abc.def' }, now), 'abc.def', '一度'));
-  run('_wsRender online',         () => {
-    const h = has(ws._wsRender(d({ jobs: [done] }), me, now), 'オンライン', 'たった今', '1<small> / 20', '0.1.0', '200', '1.8秒', '390×844', 'j-done.png', 'エラーの詳細（3）', '一時停止', 'トークン失効');
+  run('_wsRender null',             () => ws._wsRender(null, {}, now));
+  run('_wsSheet null',              () => ws._wsSheet(null, {}, now));
+  run('_wsRender forbidden',        () => has(ws._wsRender({ forbidden: true }, {}, now), '依頼権限がありません'));
+  run('_wsSheet forbidden',         () => has(ws._wsSheet({ forbidden: true }, {}, now), '依頼権限がありません'));
+  run('_wsRender never registered', () => has(ws._wsRender(d({ workstations: [] }), me, now), '登録', 'ws-name'));
+  run('_wsRender register token',   () => has(ws._wsRender(d({ workstations: [] }), { token: 'abc.def' }, now), 'abc.def', '一度'));
+  run('_wsRender online compact',   () => {
+    const h = has(ws._wsRender(d({ jobs: [done] }), me, now), 'mac-main', 'オンライン', 'dash.example.com/ops', 'HTTP 200', '_wsOpen(\'run\')', '実行', '詳細 ›');
+    if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 1) throw new Error('card must have exactly one primary button');
+    if (h.includes('id="ws-url"') || h.includes('トークン失効') || h.includes('j-done.png')) throw new Error('details should stay behind the tap sheet');
+    if (h.includes('● オンライン')) throw new Error('duplicate literal dot inside status pill');
+    return h;
+  });
+  run('_wsRender running job line', () => has(ws._wsRender(d({ jobs: [job({ id: 'j-run', status: 'running' }), job({ id: 'j-q', status: 'queued' })] }), me, now), '実行中', 'dash.example.com/ops', '待機 1件'));
+  run('_wsRender paused compact',   () => {
+    const h = has(ws._wsRender(d({ paused: true }), me, now), '一時停止中', '_wsAct(\'pause\')', '再開', '詳細 ›');
+    if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 1) throw new Error('paused card must have one primary button');
+    return h;
+  });
+  run('_wsRender revoked compact',  () => {
+    const h = has(ws._wsRender(d({ workstations: [{ ...mac, status: 'revoked' }] }), me, now), '失効済み', '_wsAct(\'rotate\'', 'トークン再発行', '詳細 ›');
+    if (h.includes("_wsAct('revoke'")) throw new Error('revoke should not appear once revoked');
+    return h;
+  });
+  run('_wsRender firestore time',   () => has(ws._wsRender(d({ workstations: [{ ...mac, lastSeenAt: { _seconds: (now - 30_000) / 1000, _nanoseconds: 0 } }] }), me, now), 'オンライン'));
+  run('_wsRender offline > 2m',     () => has(ws._wsRender(d({ workstations: [{ ...mac, lastSeenAt: iso(5 * 60_000) }] }), me, now), 'オフライン', '5分前'));
+  run('_wsRender never seen',       () => has(ws._wsRender(d({ workstations: [{ ...mac, status: 'offline', lastSeenAt: null, version: null }] }), me, now), 'オフライン'));
+  run('_wsSheet online',            () => {
+    const h = has(ws._wsSheet(d({ jobs: [done] }), me, now), 'オンライン', 'たった今', '1<small> / 20', '0.1.0', '200', '1.8秒', '390×844', 'j-done.png', 'エラーの詳細（3）', '一時停止', 'トークン失効', 'トークン再発行', 'lucasmasuno');
     if (h.includes('<b>404</b>')) throw new Error('a console error was not escaped');
     if (runDisabled(h)) throw new Error('run should be enabled');
     return h;
   });
-  run('_wsRender firestore time', () => has(ws._wsRender(d({ workstations: [{ ...mac, lastSeenAt: { _seconds: (now - 30_000) / 1000, _nanoseconds: 0 } }] }), me, now), 'オンライン'));
-  run('_wsRender offline > 2m',   () => has(ws._wsRender(d({ workstations: [{ ...mac, lastSeenAt: iso(5 * 60_000) }] }), me, now), 'オフライン', '5分前', 'キューで待ちます'));
-  run('_wsRender never seen',     () => has(ws._wsRender(d({ workstations: [{ ...mac, status: 'offline', lastSeenAt: null, version: null }] }), me, now), 'オフライン'));
-  run('_wsRender paused',         () => has(ws._wsRender(d({ paused: true }), me, now), '一時停止中', '再開'));
-  run('_wsRender revoked',        () => {
-    const h = has(ws._wsRender(d({ workstations: [{ ...mac, status: 'revoked' }] }), me, now), '失効済み', 'トークン再発行');
+  run('_wsSheet offline > 2m',      () => has(ws._wsSheet(d({ workstations: [{ ...mac, lastSeenAt: iso(5 * 60_000) }] }), me, now), 'オフライン', '5分前', 'キューで待ちます'));
+  run('_wsSheet paused',            () => has(ws._wsSheet(d({ paused: true }), me, now), '一時停止中', '再開'));
+  run('_wsSheet revoked',           () => {
+    const h = has(ws._wsSheet(d({ workstations: [{ ...mac, status: 'revoked' }] }), me, now), '失効済み', 'トークン再発行');
     if (h.includes("_wsAct('revoke'")) throw new Error('revoke should be gone once revoked');
     if (!runDisabled(h)) throw new Error('run should be disabled when revoked');
     return h;
   });
-  run('_wsRender queue empty',    () => has(ws._wsRender(d(), me, now), 'キュー（0 / 10）', '待機中のジョブはありません', 'まだ実行されていません'));
-  run('_wsRender queue full',     () => {
-    const jobs = Array.from({ length: 11 }, (_, i) => job({ id: `j-${i}`, status: i === 0 ? 'running' : 'queued', day: '2026-12-06' }));
-    const h = has(ws._wsRender(d({ jobs }), me, now), 'キュー（11 / 10）', 'キューが上限に達しています', '実行中', '待機中');
+  run('_wsSheet queue empty',       () => has(ws._wsSheet(d(), me, now), 'キュー（0 / 10）', '待機中のジョブはありません', 'まだ実行されていません'));
+  run('_wsSheet queue full + 20 cap', () => {
+    const jobs = Array.from({ length: 24 }, (_, i) => job({ id: `j-${i}`, status: i === 0 ? 'running' : i <= 10 ? 'queued' : 'done', day: '2026-12-06' }));
+    const h = has(ws._wsSheet(d({ jobs }), me, now), 'キュー（11 / 10）', 'キューが上限に達しています', '実行中', '待機中');
     if (!runDisabled(h)) throw new Error('run should be disabled with a full queue');
-    if ((h.match(/_wsAct\('cancel'/g) || []).length !== 9) throw new Error('only the 9 shown queued jobs get ✕');
+    if ((h.match(/class="ws-job"/g) || []).length !== 20) throw new Error('sheet should show the last 20 jobs');
+    if ((h.match(/_wsAct\('cancel'/g) || []).length !== 10) throw new Error('every shown queued job gets cancel');
     return h;
   });
-  run('_wsRender refused',        () => has(ws._wsRender(d({ jobs: [job({ id: 'j-r', status: 'failed', requestedBy: 'dev2', error: 'refused on the Mac: origin not allowed', params: { url: 'https://other-site.example/login', viewport: '390x844' } })] }), me, now), '拒否', 'other-site.example/login', 'dev2', 'origin not allowed', 'まだ実行されていません'));
-  run('_wsRender failed',         () => has(ws._wsRender(d({ jobs: [job({ id: 'j-f', status: 'failed', error: 'timeout after 120s', params: { url: 'https://dash.example.com/ops', viewport: '1280x800' } })] }), me, now), '失敗', 'timeout after 120s', '1280×800', 'スクリーンショットなし'));
-  run('_wsRender no screenshot',  () => has(ws._wsRender(d({ jobs: [{ ...done, result: { ...done.result, screenshotUrl: null } }] }), me, now), 'スクリーンショットなし'));
-  run('_wsRender http screenshot', () => {
-    const h = ws._wsRender(d({ jobs: [{ ...done, result: { ...done.result, screenshotUrl: 'javascript:alert(1)' } }] }), me, now);
+  run('_wsSheet refused',           () => has(ws._wsSheet(d({ jobs: [job({ id: 'j-r', status: 'failed', requestedBy: 'dev2', error: 'refused on the Mac: origin not allowed', params: { url: 'https://other-site.example/login', viewport: '390x844' } })] }), me, now), '拒否', 'other-site.example/login', 'dev2', 'origin not allowed', 'まだ実行されていません'));
+  run('_wsSheet failed',            () => has(ws._wsSheet(d({ jobs: [job({ id: 'j-f', status: 'failed', error: 'timeout after 120s', params: { url: 'https://dash.example.com/ops', viewport: '1280x800' } })] }), me, now), '失敗', 'timeout after 120s', '1280×800', 'スクリーンショットなし'));
+  run('_wsSheet no screenshot',     () => has(ws._wsSheet(d({ jobs: [{ ...done, result: { ...done.result, screenshotUrl: null } }] }), me, now), 'スクリーンショットなし'));
+  run('_wsSheet http screenshot',   () => {
+    const h = ws._wsSheet(d({ jobs: [{ ...done, result: { ...done.result, screenshotUrl: 'javascript:alert(1)' } }] }), me, now);
     if (h.includes('javascript:')) throw new Error('only https screenshots may render');
     return h;
   });
-  run('_wsRender daily limit',    () => {
+  run('_wsSheet daily limit',       () => {
     const jobs = Array.from({ length: 20 }, (_, i) => ({ ...done, id: `d-${i}` }));
-    const h = has(ws._wsRender(d({ jobs }), me, now), '20<small> / 20', '本日の上限（20件）に達しました');
+    const h = has(ws._wsSheet(d({ jobs }), me, now), '20<small> / 20', '本日の上限（20件）に達しました');
     if (!runDisabled(h)) throw new Error('run should be disabled at the daily limit');
-    if (ws._wsRender(d({ jobs }), { me: 'dev2' }, now).includes('本日の上限')) throw new Error('the limit is per requester');
+    if (ws._wsSheet(d({ jobs }), { me: 'dev2' }, now).includes('本日の上限')) throw new Error('the limit is per requester');
     return h;
   });
   run('_wsState', () => {
