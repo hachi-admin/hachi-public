@@ -190,16 +190,34 @@
   function isAdmin() { return state.context?.member?.role === 'admin'; }
   function enforceMemberUI() {
     if (isAdmin()) return;
-    document.querySelector('#x-accounts form[data-admin-only]')?.remove();
-    document.querySelector('#x-members form[data-admin-only]')?.remove();
-    document.querySelector('#x-tags form[data-admin-only]')?.remove();
-    document.querySelectorAll('#x-skills form[data-admin-only], #x-skills button[data-admin-only]').forEach(node => node.remove());
+    document.querySelectorAll('#x-accounts [data-admin-only], #x-members [data-admin-only], #x-tags [data-admin-only], #x-skills [data-admin-only]').forEach(node => node.remove());
     document.querySelector('#x-settings [name="reviewChannelRef"]')?.closest('label')?.remove();
+  }
+  function statusDot(tone = '') { return el('span', { className: `st-dot${tone ? ` is-${tone}` : ''}`, 'aria-hidden': 'true' }); }
+  function draftTone(s) { return s === 'approved' || s === 'posted' ? 'ok' : s === 'needs_review' ? 'warn' : ''; }
+  function jobTone(s) {
+    if (['completed', 'sent', 'delivered', 'active', 'ready', 'ok', 'available'].includes(s)) return 'ok';
+    if (['failed', 'error', 'invalid', 'revoked'].includes(s)) return 'bad';
+    if (['queued', 'running', 'unknown', 'pending', 'paused', 'needs_completion', 'input_pending'].includes(s)) return 'warn';
+    return '';
   }
   function field(label, type, name, value, placeholder) { const input = el(type === 'textarea' ? 'textarea' : 'input', { name, className: 'form-input', type: type === 'textarea' ? undefined : type, placeholder: placeholder || '' }); if (value != null) input.value = value; return el('label', { className: 'x-field' }, [el('span', { text: label }), input]); }
   function checkbox(label, name, checked) { const input = el('input', { name, className: 'form-input', type: 'checkbox' }); input.checked = checked === true; return el('label', { className: 'x-field x-check' }, [input, el('span', { text: label })]); }
   function selectField(label, name, value, options) { const select = el('select', { name, className: 'form-select' }, options.map(option => el('option', { text: option, value: option }))); select.value = value; return el('label', { className: 'x-field' }, [el('span', { text: label }), select]); }
   function button(text, fn, disabled) { const b = el('button', { className: 'act-btn', type: 'button', disabled }); b.textContent = text; b.addEventListener('click', fn); return b; }
+  function primaryButton(text, fn, disabled) { const b = button(text, fn, disabled); b.classList.add('is-pri'); return b; }
+  function rowMenu(items, label = 'その他の操作') {
+    return el('details', { className: 'row-menu' }, [
+      el('summary', { className: 'ws-more', 'aria-label': label, text: '⋯' }),
+      el('div', { className: 'row-menu-list' }, items),
+    ]);
+  }
+  function rowDetails(label, children, extraClass = '') {
+    return el('details', { className: `x-row-details${extraClass ? ` ${extraClass}` : ''}` }, [
+      el('summary', { className: 'ws-more', text: label }),
+      el('div', { className: 'x-row-details-body' }, children),
+    ]);
+  }
   function card(title, content) { return el('article', { className: 'x-card' }, [el('h3', { text: title }), content]); }
   function activatePanel(panelId, focus = false) {
     if (!PANEL_DEFINITIONS.some(panel => panel.id === panelId)) return;
@@ -254,16 +272,20 @@
     document.querySelectorAll('.page.active').forEach(p => p.classList.remove('active'));
     root.classList.add('active'); root.hidden = false;
     root.replaceChildren();
-    root.append(el('div', { className: 'page-hd' }, [el('div', {}, [el('div', { className: 'page-title', text: 'X投稿BOT 管理' }), el('div', { className: 'page-sub', text: 'アカウント・商品・Skill・メンバー・タグ・投稿設定' })]) ]));
+    const header = el('div', { className: 'page-hd' }, [el('div', {}, [el('div', { className: 'page-title', text: 'X投稿BOT 管理' }), el('div', { className: 'page-sub', text: 'アカウント・商品・Skill・メンバー・タグ・投稿設定' })])]);
+    root.append(header);
     if (!FEATURE_ENABLED) { root.append(card('利用停止中', el('p', { className: 'x-muted', text: 'X投稿BOT管理APIは現在無効です。商品登録はローカル検証段階で、実商品取得、Skill、生成、レビュー、通知送信は有効化されていません。' }))); return; }
     if (!xJwt) {
       const text = sharedAuthPending ? 'サイトのログイン情報を引き継いでいます…' : (sharedAuthError || 'サイトへの再ログインが必要です。');
       const children = [el('p', { className: 'x-muted', text })];
-      if (!sharedAuthPending) children.push(button('サイトへ再ログイン', login));
+      if (!sharedAuthPending) children.push(primaryButton('サイトへ再ログイン', login));
       root.append(card('ログイン', el('div', {}, children)));
       return;
     }
-    const toolbar = el('div', { className: 'x-toolbar' }, [button('再読み込み', load), button('サインアウト', logout)]); root.append(toolbar);
+    const signOutBtn = button('サインアウト', logout);
+    signOutBtn.classList.add('is-danger');
+    const toolbar = el('div', { className: 'x-toolbar' }, [primaryButton('再読み込み', load), rowMenu([signOutBtn], '管理メニュー')]);
+    header.append(toolbar);
     root.append(sectionNavigation());
     root.append(sectionPanel('account', [
       card('アカウント', el('div', { id: 'x-accounts' }, [
@@ -414,16 +436,16 @@
       b.classList.add('x-account-select');
       b.dataset.accountId = a.accountId;
       b.setAttribute('aria-pressed', String(state.accountId === a.accountId));
-      if (state.accountId === a.accountId) b.classList.add('selected');
+      if (state.accountId === a.accountId) b.classList.add('selected', 'is-pri');
       const row = el('div', { className: 'x-row' }, [
         b,
-        el('span', { className: 'x-muted', text: `${a.market} · ${a.enabled === false ? '停止' : '有効'}` }),
+        el('span', { className: 'x-muted x-status-inline' }, [statusDot(a.enabled === false ? '' : 'ok'), document.createTextNode(`${a.market} · ${a.enabled === false ? '停止' : '有効'}`)]),
       ]);
       if (isAdmin()) {
         const f = el('form', { className: 'x-inline-form', 'data-admin-only': 'true' }, [
           field('表示名', 'text', 'label', a.label),
           checkbox('有効', 'enabled', a.enabled !== false),
-          button('保存', async e => {
+          primaryButton('保存', async e => {
             e.preventDefault();
             if (!f.isConnected || !isCurrentLoad(loadGeneration) || !beginWrite(f)) return;
             const d = formData(f);
@@ -446,7 +468,9 @@
             }
           }),
         ]);
-        row.append(f);
+        const editDetails = rowDetails('詳細 ›', [f]);
+        editDetails.setAttribute('data-admin-only', 'true');
+        row.append(editDetails);
       }
       box.append(row);
     });
@@ -454,7 +478,7 @@
       const f = el('form', { className: 'x-form', 'data-admin-only': 'true' }, [
         field('管理枠の表示名（例: メイン）', 'text', 'label'),
         el('select', { name: 'market', className: 'form-select' }, [el('option', { text: 'JP', value: 'JP' })]),
-        button('アカウントを作成', async e => {
+        primaryButton('アカウントを作成', async e => {
           e.preventDefault();
           if (!f.isConnected || !isCurrentLoad(loadGeneration) || !beginWrite(f)) return;
           const d = formData(f);
@@ -487,7 +511,10 @@
           }
         }),
       ]);
-      box.append(f);
+      const addDetails = rowDetails('＋ アカウントを追加 ›', [f], 'x-add-details');
+      addDetails.setAttribute('data-admin-only', 'true');
+      addDetails.open = !(data.accounts || []).length;
+      box.append(addDetails);
     }
   }
   function renderMembers(data, loadGeneration) {
@@ -497,14 +524,14 @@
     box.append(el('p', { className: 'x-muted', text: 'X投稿BOTを使えるGitHubユーザーの権限設定です。adminはアカウント・メンバー・タグなどを管理し、memberは担当accountの登録・編集・候補文レビューを行います。' }));
     (data.members || []).forEach(m => {
       const row = el('div', { className: 'x-row' }, [
-        el('span', { text: `${m.memberId} · ${m.status}` }),
+        el('span', { className: 'x-status-inline' }, [statusDot(m.status === 'revoked' ? 'bad' : 'ok'), document.createTextNode(`${m.memberId} · ${m.status}`)]),
         el('span', { className: 'x-muted', text: `${m.role} · ${(m.accountIds || []).join(', ')}` }),
       ]);
       if (m.status !== 'revoked') {
         const updateForm = el('form', { className: 'x-inline-form', 'data-admin-only': 'true' }, [
           selectField('権限', 'role', m.role, ['admin', 'member']),
           field('担当account IDs（カンマ区切り）', 'text', 'accountIds', (m.accountIds || []).join(',')),
-          button('保存', async e => {
+          primaryButton('保存', async e => {
             e.preventDefault();
             if (!updateForm.isConnected || !isCurrentLoad(loadGeneration) || !beginWrite(updateForm)) return;
             const d = formData(updateForm);
@@ -524,30 +551,34 @@
             }
           }),
         ]);
+        const revokeBtn = button('失効', async e => {
+          e.preventDefault();
+          if (!revokeForm.isConnected || !isCurrentLoad(loadGeneration)) return;
+          const d = formData(revokeForm);
+          if (!d.reason || !window.confirm('このメンバーを失効しますか？')) return;
+          if (!beginWrite(revokeForm)) return;
+          try {
+            await api(`/api/x-affiliate/members/${encodeURIComponent(m.memberId)}/revoke`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ expectedRevision: m.revision, reason: d.reason }),
+            });
+            clearRetry(revokeForm);
+            endWrite(revokeForm);
+            if (isCurrentLoad(loadGeneration)) await load();
+          } catch (x) {
+            endWrite(revokeForm);
+            if (revokeForm.isConnected && isCurrentLoad(loadGeneration)) message(revokeForm, x.message, 'error');
+          }
+        });
+        revokeBtn.classList.add('is-danger');
         const revokeForm = el('form', { className: 'x-inline-form', 'data-admin-only': 'true' }, [
           field('失効理由（必須）', 'text', 'reason'),
-          button('失効', async e => {
-            e.preventDefault();
-            if (!revokeForm.isConnected || !isCurrentLoad(loadGeneration)) return;
-            const d = formData(revokeForm);
-            if (!d.reason || !window.confirm('このメンバーを失効しますか？')) return;
-            if (!beginWrite(revokeForm)) return;
-            try {
-              await api(`/api/x-affiliate/members/${encodeURIComponent(m.memberId)}/revoke`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ expectedRevision: m.revision, reason: d.reason }),
-              });
-              clearRetry(revokeForm);
-              endWrite(revokeForm);
-              if (isCurrentLoad(loadGeneration)) await load();
-            } catch (x) {
-              endWrite(revokeForm);
-              if (revokeForm.isConnected && isCurrentLoad(loadGeneration)) message(revokeForm, x.message, 'error');
-            }
-          }),
+          revokeBtn,
         ]);
-        row.append(updateForm, revokeForm);
+        const memberDetails = rowDetails('詳細 ›', [updateForm, revokeForm]);
+        memberDetails.setAttribute('data-admin-only', 'true');
+        row.append(memberDetails);
       }
       box.append(row);
     });
@@ -555,7 +586,7 @@
       field('GitHub ID', 'text', 'githubUserId'),
       selectField('権限', 'role', 'member', ['admin', 'member']),
       field('担当account IDs（カンマ区切り）', 'text', 'accountIds'),
-      button('メンバーを追加', async e => {
+      primaryButton('メンバーを追加', async e => {
         e.preventDefault();
         if (!f.isConnected || !isCurrentLoad(loadGeneration) || !beginWrite(f)) return;
         const d = formData(f);
@@ -589,7 +620,9 @@
         }
       }),
     ]);
-    box.append(f);
+    const addMemberDetails = rowDetails('＋ メンバーを追加 ›', [f], 'x-add-details');
+    addMemberDetails.setAttribute('data-admin-only', 'true');
+    box.append(addMemberDetails);
   }
   function importResult(result, accountId, generation) {
     const list = el('div', { className: 'x-import-results' });
@@ -657,11 +690,13 @@
       row.className = `x-workspace-product${selectedId === product.productId ? ' is-selected' : ''}`;
       row.setAttribute('aria-pressed', String(selectedId === product.productId));
       row.removeAttribute('role');
+      const progressEl = el('span', { className: 'x-product-review-progress', text: productReviewProgress(related, state.draftSnapshots.has(accountId)) });
+      progressEl.dataset.tone = waiting ? 'warn' : approved ? 'ok' : 'off';
       row.append(el('strong', { text: product.name || '商品名未入力' }),
         el('span', { className: 'x-product-category', text: `ジャンル: ${product.category || '未設定'}` }),
         el('span', { className: 'x-muted', text: `ASIN ${product.asin || '不明'}` }),
-        el('span', { className: 'x-product-review-progress', text: productReviewProgress(related, state.draftSnapshots.has(accountId)) }),
-        el('span', { className: 'x-muted', text: `${info} · レビュー待ち ${waiting} · 採用済み ${approved}` }));
+        progressEl,
+        el('span', { className: 'x-muted x-status-inline' }, [statusDot(item.readiness?.ready ? 'ok' : 'warn'), document.createTextNode(`${info} · レビュー待ち ${waiting} · 採用済み ${approved}`)]));
       items.append(row);
     });
     if (!products.length) items.append(el('p', { className: 'x-muted', text: '条件に一致する商品はありません' }));
@@ -711,7 +746,7 @@
       checkbox('このaccountで利用', 'enabled', values.enabled),
       checkbox('定期生成の対象', 'scheduleEnabled', values.scheduleEnabled),
       field('手修正の確認元・理由', 'text', 'sourceNote', values.sourceNote, '確認した資料など'),
-      button('商品情報を保存', async event => {
+      primaryButton('商品情報を保存', async event => {
         event.preventDefault();
         if (!form.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(form)) return;
         const draft = state.productEditDrafts.get(key) || { values, productRevision: product.revision, accountRevision: accountProduct.revision };
@@ -776,11 +811,15 @@
       try { await api(`/api/x-affiliate/products/${encodeURIComponent(product.productId)}/restore`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId, expectedRevision: product.revision, expectedAccountRevision: accountProduct.revision }) }); await loadProducts(accountId, generation); }
       catch (error) { if (actionRow.isConnected) message(actionRow, actionErrorMessage(error), 'error'); }
     }));
-    if (isAdmin() && product.catalogStatus !== 'archived') actionRow.append(button('アーカイブ', async () => {
-      if (!window.confirm('この商品をアーカイブしますか？')) return;
-      try { await api(`/api/x-affiliate/products/${encodeURIComponent(product.productId)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId, expectedRevision: product.revision, fields: { catalogStatus: 'archived' } }) }); await loadProducts(accountId, generation); }
-      catch (error) { if (actionRow.isConnected) message(actionRow, actionErrorMessage(error), 'error'); }
-    }));
+    if (isAdmin() && product.catalogStatus !== 'archived') {
+      const archiveBtn = button('アーカイブ', async () => {
+        if (!window.confirm('この商品をアーカイブしますか？')) return;
+        try { await api(`/api/x-affiliate/products/${encodeURIComponent(product.productId)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId, expectedRevision: product.revision, fields: { catalogStatus: 'archived' } }) }); await loadProducts(accountId, generation); }
+        catch (error) { if (actionRow.isConnected) message(actionRow, actionErrorMessage(error), 'error'); }
+      });
+      archiveBtn.classList.add('is-danger');
+      actionRow.append(archiveBtn);
+    }
     optionalDetails.append(actionRow);
     const title = el('div', { className: 'x-selected-product-title' }, [el('strong', { text: product.name || '商品名未入力' }), el('span', { className: 'x-product-category', text: `ジャンル: ${product.category || '未設定'}` }), el('span', { className: 'x-muted', text: `ASIN ${product.asin || '不明'}` })]);
     if (product.canonicalUrl) title.append(el('a', { className: 'x-product-link', href: product.canonicalUrl, target: '_blank', rel: 'noopener noreferrer', text: '商品ページを開く' }));
@@ -840,7 +879,7 @@
     box.replaceChildren();
     const importForm = el('form', { className: 'x-form x-product-import' }, [
       field('Amazon商品URL（1行1件・最大20件）', 'textarea', 'urls', null, 'https://www.amazon.co.jp/dp/...'),
-      button('商品URLを登録', async event => {
+      primaryButton('商品URLを登録', async event => {
         event.preventDefault();
         if (!importForm.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(importForm)) return;
         const urls = String(formData(importForm).urls || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean);
@@ -869,7 +908,7 @@
     const csvForm = el('form', { className: 'x-form x-product-csv-import' }, [
       el('p', { className: 'x-muted', text: 'CSV列: url または asin, name, features, facts, source, tags, enabled, scheduleEnabled。category または 商品ジャンル列は任意です。featuresは「|」区切り、tagsは「|」またはカンマ区切り、factsは「種類 | 内容」を複数入力します。商品ごとのtagsは管理用ラベルです。Amazonアソシエイト追跡タグはアカウント設定で管理します。' }),
       el('label', { className: 'x-field' }, [el('span', { text: '商品CSV（UTF-8）' }), csvFile]),
-      button('CSVを取り込む', async event => {
+      primaryButton('CSVを取り込む', async event => {
         event.preventDefault();
         if (!csvFile.files?.[0] || !csvForm.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(csvForm)) return;
         const isCurrentCsvForm = () => csvForm.isConnected && isCurrentScope(accountId, generation);
@@ -946,7 +985,7 @@
       selectField('情報', 'readiness', savedFilter.readiness || '', ['', 'ready', 'missing']),
       selectField('レビュー状況', 'review', savedFilter.review || '', ['', 'not_created', 'needs_review', 'reviewed', 'approved', 'rejected', 'archived']),
       selectField('タグ', 'tag', '', tagOptions),
-      button('絞り込む', async event => {
+      primaryButton('絞り込む', async event => {
         event.preventDefault();
         if (!isCurrentScope(accountId, generation)) return;
         const values = formData(filter);
@@ -1053,7 +1092,7 @@
     if (!data.imported) {
       box.append(el('p', { className: 'x-status', text: 'Skillはまだcoreへ取り込まれていません。アカウント割当は初期OFFで作成されます。' }));
       if (isAdmin()) {
-        const importButton = button('採用候補5件を取り込む', async () => {
+        const importButton = primaryButton('採用候補5件を取り込む', async () => {
           if (!isCurrentScope(accountId, generation) || importButton.disabled) return;
           importButton.disabled = true;
           try {
@@ -1076,14 +1115,14 @@
     (data.skills || []).forEach(skill => {
       const article = el('article', { className: 'x-product x-skill' }, [
         el('div', { className: 'x-product-head' }, [
-          el('strong', { text: `${skill.id} @ ${skill.version}` }),
+          el('strong', { className: 'x-status-inline' }, [statusDot(jobTone(skill.status)), document.createTextNode(`${skill.id} @ ${skill.version}`)]),
           el('span', { className: 'x-muted', text: `${skill.status} · 共通優先度 ${skill.priority} · 構成見本 ${skill.exampleValidation?.valid ? 'OK' : 'NG'} · 本文${skill.bodyValidation?.verified ? '検証済み' : '未検証（既知hashなし）'} · ${skill.validationScope}` }),
         ]),
       ]);
       const assignment = el('form', { className: 'x-inline-form' }, [
         checkbox('このaccountで利用', 'enabled', skill.assignment?.enabled),
         field('account優先度（空欄=共通）', 'number', 'priority', skill.assignment?.priority == null ? '' : String(skill.assignment.priority)),
-        button('割当を保存', async event => {
+        primaryButton('割当を保存', async event => {
           event.preventDefault();
           if (!assignment.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(assignment)) return;
           const values = formData(assignment);
@@ -1112,11 +1151,11 @@
       ]);
       article.append(details);
       if (isAdmin()) {
-        article.append(el('p', { className: 'x-status', text: `共通本文・状態の変更は、このSkillを利用中の${skill.usage?.enabledAccountCount ?? 0} accountの次回割当に影響します。既存の版は保持されます。` }));
+        const impactNote = el('p', { className: 'x-status', text: `共通本文・状態の変更は、このSkillを利用中の${skill.usage?.enabledAccountCount ?? 0} accountの次回割当に影響します。既存の版は保持されます。` });
         const metaForm = el('form', { className: 'x-inline-form', 'data-admin-only': 'true' }, [
           selectField('共通状態', 'status', skill.status, ['active', 'paused', 'retired']),
           field('共通優先度', 'number', 'priority', String(skill.priority)),
-          button('共通設定を保存', async event => {
+          primaryButton('共通設定を保存', async event => {
             event.preventDefault();
             if (!metaForm.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(metaForm)) return;
             const values = formData(metaForm); const fields = { status: values.status, priority: Number(values.priority) };
@@ -1137,7 +1176,7 @@
           field('新しい版（必須）', 'text', 'version', null, `現在 ${skill.version}（例: 1.1.0）`),
           field('Skill本文', 'textarea', 'body', skill.body),
           field('合成構成見本（JSON）', 'textarea', 'example', JSON.stringify(skill.example, null, 2)),
-          button('新しい版として保存', async event => {
+          primaryButton('新しい版として保存', async event => {
             event.preventDefault();
             if (!versionForm.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(versionForm)) return;
             const values = formData(versionForm); let example;
@@ -1161,7 +1200,9 @@
         trackDraft(versionForm, `${accountId}:${skill.id}:version`, skill.revision);
         restoreDraft(metaForm, `${accountId}:${skill.id}:meta`);
         restoreDraft(versionForm, `${accountId}:${skill.id}:version`);
-        article.append(metaForm, versionForm);
+        const adminDetails = rowDetails('詳細・管理者設定 ›', [impactNote, metaForm, versionForm], 'x-skill-admin-details');
+        adminDetails.setAttribute('data-admin-only', 'true');
+        article.append(adminDetails);
       }
       list.append(article);
     });
@@ -1169,7 +1210,7 @@
     const previewForm = el('form', { className: 'x-form x-skill-preview-form' }, [
       field('商品ID（カンマ区切り・1〜3件）', 'text', 'productIds'),
       selectField('案数', 'requestedVariantCount', '3', ['1', '2', '3']),
-      button('適合と割当を確認', async event => {
+      primaryButton('適合と割当を確認', async event => {
         event.preventDefault();
         if (!previewForm.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(previewForm)) return;
         const values = formData(previewForm);
@@ -1191,8 +1232,12 @@
     ]);
     previewForm.addEventListener('input', invalidateSkillPreview);
     previewForm.addEventListener('change', invalidateSkillPreview);
-    box.append(previewForm);
-    if (state.skillPreview?.accountId === accountId) renderSkillPreview(state.skillPreview.result, previewForm);
+    const previewDetails = rowDetails('適合と割当を確認（テスト） ›', [previewForm], 'x-skill-preview-details');
+    if (state.skillPreview?.accountId === accountId) {
+      previewDetails.open = true;
+      renderSkillPreview(state.skillPreview.result, previewForm);
+    }
+    box.append(previewDetails);
     enforceMemberUI();
   }
   async function loadSkills(accountId, generation) {
@@ -1251,7 +1296,7 @@
     state.accountId = accountId;
     document.querySelectorAll('#x-accounts .x-account-select').forEach(item => {
       const selected = item.dataset.accountId === state.accountId;
-      item.classList.toggle('selected', selected); item.setAttribute('aria-pressed', String(selected));
+      item.classList.toggle('selected', selected); item.classList.toggle('is-pri', selected); item.setAttribute('aria-pressed', String(selected));
     });
     syncWorkspaceAccountSelector();
     loadSettings();
@@ -1303,28 +1348,33 @@
         ? products.map(product => el('div', { className: 'x-product-review-post-head' }, [el('strong', { text: product.name || '商品名未入力' }), el('span', { className: 'x-product-category', text: `ジャンル: ${product.category || '未設定'}` }), el('span', { className: 'x-muted', text: `ASIN ${product.asin || '不明'}` })]))
         : [el('div', { className: 'x-product-review-post-head' }, [el('strong', { text: '商品情報を取得できません' }), el('span', { className: 'x-product-category', text: 'ジャンル: 未設定' }), el('span', { className: 'x-muted', text: 'ASIN 不明' })])];
       const card = el('article', { className: 'x-product-review-post x-approved-post' }, [
-        el('div', { className: 'x-product-review-detail-head' }, [el('strong', { text: `${draft.variantId || '候補'} · 採用済み` }), el('span', { className: 'x-muted', text: `draft ${draft.draftId}` })]),
+        el('div', { className: 'x-product-review-detail-head' }, [
+          el('strong', { className: 'x-status-inline' }, [statusDot('ok'), document.createTextNode(`${draft.variantId || '候補'} · 採用済み`)]),
+          el('span', { className: 'x-muted', text: `draft ${draft.draftId}` }),
+        ]),
         ...productRows,
         el('div', { className: 'x-product-review-post-body', text: draft.body || '' }),
       ]);
-      card.append(el('div', { className: 'x-inline-form' }, [
-        button('本文をコピー', async () => {
-          try {
-            if (!navigator.clipboard?.writeText) throw new Error('このブラウザーではクリップボードを利用できません');
-            await navigator.clipboard.writeText(draft.body || '');
-            message(card, '本文をコピーしました。採用状態はそのままです。', 'success');
-          } catch (error) { message(card, error.message, 'error'); }
-        }),
-        el('a', { className: 'act-btn x-compose-link', href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(draft.body || '')}`, target: '_blank', rel: 'noopener noreferrer', text: 'Xの投稿作成画面を開く' }),
-      ]));
+      const copyBtn = button('本文をコピー', async () => {
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error('このブラウザーではクリップボードを利用できません');
+          await navigator.clipboard.writeText(draft.body || '');
+          message(card, '本文をコピーしました。採用状態はそのままです。', 'success');
+        } catch (error) { message(card, error.message, 'error'); }
+      });
       const postUrl = el('input', { type: 'url', className: 'form-input x-post-url', placeholder: '投稿のURL（任意: https://x.com/…/status/…）', 'aria-label': '投稿のURL（任意）' });
-      card.append(el('div', { className: 'x-inline-form' }, [
+      const recordRow = el('div', { className: 'x-inline-form' }, [
         postUrl,
-        button('投稿した', () => {
+        primaryButton('投稿した', () => {
           const url = postUrl.value.trim();
           if (url && !/^https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\//.test(url)) { message(card, 'URL は https://x.com/… の形で入れてください（空でも記録できます）', 'error'); return; }
           reviewDraft(draft, 'post', null, card, accountId, generation, { postUrl: url || undefined });
         }),
+      ]);
+      const approvedMore = rowDetails('投稿を記録・コピー ›', [el('div', { className: 'x-inline-form' }, [copyBtn]), recordRow], 'x-approved-more');
+      card.append(el('div', { className: 'x-card-acts' }, [
+        el('a', { className: 'act-btn is-pri x-compose-link', href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(draft.body || '')}`, target: '_blank', rel: 'noopener noreferrer', text: 'Xの投稿作成画面を開く' }),
+        approvedMore,
       ]));
       approvedWorkspace.append(card);
     });
@@ -1336,13 +1386,22 @@
     postedDrafts.forEach(draft => {
       const when = draft.postedAt ? new Date(draft.postedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) : '日時不明';
       const card = el('article', { className: 'x-product-review-post x-approved-post' }, [
-        el('div', { className: 'x-product-review-detail-head' }, [el('strong', { text: `${draft.variantId || '候補'} · 投稿済み ${when}` }), el('span', { className: 'x-muted', text: `draft ${draft.draftId}` })]),
+        el('div', { className: 'x-product-review-detail-head' }, [
+          el('strong', { className: 'x-status-inline' }, [statusDot('ok'), document.createTextNode(`${draft.variantId || '候補'} · 投稿済み ${when}`)]),
+          el('span', { className: 'x-muted', text: `draft ${draft.draftId}` }),
+        ]),
         el('div', { className: 'x-product-review-post-body', text: draft.body || '' }),
       ]);
-      card.append(el('div', { className: 'x-inline-form' }, [
-        ...(draft.postUrl ? [el('a', { className: 'act-btn', href: draft.postUrl, target: '_blank', rel: 'noopener noreferrer', text: '投稿を開く' })] : []),
-        button('投稿済みを取り消す', () => reviewDraft(draft, 'unpost', null, card, accountId, generation)),
-      ]));
+      const unpostBtn = button('投稿済みを取り消す', () => reviewDraft(draft, 'unpost', null, card, accountId, generation));
+      if (draft.postUrl) {
+        unpostBtn.classList.add('is-danger');
+        card.append(el('div', { className: 'x-card-acts' }, [
+          el('a', { className: 'act-btn is-pri', href: draft.postUrl, target: '_blank', rel: 'noopener noreferrer', text: '投稿を開く' }),
+          rowMenu([unpostBtn], '投稿済みの操作'),
+        ]));
+      } else {
+        card.append(el('div', { className: 'x-card-acts' }, [unpostBtn]));
+      }
       postedWorkspace.append(card);
     });
     if (!postedDrafts.length) postedWorkspace.append(el('p', { className: 'x-muted', text: 'まだ投稿済みの記録はありません。投稿待ちで「投稿した」を押すと、ここに移ります。' }));
@@ -1383,7 +1442,7 @@
       if (selected.some(value => !allowed.has(value)) || new Set(selected).size !== selected.length) return null;
       return { accountId, productIds, requestedVariantCount: count, requested };
     };
-    const generateButton = button('割当を確認', async event => {
+    const generateButton = primaryButton('割当を確認', async event => {
       event.preventDefault();
       if (!generateForm.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(generateForm)) return;
       const payload = currentPayload();
@@ -1658,8 +1717,8 @@
         ].filter(Boolean).join(' · ') : '';
         const validationErrors = validationMessages(draft.validation?.errors);
         const validationFeedback = draft.validation?.ok
-          ? el('p', { className: 'x-muted', text: '検証OK' })
-          : el('div', { className: 'x-status x-validation-feedback' }, [
+          ? el('p', { className: 'x-muted x-status-inline' }, [statusDot('ok'), document.createTextNode('検証OK')])
+          : el('div', { className: 'x-status x-validation-feedback', 'data-kind': 'error' }, [
             el('strong', { text: '採用前に、次の点を確認してください。' }),
             ...(validationErrors.length
               ? [el('ul', {}, validationErrors.map(text => el('li', { text })))]
@@ -1672,15 +1731,21 @@
             el('p', { className: 'x-muted', text: `現在の候補 · 内容revision ${draft.regenerationComparison.afterContentRevision ?? draft.contentRevision ?? '不明'}` }),
           ])
           : null;
+        const regenStatusEl = regenerationSummary ? el('p', { className: 'x-status', text: regenerationSummary }) : null;
+        if (regenStatusEl) regenStatusEl.dataset.kind = regeneration.status === 'failed' ? 'error' : regeneration.status === 'completed' ? 'success' : 'warn';
         const article = el('article', { className: 'x-product x-draft' }, [
-          el('div', { className: 'x-product-head' }, [el('strong', { text: draftProductLabels }), el('span', { className: 'x-muted', text: `${draft.variantId || '候補'} · ${stateLabel} · ${skillLabels[draft.skillId] || 'テンプレート'} · 切り口 ${angleLabels[draft.angleId] || '選択内容'}` })]),
+          el('div', { className: 'x-product-head' }, [
+            el('strong', { text: draftProductLabels }),
+            el('span', { className: 'x-muted x-status-inline' }, [statusDot(draftTone(draft.state)), document.createTextNode(`${draft.variantId || '候補'} · ${stateLabel} · ${skillLabels[draft.skillId] || 'テンプレート'} · 切り口 ${angleLabels[draft.angleId] || '選択内容'}`)]),
+          ]),
           validationFeedback,
-          ...(regenerationSummary ? [el('p', { className: 'x-status', text: regenerationSummary })] : []),
+          ...(regenStatusEl ? [regenStatusEl] : []),
           ...(comparisonCard ? [comparisonCard] : []),
           edit,
         ]);
         textarea.disabled = draftBusy || draft.state === 'archived';
-        const actions = el('div', { className: 'x-inline-form' });
+        const actions = el('div', { className: 'x-card-acts' });
+        const secondaryActions = [];
         let groupReviewButton = null;
         textarea.addEventListener('input', () => {
           resizeDraftBody();
@@ -1688,12 +1753,13 @@
           state.draftEditDrafts.set(draftKey, { body: textarea.value, dirty: textarea.value !== (latest?.savedBody ?? draft.body), revision: latest?.revision ?? draft.revision, savedBody: latest?.savedBody ?? draft.body });
           if (groupReviewButton) groupReviewButton.disabled = groupBusy || draftBusy || drafts.some(item => state.draftEditDrafts.get(`${accountId}\u0000${item.draftId}`)?.dirty);
         });
-        actions.append(button('編集を保存', async () => saveDraftBody(draft, textarea.value, article, accountId, generation), draftBusy || draft.state === 'archived'));
+        const saveEditButton = button('編集を保存', async () => saveDraftBody(draft, textarea.value, article, accountId, generation), draftBusy || draft.state === 'archived');
+        secondaryActions.push(saveEditButton);
         if (draft.state === 'needs_review') {
-          if (groupBusy || draftBusy) actions.append(el('p', { className: 'x-muted x-review-action-hint', text: '再生成中は採用・見送り操作を行えません。完了後にもう一度お試しください。' }));
-          else if (!draft.validation?.ok) actions.append(el('p', { className: 'x-muted x-review-action-hint', text: '採用するには、上の指摘を本文に反映して「編集を保存」してください。' }));
+          if (groupBusy || draftBusy) article.append(el('p', { className: 'x-muted x-review-action-hint', text: '再生成中は採用・見送り操作を行えません。完了後にもう一度お試しください。' }));
+          else if (!draft.validation?.ok) article.append(el('p', { className: 'x-muted x-review-action-hint', text: '採用するには、上の指摘を本文に反映して「編集を保存」してください。' }));
           const initialDirtyBody = Boolean(savedDraftEdit?.dirty || textarea.value !== draft.body);
-          const approveButton = button(initialDirtyBody ? '保存して採用' : '採用', async () => {
+          const approveButton = primaryButton(initialDirtyBody ? '保存して採用' : '採用', async () => {
             const editBuffer = state.draftEditDrafts.get(draftKey);
             const dirtyBody = editBuffer ? editBuffer.dirty : textarea.value !== draft.body;
             if (dirtyBody) {
@@ -1729,7 +1795,7 @@
             approveButton.disabled = groupBusy || draftBusy || (!isDirty && !draft.validation?.ok);
           });
           actions.append(approveButton);
-          actions.append(button('見送り', async () => reviewDraft(draft, 'reject', 'not_this_time', article, accountId, generation), groupBusy || draftBusy));
+          secondaryActions.push(button('見送り', async () => reviewDraft(draft, 'reject', 'not_this_time', article, accountId, generation), groupBusy || draftBusy));
           if (groupCanBulkReview) { groupReviewButton = button('この案を採用し残りを見送り', async () => {
             if (drafts.some(item => state.draftEditDrafts.get(`${accountId}\u0000${item.draftId}`)?.dirty)) { message(article, '同じグループに未保存の本文があります。各本文を保存してからグループ操作してください。', 'error'); return; }
             if (draftBusy || !draft.validation?.ok || !window.confirm(`この案を採用し、同じグループの残り${drafts.length - 1}案を見送りますか？`)) return;
@@ -1743,18 +1809,19 @@
             }
             catch (error) { if (article.isConnected) message(article, `${actionErrorMessage(error)}${error.code === 409 ? ' グループ内の最新状態を確認してください。' : ''}`, 'error'); }
             finally { endWrite(article); }
-          }, groupBusy || draftBusy || drafts.some(item => state.draftEditDrafts.get(`${accountId}\u0000${item.draftId}`)?.dirty)); actions.append(groupReviewButton); }
-        } else if (draft.state === 'approved') actions.append(button('採用を解除', async () => reviewDraft(draft, 'unapprove', null, article, accountId, generation), draftBusy));
-        else if (draft.state === 'rejected') actions.append(button('再検討', async () => reviewDraft(draft, 'reopen', null, article, accountId, generation), draftBusy));
-        if (draft.state !== 'archived') actions.append(button('保管', async () => reviewDraft(draft, 'archive', null, article, accountId, generation), draftBusy));
-        if (draft.state === 'archived') actions.append(button('保管から復元', async () => reviewDraft(draft, 'restore', null, article, accountId, generation), draftBusy));
+          }, groupBusy || draftBusy || drafts.some(item => state.draftEditDrafts.get(`${accountId}\u0000${item.draftId}`)?.dirty)); secondaryActions.push(groupReviewButton); }
+        } else if (draft.state === 'approved') actions.append(primaryButton('採用を解除', async () => reviewDraft(draft, 'unapprove', null, article, accountId, generation), draftBusy));
+        else if (draft.state === 'rejected') actions.append(primaryButton('再検討', async () => reviewDraft(draft, 'reopen', null, article, accountId, generation), draftBusy));
+        if (draft.state !== 'archived') secondaryActions.push(button('保管', async () => reviewDraft(draft, 'archive', null, article, accountId, generation), draftBusy));
+        if (draft.state === 'archived') actions.append(primaryButton('保管から復元', async () => reviewDraft(draft, 'restore', null, article, accountId, generation), draftBusy));
+        if (secondaryActions.length) actions.append(rowMenu(secondaryActions, '候補のその他の操作'));
         const estimated = state.budget?.operation?.limitMicroJPY;
         const regenerationAllowed = draft.state !== 'archived' && !draftBusy && typeof estimated === 'number' && Number.isSafeInteger(estimated) && estimated >= 0;
         const canRegenerateNow = () => draft.state !== 'archived' && !draftBusy && typeof state.budget?.operation?.limitMicroJPY === 'number' && Number.isSafeInteger(state.budget.operation.limitMicroJPY) && state.budget.operation.limitMicroJPY >= 0;
         const regenerateForm = el('form', { className: 'x-inline-form x-regeneration-form', 'data-account-id': accountId, 'data-busy': String(draftBusy), 'data-archived': String(draft.state === 'archived') }, [
           el('p', { className: 'x-muted', 'data-regeneration-limit': 'true', text: regenerationAllowed ? `追加費用上限 ${microJPY(estimated)}（操作枠）` : '追加費用上限を確認できないため再生成できません。予算を再読み込みしてください。' }),
           field('修正意図（1〜2000文字）', 'textarea', 'instruction', '', '直したい点を具体的に入力'),
-          button('この案を再生成', async event => {
+          primaryButton('この案を再生成', async event => {
             event.preventDefault();
             if (!canRegenerateNow()) { message(regenerateForm, '予算上限または候補の状態を確認できないため、再生成を開始できません。', 'warn'); return; }
             if (!regenerateForm.isConnected || draftBusy || !isCurrentScope(accountId, generation) || !beginWrite(regenerateForm)) return;
@@ -1883,8 +1950,8 @@
     const selfLink = state.context?.selfLink;
     if (!current) {
       const connected = selfLink?.status === 'active';
-      box.append(el('p', { className: 'x-muted', text: connected ? `連携済み: ${selfLink.discordDisplay || selfLink.discordUserId || '確認済み'}` : 'Discordアカウントは未連携です。' }));
-      box.append(button(connected ? '再連携を開始' : 'Discord連携を開始', startLink));
+      box.append(el('p', { className: 'x-muted x-status-inline' }, [statusDot(connected ? 'ok' : ''), document.createTextNode(connected ? `連携済み: ${selfLink.discordDisplay || selfLink.discordUserId || '確認済み'}` : 'Discordアカウントは未連携です。')]));
+      box.append(el('div', { className: 'x-card-acts' }, [primaryButton(connected ? '再連携を開始' : 'Discord連携を開始', startLink)]));
       return;
     }
     if (current.status === 'issued' && linkExpired(current)) {
@@ -1892,25 +1959,27 @@
       current.code = '';
     }
     if (current.status === 'issued') {
-      box.append(el('p', { className: 'x-link-code', text: `Discordで「/x-link code:${current.code}」を実行してください。期限: ${new Date(current.expiresAt).toLocaleString()}` }));
-      box.append(button('状態を確認', checkLinkStatus, state.linkStatusPending));
-      box.append(button('再開始', startLink, state.linkStartPending));
+      box.append(el('p', { className: 'x-link-code x-status-inline' }, [statusDot('warn'), document.createTextNode(`Discordで「/x-link code:${current.code}」を実行してください。期限: ${new Date(current.expiresAt).toLocaleString()}`)]));
+      box.append(el('div', { className: 'x-card-acts' }, [
+        primaryButton('状態を確認', checkLinkStatus, state.linkStatusPending),
+        rowMenu([button('再開始', startLink, state.linkStartPending)], 'Discord連携のその他の操作'),
+      ]));
       return;
     }
     if (current.status === 'expired') {
-      box.append(el('p', { className: 'x-status', text: '連携コードの期限が切れました。再開始してください。' }));
-      box.append(button('再連携を開始', startLink));
+      box.append(el('p', { className: 'x-status', 'data-kind': 'warn', text: '連携コードの期限が切れました。再開始してください。' }));
+      box.append(el('div', { className: 'x-card-acts' }, [primaryButton('再連携を開始', startLink)]));
       return;
     }
     if (current.status !== 'discord_confirmed') {
-      box.append(el('p', { className: 'x-status', text: current.error || '連携状態を確認できませんでした。再開始してください。' }));
-      box.append(button('再連携を開始', startLink));
+      box.append(el('p', { className: 'x-status', 'data-kind': 'error', text: current.error || '連携状態を確認できませんでした。再開始してください。' }));
+      box.append(el('div', { className: 'x-card-acts' }, [primaryButton('再連携を開始', startLink)]));
       return;
     }
-    box.append(el('p', { className: 'x-muted', text: `Discord確認済み: ${current.discordDisplay || current.discordUserId || '確認済み'}` }));
+    box.append(el('p', { className: 'x-muted x-status-inline' }, [statusDot('ok'), document.createTextNode(`Discord確認済み: ${current.discordDisplay || current.discordUserId || '確認済み'}`)]));
     const confirmInput = el('input', { type: 'checkbox', name: 'discordConfirmed' });
     confirmInput.checked = current.confirmChecked === true;
-    const finalizeButton = button('このDiscordアカウントで確定', () => finalizeLink(finalizeForm), state.linkFinalizePending || !confirmInput.checked);
+    const finalizeButton = primaryButton('このDiscordアカウントで確定', () => finalizeLink(finalizeForm), state.linkFinalizePending || !confirmInput.checked);
     confirmInput.addEventListener('change', () => {
       current.confirmChecked = confirmInput.checked;
       finalizeButton.disabled = !confirmInput.checked || state.linkFinalizePending;
@@ -2025,7 +2094,7 @@
     box.replaceChildren();
     (data.tags || []).forEach(t => {
       const row = el('div', { className: 'x-row' }, [
-        el('span', { text: `${t.name} · ${t.enabled ? '有効' : '無効'}${t.default ? ' · 既定' : ''}` }),
+        el('span', { className: 'x-status-inline' }, [statusDot(t.enabled ? 'ok' : ''), document.createTextNode(`${t.name} · ${t.enabled ? '有効' : '無効'}${t.default ? ' · 既定' : ''}`)]),
         el('span', { className: 'x-muted', text: '実値は非表示' }),
       ]);
       if (isAdmin()) {
@@ -2036,7 +2105,7 @@
           valueField,
           checkbox('有効', 'enabled', t.enabled),
           checkbox('既定', 'default', t.default),
-          button('保存', async e => {
+          primaryButton('保存', async e => {
             e.preventDefault();
             if (!f.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(f)) return;
             const d = formData(f);
@@ -2081,7 +2150,9 @@
             }
           }),
         ]);
-        row.append(f);
+        const tagDetails = rowDetails('詳細 ›', [f]);
+        tagDetails.setAttribute('data-admin-only', 'true');
+        row.append(tagDetails);
       }
       box.append(row);
     });
@@ -2091,7 +2162,7 @@
       const f = el('form', { className: 'x-form', 'data-admin-only': 'true' }, [
         field('管理用の名前（例: メイン用）', 'text', 'name'),
         valueField,
-        button('タグを保存', async e => {
+        primaryButton('タグを保存', async e => {
           e.preventDefault();
           if (!f.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(f)) return;
           const d = formData(f);
@@ -2126,7 +2197,10 @@
           }
         }),
       ]);
-      box.append(f);
+      const addTagDetails = rowDetails('＋ タグを追加 ›', [f], 'x-add-details');
+      addTagDetails.setAttribute('data-admin-only', 'true');
+      addTagDetails.open = !(data.tags || []).length;
+      box.append(addTagDetails);
     }
     enforceMemberUI();
   }
@@ -2159,7 +2233,7 @@
     state.settings = s;
     const p = s.profile || {};
     const children = [
-      el('p', { className: 'x-muted', text: `定期状況: ${s.schedule?.enabled === true ? '有効' : '無効（初期OFF）'}${s.schedule?.nextRunAt ? ` · 次回 ${new Date(s.schedule.nextRunAt).toLocaleString('ja-JP')}` : ''}` }),
+      el('p', { className: 'x-muted x-status-inline' }, [statusDot(s.schedule?.enabled === true ? 'ok' : ''), document.createTextNode(`定期状況: ${s.schedule?.enabled === true ? '有効' : '無効（初期OFF）'}${s.schedule?.nextRunAt ? ` · 次回 ${new Date(s.schedule.nextRunAt).toLocaleString('ja-JP')}` : ''}`)]),
       field('トーン', 'text', 'tone', p.tone || ''),
       field('対象読者', 'text', 'target', p.target || ''),
       field('ジャンル', 'text', 'genre', p.genre || ''),
@@ -2169,7 +2243,7 @@
     ];
     if (isAdmin()) children.push(field('通知先（channel metadata）', 'text', 'reviewChannelRef', s.reviewChannelRef || ''));
     if (isAdmin()) children.push(checkbox('定期生成を有効化（初期OFF）', 'scheduleEnabled', s.schedule?.enabled === true));
-    children.push(button('設定を保存', async e => {
+    children.push(primaryButton('設定を保存', async e => {
         e.preventDefault();
         if (!f.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(f)) return;
         const d = formData(f);
@@ -2269,35 +2343,52 @@
       const action = form.querySelector('[data-regeneration-action]'); if (action) action.disabled = !allowed;
       const note = form.querySelector('[data-regeneration-limit]'); if (note) note.textContent = allowed ? `追加費用上限 ${microJPY(data.operation.limitMicroJPY)}（操作枠）` : '追加費用上限を確認できないため再生成できません。予算を再読み込みしてください。';
     });
+    const kpis = [];
     const rows = [];
     const monthly = data.monthly || data.month || {};
     const daily = data.daily || data.day || {};
     const operation = data.operation || {};
     [['月次', monthly], ['日次', daily]].forEach(([label, item]) => {
       if (!item || Object.keys(item).length === 0) return;
-      rows.push(el('div', { className: 'x-row' }, [el('strong', { text: label }), el('span', { className: 'x-muted', text: `実績 ${microJPY(item.spentMicroJPY)} · 予約 ${microJPY(item.reservedMicroJPY)} · 不明 ${microJPY(item.unknownMicroJPY)} · 上限 ${microJPY(item.limitMicroJPY)}` })]));
+      const warn = Number(item.unknownMicroJPY || 0) > 0;
+      kpis.push(el('div', { className: 'x-budget-kpi' }, [
+        el('strong', { className: 'x-budget-kpi-lbl' }, [...(warn ? [statusDot('warn')] : []), document.createTextNode(label)]),
+        el('span', { className: 'x-budget-kpi-val', text: microJPY(item.spentMicroJPY) }),
+        el('span', { className: 'x-budget-kpi-sub', text: `実績 ${microJPY(item.spentMicroJPY)} · 予約 ${microJPY(item.reservedMicroJPY)} · 不明 ${microJPY(item.unknownMicroJPY)} · 上限 ${microJPY(item.limitMicroJPY)}` }),
+      ]));
     });
-    if (operation && Object.keys(operation).length) rows.push(el('div', { className: 'x-row' }, [el('strong', { text: '1操作' }), el('span', { className: 'x-muted', text: `上限 ${microJPY(operation.limitMicroJPY)}` })]));
+    if (operation && Object.keys(operation).length) {
+      kpis.push(el('div', { className: 'x-budget-kpi' }, [
+        el('strong', { className: 'x-budget-kpi-lbl', text: '1操作' }),
+        el('span', { className: 'x-budget-kpi-val', text: microJPY(operation.limitMicroJPY) }),
+        el('span', { className: 'x-budget-kpi-sub', text: `上限 ${microJPY(operation.limitMicroJPY)}` }),
+      ]));
+    }
     if (data.unreviewed) {
       const u = data.unreviewed;
-      rows.push(el('div', { className: 'x-row' }, [el('strong', { text: '未レビュー枠' }), el('span', { className: 'x-muted', text: `${u.used ?? 0}件使用 · ${u.reserved ?? 0}件予約 · 上限 ${u.limit ?? '不明'}件` })]));
+      kpis.push(el('div', { className: 'x-budget-kpi' }, [
+        el('strong', { className: 'x-budget-kpi-lbl', text: '未レビュー枠' }),
+        el('span', { className: 'x-budget-kpi-val', text: `${u.used ?? 0} / ${u.limit ?? '不明'}` }),
+        el('span', { className: 'x-budget-kpi-sub', text: `${u.used ?? 0}件使用 · ${u.reserved ?? 0}件予約 · 上限 ${u.limit ?? '不明'}件` }),
+      ]));
     }
+    if (kpis.length) rows.push(el('div', { className: 'x-budget-kpis' }, kpis));
     const alertState = data.alertState;
-    if (daily.unknownMicroJPY > 0 || monthly.unknownMicroJPY > 0) rows.push(el('p', { className: 'x-status', text: `応答不明の費用: 日次 ${microJPY(daily.unknownMicroJPY)} · 月次 ${microJPY(monthly.unknownMicroJPY)}` }));
+    if (daily.unknownMicroJPY > 0 || monthly.unknownMicroJPY > 0) rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: `応答不明の費用: 日次 ${microJPY(daily.unknownMicroJPY)} · 月次 ${microJPY(monthly.unknownMicroJPY)}` }));
     if (alertState?.capacity) {
       const labels = { day: '日次', month: '月次', operation: '1操作' };
       const blocked = Object.entries(alertState.capacity).filter(([, value]) => value === true).map(([key]) => labels[key] || key);
-      if (blocked.length) rows.push(el('p', { className: 'x-status', text: `予算枠不足: ${blocked.join(', ')}` }));
+      if (blocked.length) rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: `予算枠不足: ${blocked.join(', ')}` }));
     }
     const reservations = data.reservations || [];
     const unknown = reservations.filter(item => item.status === 'unknown' || item.state === 'unknown').concat(data.unknownJobs || []);
-    if (unknown.length) rows.push(el('p', { className: 'x-status', text: `応答不明の予約 ${unknown.length}件。照合まで保持されています。` }));
+    if (unknown.length) rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: `応答不明の予約 ${unknown.length}件。照合まで保持されています。` }));
     unknown.forEach(item => {
       const id = item.jobId || item.reservationId; if (!id) return;
-      const row = el('div', { className: 'x-row' }, [el('span', { className: 'x-muted', text: `照合ID: ${id}${item.reservationId && item.jobId ? ` · job ${item.jobId} · reservation ${item.reservationId}` : ''}` })]);
+      const row = el('div', { className: 'x-row' }, [el('span', { className: 'x-muted x-status-inline' }, [statusDot('warn'), document.createTextNode(`照合ID: ${id}${item.reservationId && item.jobId ? ` · job ${item.jobId} · reservation ${item.reservationId}` : ''}`)])]);
       if (isAdmin() && item.jobId && item.reservationId) {
         const details = el('div', { className: 'x-muted', text: '外部プロバイダの状態は確認できません。ここでは内部予約の整合性を確認します。' });
-        const check = button('状態を確認', async () => {
+        const check = primaryButton('状態を確認', async () => {
           if (!beginWrite(check)) return; check.disabled = true;
           try { const result = await api(`/api/x-affiliate/generation-recoveries/${encodeURIComponent(item.jobId)}?accountId=${encodeURIComponent(accountId)}`); const observedAllowed = result.allowedResolutions?.some(option => option.id === 'settle_observed' && option.enabled); const observedOption = resolutionSelect.querySelector('[value="settle_observed"]'); if (observedOption) observedOption.disabled = !observedAllowed; details.textContent = `内部整合性: ${result.internalConsistency?.unknown && result.internalConsistency?.holdPresent ? '復旧待ち' : '要確認'} · 外部状態: 確認不可`; details.dataset.kind = 'ok'; }
           catch (error) { details.textContent = error.message; details.dataset.kind = 'error'; }
@@ -2308,7 +2399,7 @@
         const reason = field('理由', 'text', 'reason', '', '外部ログや運用判断を記録');
         const evidence = field('証跡参照', 'text', 'evidenceRef', '', 'not_sent の場合は必須');
         const form = el('form', { className: 'x-inline-form' }, [resolution, reason, evidence]);
-        const submit = button('照合・復旧', async () => {
+        const submit = primaryButton('照合・復旧', async () => {
           if (!beginWrite(form)) return; submit.disabled = true;
           const selected = form.querySelector('[name="resolution"]')?.value || 'settle_max_unknown';
           const basePayload = { accountId, jobId: item.jobId, reservationId: item.reservationId, resolution: selected, reason: form.querySelector('[name="reason"]')?.value || '', evidenceRef: form.querySelector('[name="evidenceRef"]')?.value || undefined, expectedJobRevision: item.revision };
@@ -2316,12 +2407,12 @@
           catch (error) { message(box, error.message, 'error'); }
           finally { submit.disabled = false; endWrite(form); }
         });
-        row.append(el('div', { className: 'x-recovery-actions' }, [check, details, form, submit]));
+        row.append(check, rowDetails('照合・復旧 ›', [details, form, submit], 'x-recovery-actions'));
       }
       rows.push(row);
     });
     const alerts = data.alerts || [];
-    alerts.forEach(alert => rows.push(el('p', { className: 'x-status', text: typeof alert === 'string' ? alert : (alert.message || alert.code || '予算アラート') })));
+    alerts.forEach(alert => rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: typeof alert === 'string' ? alert : (alert.message || alert.code || '予算アラート') })));
     if (!rows.length) rows.push(el('p', { className: 'x-muted', text: '予算情報はありません' }));
     box.append(...rows);
   }
@@ -2340,10 +2431,10 @@
     items.forEach(item => {
       const id = item.notificationId || item.id || item.jobId;
       const row = el('div', { className: 'x-row' }, [
-        el('span', { text: `${item.event || item.type || '通知'} · ${item.status || '不明'} · 試行 ${item.attempts ?? 0}` }),
+        el('span', { className: 'x-status-inline' }, [statusDot(jobTone(item.status)), document.createTextNode(`${item.event || item.type || '通知'} · ${item.status || '不明'} · 試行 ${item.attempts ?? 0}`)]),
       ]);
       if (item.status === 'failed' && id) {
-        const retry = button('通知を再試行', async () => {
+        const retry = primaryButton('通知を再試行', async () => {
           if (!retry.isConnected || !isCurrentScope(accountId, generation) || !beginWrite(retry)) return;
           retry.disabled = true;
           try {
@@ -2369,7 +2460,7 @@
     const runs = data.runs || data.results || [];
     if (!runs.length) return;
     box.append(el('h4', { text: '定期生成の運用結果' }));
-    runs.slice(0, 20).forEach(run => box.append(el('div', { className: 'x-row' }, [el('span', { text: `${run.day || run.date || '日次'} · ${run.status || '不明'} · 商品 ${run.productId || '未選択'} · job ${run.jobId || '不明'} · reservation ${run.reservationId || '不明'}` })])));
+    runs.slice(0, 20).forEach(run => box.append(el('div', { className: 'x-row' }, [el('span', { className: 'x-status-inline' }, [statusDot(jobTone(run.status)), document.createTextNode(`${run.day || run.date || '日次'} · ${run.status || '不明'} · 商品 ${run.productId || '未選択'} · job ${run.jobId || '不明'} · reservation ${run.reservationId || '不明'}`)])])));
   }
   async function loadScheduledRuns(accountId, generation) {
     if (!isCurrentScope(accountId, generation)) return;

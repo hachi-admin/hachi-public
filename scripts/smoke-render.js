@@ -885,6 +885,31 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
   });
 }
 
+/* X affiliate (Dash Glass M3.7): glass tokens, status dots, one main action per card + tap menus. */
+{
+  const xSrc = fs.readFileSync(path.join(root, 'dash/x-affiliate.js'), 'utf8');
+  const dashCss = fs.readFileSync(path.join(root, 'dash/dashboard.css'), 'utf8');
+  const glassCss = fs.readFileSync(path.join(root, 'shared/glass.css'), 'utf8');
+  run('x-affiliate glass markup', () => {
+    for (const want of ['statusDot', 'primaryButton', 'rowMenu', 'rowDetails', 'x-card-acts', 'x-budget-kpis', 'x-approved-more', 'x-skill-admin-details']) {
+      if (!xSrc.includes(want)) throw new Error(`dash/x-affiliate.js missing ${want}`);
+    }
+    if (/#[0-9a-fA-F]{3,6}\b/.test(xSrc.replace(/#PR|#xentry|#x_code|#x-[a-z-]+|#page-[a-z-]+/g, ''))) {
+      throw new Error('hard-coded hex colour in dash/x-affiliate.js');
+    }
+    return 'ok';
+  });
+  run('x-affiliate css tokens', () => {
+    const xBlock = dashCss.slice(dashCss.indexOf('/* X affiliate management cards */'), dashCss.indexOf('/* ── Hero preset editor'));
+    if (/#[0-9a-fA-F]{3,6}\b/.test(xBlock.replace(/#fff\b/gi, ''))) throw new Error('hard-coded colour left in dashboard.css X affiliate block');
+    if (xBlock.includes('var(--accent)') || xBlock.includes('var(--error)')) throw new Error('undefined CSS var in dashboard.css X affiliate block');
+    for (const sel of ['html.dg .x-section-tabs', 'html.dg .x-card', 'html.dg .x-workspace-tabs', 'html.dg .x-budget-kpis', 'html.dg .x-row-details', 'html.dg .x-product-review-progress']) {
+      if (!glassCss.includes(sel)) throw new Error(`shared/glass.css missing ${sel}`);
+    }
+    return 'ok';
+  });
+}
+
 if (missing) console.log(`\n${missing} function(s) missing from app.js — update scripts/smoke-render.js`);
 console.log(fail || missing ? `\nFAILED (${fail} render, ${missing} missing)` : '\nall render checks passed');
 process.exit(fail || missing ? 1 : 0);
