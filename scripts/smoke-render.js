@@ -655,6 +655,78 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
   });
 }
 
+/* control-plane.js, second half — the ワークステーション card, against the GET /api/workstations body
+ * (MAC-RUNNER.md section 6) in every state TEST-PLAN-M3.3 lists: never registered, online, offline
+ * for over 2 minutes, paused, revoked, empty and full queue, a job refused on the Mac, a failed job,
+ * no screenshot, the daily limit, Firestore {_seconds} timestamps, and a 403 for a non-requester. */
+{
+  const cpSrc = fs.readFileSync(path.join(root, 'dash/control-plane.js'), 'utf8');
+  const ws = new Function('esc', 'localStorage', 'document', `${cpSrc}\nreturn { _wsRender, _wsState };`)(
+    esc, { getItem: () => null, setItem() {} }, { getElementById: () => null, querySelectorAll: () => [] });
+  const now = Date.parse('2026-12-07T03:00:00Z');
+  const iso = (agoMs) => new Date(now - agoMs).toISOString();
+  const day = '2026-12-07';
+  const base = { paused: false, requesters: ['lucasmasuno'], limits: { perRequesterDay: { 'browser-check': 20, 'repo-pr': 3 }, queueMax: 10, repoPrDay: 5 } };
+  const mac = { id: 'mac-main', name: 'mac-main', status: 'online', version: '0.1.0', capabilities: ['browser-check'], lastSeenAt: iso(12_000), activeJobId: null };
+  const job = (o) => ({ id: 'j', type: 'browser-check', status: 'queued', requestedBy: 'lucasmasuno', day,
+    params: { url: 'https://dash.example.com/ops', viewport: '390x844', waitMs: 0 }, result: null, error: null, updatedAt: iso(180_000), ...o });
+  const done = job({ id: 'j-done', status: 'done', result: { httpStatus: 200, loadMs: 1800, consoleErrors: ['TypeError: x', '<b>404</b> /a.js'],
+    failedRequests: [], blockedNavigations: ['https://evil.example/'], screenshotUrl: 'https://storage.example/j-done.png' } });
+  const d = (o) => ({ ...base, workstations: [mac], jobs: [], ...o });
+  const has = (h, ...want) => { for (const w of want) if (!h.includes(w)) throw new Error(`missing ${w}`); return h; };
+  const runDisabled = (h) => /onclick="_wsAct\('run'\)" disabled/.test(h);
+  const me = { me: 'lucasmasuno' };
+
+  run('_wsRender null',           () => ws._wsRender(null, {}, now));
+  run('_wsRender forbidden',      () => has(ws._wsRender({ forbidden: true }, {}, now), '依頼権限がありません'));
+  run('_wsRender never registered', () => has(ws._wsRender(d({ workstations: [] }), me, now), '登録'));
+  run('_wsRender register token', () => has(ws._wsRender(d({ workstations: [] }), { token: 'abc.def' }, now), 'abc.def', '一度'));
+  run('_wsRender online',         () => {
+    const h = has(ws._wsRender(d({ jobs: [done] }), me, now), 'オンライン', 'たった今', '1<small> / 20', '0.1.0', '200', '1.8秒', '390×844', 'j-done.png', 'エラーの詳細（3）', '一時停止', 'トークン失効');
+    if (h.includes('<b>404</b>')) throw new Error('a console error was not escaped');
+    if (runDisabled(h)) throw new Error('run should be enabled');
+    return h;
+  });
+  run('_wsRender firestore time', () => has(ws._wsRender(d({ workstations: [{ ...mac, lastSeenAt: { _seconds: (now - 30_000) / 1000, _nanoseconds: 0 } }] }), me, now), 'オンライン'));
+  run('_wsRender offline > 2m',   () => has(ws._wsRender(d({ workstations: [{ ...mac, lastSeenAt: iso(5 * 60_000) }] }), me, now), 'オフライン', '5分前', 'キューで待ちます'));
+  run('_wsRender never seen',     () => has(ws._wsRender(d({ workstations: [{ ...mac, status: 'offline', lastSeenAt: null, version: null }] }), me, now), 'オフライン'));
+  run('_wsRender paused',         () => has(ws._wsRender(d({ paused: true }), me, now), '一時停止中', '再開'));
+  run('_wsRender revoked',        () => {
+    const h = has(ws._wsRender(d({ workstations: [{ ...mac, status: 'revoked' }] }), me, now), '失効済み', 'トークン再発行');
+    if (h.includes("_wsAct('revoke'")) throw new Error('revoke should be gone once revoked');
+    if (!runDisabled(h)) throw new Error('run should be disabled when revoked');
+    return h;
+  });
+  run('_wsRender queue empty',    () => has(ws._wsRender(d(), me, now), 'キュー（0 / 10）', '待機中のジョブはありません', 'まだ実行されていません'));
+  run('_wsRender queue full',     () => {
+    const jobs = Array.from({ length: 11 }, (_, i) => job({ id: `j-${i}`, status: i === 0 ? 'running' : 'queued', day: '2026-12-06' }));
+    const h = has(ws._wsRender(d({ jobs }), me, now), 'キュー（11 / 10）', 'キューが上限に達しています', '実行中', '待機中');
+    if (!runDisabled(h)) throw new Error('run should be disabled with a full queue');
+    if ((h.match(/_wsAct\('cancel'/g) || []).length !== 9) throw new Error('only the 9 shown queued jobs get ✕');
+    return h;
+  });
+  run('_wsRender refused',        () => has(ws._wsRender(d({ jobs: [job({ id: 'j-r', status: 'failed', requestedBy: 'dev2', error: 'refused on the Mac: origin not allowed', params: { url: 'https://other-site.example/login', viewport: '390x844' } })] }), me, now), '拒否', 'other-site.example/login', 'dev2', 'origin not allowed', 'まだ実行されていません'));
+  run('_wsRender failed',         () => has(ws._wsRender(d({ jobs: [job({ id: 'j-f', status: 'failed', error: 'timeout after 120s', params: { url: 'https://dash.example.com/ops', viewport: '1280x800' } })] }), me, now), '失敗', 'timeout after 120s', '1280×800', 'スクリーンショットなし'));
+  run('_wsRender no screenshot',  () => has(ws._wsRender(d({ jobs: [{ ...done, result: { ...done.result, screenshotUrl: null } }] }), me, now), 'スクリーンショットなし'));
+  run('_wsRender http screenshot', () => {
+    const h = ws._wsRender(d({ jobs: [{ ...done, result: { ...done.result, screenshotUrl: 'javascript:alert(1)' } }] }), me, now);
+    if (h.includes('javascript:')) throw new Error('only https screenshots may render');
+    return h;
+  });
+  run('_wsRender daily limit',    () => {
+    const jobs = Array.from({ length: 20 }, (_, i) => ({ ...done, id: `d-${i}` }));
+    const h = has(ws._wsRender(d({ jobs }), me, now), '20<small> / 20', '本日の上限（20件）に達しました');
+    if (!runDisabled(h)) throw new Error('run should be disabled at the daily limit');
+    if (ws._wsRender(d({ jobs }), { me: 'dev2' }, now).includes('本日の上限')) throw new Error('the limit is per requester');
+    return h;
+  });
+  run('_wsState', () => {
+    if (ws._wsState({ ...mac, status: 'revoked' }, true, now)[0] !== 'bad') throw new Error('revoked wins over paused');
+    if (ws._wsState({ ...mac, status: 'online', lastSeenAt: iso(3 * 60_000) }, false, now)[0] !== 'off') throw new Error('stale online is offline');
+    return 'ok';
+  });
+}
+
 if (missing) console.log(`\n${missing} function(s) missing from app.js — update scripts/smoke-render.js`);
 console.log(fail || missing ? `\nFAILED (${fail} render, ${missing} missing)` : '\nall render checks passed');
 process.exit(fail || missing ? 1 : 0);
