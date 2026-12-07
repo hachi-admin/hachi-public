@@ -930,6 +930,16 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
     }
     return h;
   });
+  run('_renderDevBoard specDrift object from API', () => {
+    const h = db._renderDevBoard({
+      specs: [],
+      issues: [{ repo: 'hachi-core', number: 10, title: 'drift', stage: 'ready-for-ai', proj: 'p1', specRef: 'docs/specs/p1.md@v1.0', specDrift: { pinned: '1.0', current: '1.1' } }],
+    }, now);
+    if (!h.includes('仕様が更新済み') || !h.includes('title="v1.0 → v1.1"')) {
+      throw new Error('object specDrift must show the chip with a v<pinned> → v<current> tooltip');
+    }
+    return h;
+  });
   run('dash/index.html + app.js dev board wiring', () => {
     const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
     const devScript = html.indexOf('src="dev-board.js');
