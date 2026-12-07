@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=169">
-<link rel="stylesheet" href="dashboard.css?v=169">
-<link rel="stylesheet" href="../shared/glass.css?v=169">
+<link rel="stylesheet" href="../shared/neu.css?v=170">
+<link rel="stylesheet" href="dashboard.css?v=170">
+<link rel="stylesheet" href="../shared/glass.css?v=170">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -274,9 +274,15 @@
         <input type="text" id="ip-edit-id" class="cat-in" maxlength="60" placeholder="例: soft-editorial-portrait" spellcheck="false" onchange="_ipQueueSave()">
       </label>
       <div id="ip-edit-head"></div>
-      <div class="cat-label" style="margin:12px 0 6px">画づくり（画像モデルへの指示）</div>
-      <div id="ip-edit-spec"></div>
-      <div class="cat-grid" style="margin-top:12px">
+      <!-- Folded the way the 文字スタイル editor is: 画づくり is what you come here to change, so it
+           is the one section left open; where a recipe is used and how much it varies are set once. -->
+      <details class="neu-sec" open>
+        <summary>画づくり<span class="sum-val">画像モデルへの指示</span><span class="chev">▶</span></summary>
+        <div class="neu-sec-body"><div id="ip-edit-spec"></div></div>
+      </details>
+      <details class="neu-sec">
+        <summary>使いどころ<span class="sum-val">描かないもの・キーワード</span><span class="chev">▶</span></summary>
+      <div class="cat-grid neu-sec-body">
         <div class="cat-field cat-wide">
           <span class="cat-label">描かないもの</span>
           <div class="ip-tags" id="ip-tags-negative" data-ph="例: 文字、透かし"></div>
@@ -288,10 +294,12 @@
         <label class="ip-toggle-row cat-wide"><span>主役を真ん中に置く絵<small>オンにすると、文字を画面いっぱいに重ねる型では使いません</small></span>
           <span class="cat-switch"><input type="checkbox" role="switch" id="ip-edit-centered" onchange="_ipQueueSave()"><span class="cat-switch-track" aria-hidden="true"></span></span></label>
       </div>
+      </details>
       <!-- How much changes from one article's picture to the next (an image tool's chaos/stylize/weird),
            chosen on a five-step scale between two plain-language ends. -->
-      <div class="ip-var" id="ip-edit-var">
-        <div class="ip-var-hd">記事ごとの変化</div>
+      <details class="neu-sec">
+        <summary>記事ごとの変化<span class="sum-val">構図・表現・人物</span><span class="chev">▶</span></summary>
+      <div class="ip-var neu-sec-body" id="ip-edit-var">
         <div class="ip-scale" data-k="chaos"><div class="ip-scale-q">構図</div><div class="ip-scale-row"><span>いつも同じ</span><div class="ip-dots"></div><span>毎回ちがう</span></div></div>
         <div class="ip-scale" data-k="stylize"><div class="ip-scale-q">表現</div><div class="ip-scale-row"><span>写真のよう</span><div class="ip-dots"></div><span>大胆な絵</span></div></div>
         <div class="ip-scale" data-k="weird"><div class="ip-scale-q">意外さ</div><div class="ip-scale-row"><span>ふつう</span><div class="ip-dots"></div><span>不思議</span></div></div>
@@ -302,6 +310,7 @@
         <label class="ip-toggle-row"><span>AIの美化<small>オフにすると、つや・ドラマチックな光・整った顔などを足さず、書いた指示どおり素直に描きます</small></span>
           <span class="cat-switch"><input type="checkbox" role="switch" id="ip-var-beautify" onchange="_ipQueueSave()"><span class="cat-switch-track" aria-hidden="true"></span></span></label>
       </div>
+      </details>
     </div>
   </div>
 
@@ -1108,13 +1117,13 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=169"></script>
-<script src="x-affiliate.js?v=169"></script>
+<script src="../shared/ui.js?v=170"></script>
+<script src="x-affiliate.js?v=170"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=169"></script>
-<script src="control-plane.js?v=169"></script>
-<script src="held.js?v=169"></script>
-<script src="app.js?v=169"></script>
-<script src="office.js?v=169"></script>
+<script src="budget.js?v=170"></script>
+<script src="control-plane.js?v=170"></script>
+<script src="held.js?v=170"></script>
+<script src="app.js?v=170"></script>
+<script src="office.js?v=170"></script>
 </body>
 </html>

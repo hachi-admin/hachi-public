@@ -4329,8 +4329,7 @@ async function _loadHeroPresets() {
 const _hpUsers = (id) => CATEGORIES.filter((c) => c.visual?.heroPreset === id);
 function _hpUsedBy(id) {
   const users = _hpUsers(id);
-  return users.length ? `<span class="chip" title="${esc(users.map((c) => c.name).join('、'))}"
-    style="background:color-mix(in srgb, var(--acc) 14%, transparent);color:var(--acc)">使用中 ${users.length}</span>` : '';
+  return users.length ? `<span class="ws-tag is-ok" title="${esc(users.map((c) => c.name).join('、'))}">使用中 ${users.length}</span>` : '';
 }
 
 function _renderHeroPresets() {
@@ -4811,13 +4810,11 @@ function _duplicateHeroPreset(id) {
  * 「運用者が実際に見て採用した」. */
 function _presetApproval(p) {
   const a = p.approval;
-  if (a?.status === 'rejected') return { label: '却下',     color: '#F87171', bg: '#F8717122' };
-  if (a?.status === 'pending')  return { label: '承認待ち', color: '#FBBF24', bg: '#FBBF2422' };
-  if (a?.status === 'approved') return { label: '承認済',   color: '#34D399', bg: '#34D39922' };
+  if (a?.status === 'rejected') return { label: '却下' };
+  if (a?.status === 'pending')  return { label: '承認待ち' };
+  if (a?.status === 'approved') return { label: '承認済' };
   // No ledger entry — grandfathered. Named for what it is rather than shown as approved.
-  return p.isSystem
-    ? { label: '既定',     color: '#94A3B8', bg: '#94A3B822' }
-    : { label: '手動追加', color: '#94A3B8', bg: '#94A3B822' };
+  return { label: p.isSystem ? '既定' : '手動追加' };
 }
 
 /* A generic full-size image viewer, built once and reused — the preview thumbnails across both the
@@ -5158,15 +5155,21 @@ function _closeCardSheet() { document.getElementById('act-sheet')?.classList.rem
   });
 })();
 
+/* One main button and 詳細 › (the card's action sheet) — the Dash Glass rule for every card: the
+   rest of what used to sit behind the corner ⋯ is still in the sheet, nothing is dropped. */
+function _hpCardActs(key, label, run) {
+  return `<div class="dg-cat-acts hp-card-acts">
+    <button type="button" class="ws-btn is-pri" onclick="event.stopPropagation();${run}">${esc(label)}</button>
+    <button type="button" class="ws-more" onclick="event.stopPropagation();_openCardSheet('${esc(key)}')">詳細 ›</button>
+  </div>`;
+}
 function _heroPresetCard(p) {
-  const sysLabel = p.isSystem
-    ? '<span class="chip" style="background:var(--div);color:var(--m)">system</span>'
-    : '<span class="chip" style="background:#34D39933;color:#34D399">custom</span>';
   const ap = _presetApproval(p);
   const apTitle = p.approval?.decidedBy ? `決定: ${p.approval.decidedBy}` : '承認台帳に記録なし（既存項目として扱われています）';
-  const apLabel = `<span class="chip" title="${esc(apTitle)}" style="background:${ap.bg};color:${ap.color}">${ap.label}</span>`;
+  // Dash Glass: colour only in the status dot (ws-tag), never in the chip itself.
+  const apLabel = `<span class="ws-tag ${p.approval?.status === 'rejected' ? 'is-bad' : 'is-run'}" title="${esc(apTitle)}">${ap.label}</span>`;
   const off = p.enabled === false;
-  const offLabel = off ? '<span class="chip" style="background:#F8717122;color:#F87171">無効</span>' : '';
+  const offLabel = off ? '<span class="ws-tag">無効</span>' : '';
   /* System presets are deletable once disabled: the seeder recreated any id it could not find, so
      one is retired in place instead — the tombstone stops the seeder and every reader skips it. */
   const acts = _actCard(`hp:${p.id}`, {
@@ -5188,7 +5191,7 @@ function _heroPresetCard(p) {
       ${(p.styleSpec?.engine === 'satori' ? ['中央（実写）', 'サイド（実写）'] : ['短文・中央', '短文・左', '長文・中央', '長文・左']).map((l, i) =>
     `<figure class="hp-shot" data-variant="${i}"><div class="hp-shot-img"></div><figcaption>${l}</figcaption></figure>`).join('')}
     </div>
-    <div class="hp-card-body">${acts.more}
+    <div class="hp-card-body">
       ${(() => { const n = _autoNames(_heroPresets.length ? _heroPresets : [p], (x) => _styleAttrs(x.styleSpec))[p.id]
         ?? { nick: _nickname(p.name, p.id), attrs: _styleAttrs(p.styleSpec) };
         return `<div class="hp-card-name" title="${esc(p.name)}">${esc(n.nick)}</div>
@@ -5201,6 +5204,7 @@ function _heroPresetCard(p) {
       ${/* 書体・縁・強調 are in the derived name line above; the raw palette id and the English mood
             tags were the agent's vocabulary, not something to judge a style by. */ ''}
     </div>
+    ${_hpCardActs(`hp:${p.id}`, '編集', `openStyleSheet('${esc(p.id)}')`)}
   </div></div>`;
 }
 
@@ -6736,7 +6740,7 @@ function _imagePromptCard(r) {
       : `<div class="ip-shot ip-shot-wait">${label ? `<span class="ip-wait-lbl">${label}</span>作成中` : '見本なし'}</div>`;
   }).join('')}
     </div>
-    <div class="hp-card-body">${acts.more}
+    <div class="hp-card-body">
       <div class="hp-card-name" title="${esc(r.id)}">${_jaWrap(_nickname(r.name, r.id))}</div>
       ${r.description ? `<div class="hp-card-desc">${esc(r.description)}</div>` : ''}
       <div class="hp-card-chips">
@@ -6745,16 +6749,15 @@ function _imagePromptCard(r) {
           ${Object.entries(_IP_SOURCE).map(([v, label]) =>
             `<option value="${v}"${r.sourceMode === v ? ' selected' : ''}>${esc(label)}</option>`).join('')}
         </select>
-        ${!approved ? `<span class="chip" style="background:${ap.bg};color:${ap.color}">${r.approval?.status === 'rejected' ? '却下' : '提案'}</span>` : ''}
-        ${off ? '<span class="chip" style="background:#F8717122;color:#F87171">無効</span>' : ''}
-        ${words.map((k) => `<span class="cat-chip tag-tint" style="--h:${_tagHue(k)}">${esc(k)}</span>`).join('')}
+        ${!approved ? `<span class="ws-tag ${rejected ? 'is-bad' : 'is-run'}">${rejected ? '却下' : '提案'}</span>` : ''}
+        ${off ? '<span class="ws-tag">無効</span>' : ''}
+        ${words.map((k) => `<span class="cat-chip">${esc(k)}</span>`).join('')}
       </div>
     </div>
-    ${!approved ? `<div class="ip-decide">
-      ${rejected ? '<span class="cat-hint">却下済み</span>' : ''}
-      <button class="act-btn" onclick="event.stopPropagation();_decideImagePrompt('${esc(r.id)}','rejected')"${rejected ? ' disabled' : ''}>却下</button>
-      <button class="act-btn resume" onclick="event.stopPropagation();_decideImagePrompt('${esc(r.id)}','approved')">承認</button>
-    </div>` : ''}
+    ${/* A suggestion's one button is 承認; 却下 and 編集 are in 詳細 ›. */ ''}
+    ${approved || rejected
+      ? _hpCardActs(`ip:${r.id}`, '編集', `_openRecipeEditor('${esc(r.id)}')`)
+      : _hpCardActs(`ip:${r.id}`, '承認', `_decideImagePrompt('${esc(r.id)}','approved')`)}
     ${off && r.isSystem
       ? '<div class="hp-card-note">既定の画風は削除できません。無効のままにしておけば選ばれません。</div>' : ''}
   </div></div>`;

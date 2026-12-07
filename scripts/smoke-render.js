@@ -96,7 +96,7 @@ const fns  = ['_categoryTile','_catPatternGrid','_catTileMapBar','_todayStatsHtm
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
   '_hpRunEditor','_hpRunFlatText','_hpRunExistingRange',
-  '_presetApproval','_imagePromptCard','_seg','_actCard'];
+  '_presetApproval','_imagePromptCard','_seg','_actCard','_hpCardActs'];
 
 let code = '';
 let missing = 0;
@@ -369,6 +369,19 @@ run('_imagePromptCard renders a sourceMode select for every recipe, offering all
     throw new Error('the recipe\'s current sourceMode must be the selected option');
   }
   return out;
+});
+
+// Dash Glass: one main button per card (承認 for a suggestion, 編集 once approved) and 詳細 › for the rest.
+run('_imagePromptCard has one main action: 承認 for a suggestion, 編集 once approved', () => {
+  const sug = api._imagePromptCard({ id: 'sug', name: '提案', approval: { status: 'pending' }, samples: [] });
+  const ok = api._imagePromptCard({ id: 'ok', name: '承認済', approval: { status: 'approved' }, samples: [] });
+  const pri = (h) => [...h.matchAll(/class="ws-btn is-pri"[^>]*>([^<]*)</g)].map((m) => m[1]);
+  if (pri(sug).join() !== '承認') throw new Error(`suggestion main button: ${pri(sug)}`);
+  if (pri(ok).join() !== '編集') throw new Error(`approved main button: ${pri(ok)}`);
+  if (/>却下<\/button>/.test(sug)) throw new Error('却下 belongs in 詳細 ›, not on the card');
+  for (const h of [sug, ok]) if (!/_openCardSheet\('ip:/.test(h)) throw new Error('missing 詳細 › sheet button');
+  if (/style="background:#/.test(sug)) throw new Error('hard-coded chip colour left on the card');
+  return sug + ok;
 });
 
 run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords entirely', () => {
