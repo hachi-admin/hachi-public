@@ -3946,6 +3946,43 @@ body.sheet-open{overflow:hidden}
 .cp-row-meta{color:var(--m);text-align:right;min-width:0;overflow-wrap:anywhere}
 .cp-row-meta em{font-style:normal;color:var(--yel)}
 .cp-foot{font-size:11px;color:var(--m);margin:12px 0 16px;line-height:1.6}
+/* ワークステーション card (control-plane.js, second half) */
+#page-overview.cp-office #ws-body{display:none}
+.ws{margin:4px 0 20px}
+.ws-title{font-size:13px;font-weight:700;color:var(--txt);margin:0 0 10px}
+.ws-wrap{display:grid;gap:16px}
+@media(min-width:900px){.ws-wrap{grid-template-columns:1.1fr 1fr;align-items:start}}
+.cp-pill.is-warn{color:var(--yel)}
+.ws-h2{font-size:11px;font-weight:700;color:var(--m);margin:4px 0 -2px;display:flex;gap:4px;min-width:0;white-space:nowrap}
+.ws-row{display:flex;gap:10px;align-items:center}
+.ws-row .ws-btn{flex:1}
+.ws-input{width:100%;min-width:0;border:0;background:var(--bg);box-shadow:var(--sh-in);border-radius:10px;padding:9px 10px;font:inherit;font-size:13px;color:var(--txt)}
+.ws-btn{border:0;background:var(--bg);box-shadow:var(--d-raise);border-radius:10px;padding:9px 12px;font:inherit;font-size:12px;font-weight:700;color:var(--txt);cursor:pointer}
+.ws-btn.is-pri{background:var(--acc);color:#fff}
+.ws-btn.is-danger{color:var(--red)}
+.ws-btn:disabled{opacity:.45;cursor:not-allowed}
+.cp-more .ws-btn{margin:8px 0 4px}
+.ws-small{font-size:11px;color:var(--m);line-height:1.5;overflow-wrap:anywhere}
+.ws-note{text-align:right}
+.ws-note.is-bad{color:var(--red)}
+.ws-jobs{list-style:none;margin:0;padding:0}
+.ws-job{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12px;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--m2) 22%,transparent)}
+.ws-job:first-child{border-top:0}
+.ws-u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-who{color:var(--m);font-size:11px}
+.ws-why{flex-basis:100%;font-size:11px;color:var(--red);overflow-wrap:anywhere}
+.ws-tag{flex:none;font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;box-shadow:var(--sh-in);color:var(--m)}
+.ws-tag.is-run{color:var(--acc)}.ws-tag.is-ok{color:var(--grn)}.ws-tag.is-bad{color:var(--red)}
+.ws-x{border:0;background:transparent;color:var(--m2);font-size:14px;padding:0 2px;cursor:pointer}
+.ws-res{display:flex;gap:10px}
+.ws-shot{flex:none;width:92px;height:150px;border-radius:8px;box-shadow:var(--sh-in);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--m);text-align:center;padding:4px}
+.ws-shot img{width:100%;height:100%;object-fit:cover;object-position:top}
+.ws-dl{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;min-width:0}
+.ws-dl dt{font-size:10px;color:var(--m)}
+.ws-dl dd{margin:2px 0 0;font-size:13px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ws-dl dd.is-bad{color:var(--red)}.ws-dl dd.is-ok{color:var(--grn)}
+.ws-err{font-size:11px;overflow-wrap:anywhere}
+.ws-token{display:block;margin:6px 0;user-select:all;overflow-wrap:anywhere}
 /* ══════════════════════════════════════════════════════════════
    確認待ち (dash/held.js)
    The compact list (hachi-note-bulk mockup held-list-a): one raised row per draft — check, thumbnail,
