@@ -547,6 +547,108 @@ html.dg .ip-edit .cat-hint{font-size:12px;color:var(--dg-ink-3)}
 html.dg .ip-var{box-shadow:none;padding:12px 2px 2px;margin-top:0}
 html.dg .ip-tag{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink)}
 
+/* ── 運用: エージェント and チャンネル ─────────────────── */
+html.dg #page-overview .filter-bar{gap:6px;margin-bottom:14px}
+html.dg #page-overview .cat-tab{
+  border-radius:999px;font-size:13px;font-weight:600;color:var(--dg-ink-2);background:transparent;box-shadow:none;
+  padding:6px 14px;min-height:36px;transition:transform .5s var(--dg-spring),background .15s,color .15s
+}
+html.dg #page-overview .cat-tab:hover{background:var(--dg-glass-bg);box-shadow:var(--sh-sm);color:var(--dg-ink)}
+html.dg #page-overview .cat-tab.active{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-weight:700}
+html.dg #page-overview .cat-tab:active{transform:scale(.95);transition-duration:.14s}
+html.dg .agent-grid{gap:14px}
+html.dg .acard,html.dg .ch-card,html.dg .ch-tree-item{
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg #page-overview .acard{
+  border-radius:22px;padding:16px 14px 14px;gap:8px;background:var(--dg-glass-bg);box-shadow:var(--sh);
+  transition:transform .5s var(--dg-spring),box-shadow .2s
+}
+html.dg #page-overview .acard:hover{transform:none;box-shadow:var(--sh-lg)}
+html.dg #page-overview .acard:active{transform:scale(.98);box-shadow:var(--sh);transition-duration:.14s}
+html.dg #page-overview .acard:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* a stopped agent reads as quieter, not greyed to illegible */
+html.dg #page-overview .acard.disabled{opacity:.62;filter:none}
+html.dg .acard-badge,html.dg .acard-trig{
+  background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2);font-size:10px;font-weight:700;letter-spacing:0
+}
+html.dg .acard-typed[data-lv="5"] .acard-badge{color:var(--dg-ink)}
+html.dg .acard-dot{width:6px;height:6px;background:var(--dg-off)}
+html.dg .acard.done .acard-dot,html.dg .acard.idle .acard-dot{background:var(--dg-live)}
+html.dg .acard.running .acard-dot{background:var(--dg-warn)}
+html.dg .acard.failed .acard-dot{background:var(--dg-err)}
+html.dg .acard.disabled .acard-dot{background:var(--dg-off)}
+html.dg #page-overview .acard-name{font-size:15px;color:var(--dg-ink);text-align:left}
+html.dg #page-overview .acard-desc{font-size:12px;color:var(--dg-ink-2);line-height:1.45}
+html.dg .tok-bar-wrap{background:rgba(60,60,67,.1);height:4px;border-radius:999px}
+html.dg .tok-bar{background:var(--dg-ink-3);border-radius:999px}
+html.dg .tok-bar.is-warn{background:var(--dg-warn)}
+html.dg .tok-bar.is-bad{background:var(--dg-err)}
+html.dg .acard-pct,html.dg .acard-cost{font-size:11px;color:var(--dg-ink-3);font-variant-numeric:tabular-nums}
+html.dg .acard-pct[data-hot]{color:var(--dg-ink)}
+html.dg .acard-open{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:4px}
+html.dg .acard-open .ws-more{margin-left:auto;font-size:13px;font-weight:600}
+html.dg .cost-strip{border-radius:999px;background:var(--dg-glass-bg);box-shadow:var(--sh);padding:8px 16px;
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
+html.dg .cs-label,html.dg .cs-note{font-size:12px;color:var(--dg-ink-3)}
+html.dg .intensity-select{border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-size:13px}
+html.dg #page-overview .section-hd,html.dg #page-channels .section-hd{
+  font-size:15px;font-weight:700;color:var(--dg-ink);text-transform:none;letter-spacing:0;margin:24px 4px 12px
+}
+html.dg .ch-card{border-radius:22px;padding:14px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh)}
+html.dg .ch-card-key{font-size:15px;color:var(--dg-ink)}
+html.dg .ch-card-id{font-size:11px;color:var(--dg-ink-3)}
+html.dg .ch-card-thread{font-size:11px;color:var(--dg-ink-2)}
+html.dg .ch-agent-pill,html.dg .ch-chip,html.dg .ch-chip.agent,html.dg .ch-chip.tag{
+  font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;
+  background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2)
+}
+html.dg .ch-chip.route,html.dg .ch-chip.more{box-shadow:var(--sh-in);background:transparent;color:var(--dg-ink-3)}
+html.dg .ch-chip.suggest{background:transparent;box-shadow:none;border-color:rgba(60,60,67,.3);color:var(--dg-ink-2)}
+html.dg .ch-chip.suggest:hover{color:var(--dg-ink);border-color:var(--dg-ink-2)}
+html.dg .ch-chip.add{color:var(--dg-ink)}
+/* チャンネル page: one main button, the rarer + buttons behind 追加 › */
+html.dg #page-channels .page-hd .save-btn{min-height:36px;padding:0 14px;font-size:13px}
+html.dg .ch-actions{align-items:center;gap:10px;margin:0 0 10px}
+html.dg .ch-add-menu{position:relative}
+html.dg .ch-add-menu > summary{list-style:none;cursor:pointer;font-size:13px;font-weight:600;padding:8px 6px;border-radius:999px}
+html.dg .ch-add-menu > summary::-webkit-details-marker{display:none}
+html.dg .ch-add-list{
+  position:absolute;z-index:20;top:calc(100% + 6px);left:0;display:flex;flex-direction:column;gap:6px;padding:8px;
+  border-radius:18px;background:rgba(246,249,252,.96);box-shadow:var(--sh-lg);min-width:160px
+}
+html.dg .ch-add-list .ws-btn{justify-content:flex-start;text-align:left;white-space:nowrap}
+html.dg .ch-hint{font-size:12px;color:var(--dg-ink-3);line-height:1.5}
+html.dg .ch-tree{gap:12px}
+html.dg .ch-tree-cat{
+  border-radius:16px;background:rgba(60,60,67,.05);box-shadow:none;
+  font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--dg-ink-2)
+}
+html.dg .ch-tree-children{border-left-color:rgba(60,60,67,.14);gap:8px}
+html.dg .ch-tree-item{
+  border-radius:18px;padding:12px 14px;background:var(--dg-glass-bg);box-shadow:var(--sh);
+  transition:transform .5s var(--dg-spring),box-shadow .2s
+}
+html.dg .ch-tree-item:hover{box-shadow:var(--sh-lg)}
+html.dg .ch-tree-item:active{transform:scale(.99);transition-duration:.14s}
+html.dg .ch-tree-item.selected{box-shadow:var(--sh),inset 0 0 0 2px var(--dg-ink)}
+html.dg .ch-tree-item.selected .ch-tree-item-name{color:var(--dg-ink)}
+html.dg .ch-icon{color:var(--dg-ink-3)}
+html.dg .ch-tree-item-name{font-size:14px;color:var(--dg-ink)}
+/* 登録済 is a state: ink pill with a live dot, same as every other status */
+html.dg .ch-tree-check{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2);font-size:11px;font-weight:600;letter-spacing:0}
+html.dg .ch-tree-check::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--dg-live)}
+html.dg .ch-desc{font-size:12px;color:var(--dg-ink-2);line-height:1.5}
+html.dg .ch-desc-line.muted{color:var(--dg-ink-3)}
+html.dg .ch-group-label{font-size:11px;letter-spacing:0;text-transform:none;color:var(--dg-ink-3)}
+html.dg #assign-agent-form,html.dg #create-cat-form,html.dg #create-ch-form{border-radius:18px!important;background:rgba(255,255,255,.55)!important}
+/* 設定 › 一般: the avatar picker moved here from the agents view */
+html.dg .av-theme-bar{
+  display:inline-flex;align-self:flex-start;width:max-content;margin-left:0;border-radius:999px;background:var(--dg-glass-bg);box-shadow:var(--sh);padding:4px;gap:2px
+}
+html.dg .av-theme-btn{border-radius:999px;height:32px;padding:0 14px;font-size:13px;font-weight:600;color:var(--dg-ink-2)}
+html.dg .av-theme-btn.active{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-weight:700}
+
 /* ── NO BLUR SUPPORT ───────────────────────────────────── */
 /* without backdrop-filter, .5 white over the background is too thin for text: go near-opaque */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){

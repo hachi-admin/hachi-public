@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=170">
-<link rel="stylesheet" href="dashboard.css?v=170">
-<link rel="stylesheet" href="../shared/glass.css?v=170">
+<link rel="stylesheet" href="../shared/neu.css?v=171">
+<link rel="stylesheet" href="dashboard.css?v=171">
+<link rel="stylesheet" href="../shared/glass.css?v=171">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -91,12 +91,7 @@
       <button class="cat-tab" data-cat="Knowledge" onclick="setCatFilter(this,'Knowledge')" data-i18n="cat-knowledge">知識</button>
       <button class="cat-tab" data-cat="Development" onclick="setCatFilter(this,'Development')" data-i18n="cat-development">開発</button>
       <button class="cat-tab" data-cat="Content" onclick="setCatFilter(this,'Content')" data-i18n="cat-content">制作</button>
-      <span style="margin-left:auto"></span>
-      <div class="av-theme-bar">
-        <button class="av-theme-btn active" onclick="setAvTheme('classic',this)">Classic</button>
-        <button class="av-theme-btn" onclick="setAvTheme('dq',this)">DQ</button>
-        <button class="av-theme-btn" onclick="setAvTheme('initials',this)">A</button>
-      </div>
+      <!-- The Classic / DQ / A avatar picker is a set-once preference: it lives in 設定 › 一般. -->
     </div>
 
     <!-- Agent grid -->
@@ -649,6 +644,15 @@
               <div style="font-size:11px;color:var(--m);margin-top:4px">レビューの厳しさと、承認をどれだけ求めるかが変わります。</div>
             </div>
             <div class="qs-field">
+              <label class="form-label">エージェントの絵</label>
+              <div class="av-theme-bar">
+                <button class="av-theme-btn active" data-av="classic" onclick="setAvTheme('classic',this)">Classic</button>
+                <button class="av-theme-btn" data-av="dq" onclick="setAvTheme('dq',this)">DQ</button>
+                <button class="av-theme-btn" data-av="initials" onclick="setAvTheme('initials',this)">A</button>
+              </div>
+              <div style="font-size:11px;color:var(--m);margin-top:4px">運用 › エージェントのカードに出る顔。この端末にだけ保存されます。</div>
+            </div>
+            <div class="qs-field">
               <label class="form-label">記事の言語</label>
               <select class="form-select" id="lang-select-s" onchange="setProjectLanguage(this.value)">
                 <option value="JP">日本語</option>
@@ -921,10 +925,16 @@
     <!-- Live channel tree -->
     <div id="discord-live-channels" style="display:none;margin-bottom:16px">
       <div class="section-hd" data-i18n="ch-server">Server channels</div>
+      <!-- One main action (担当を変える); making a channel or folder is rarer, so it sits behind 追加 ›. -->
       <div class="ch-actions">
-        <button class="save-btn" onclick="_showAssignAgentForm()">担当を変える</button>
-        <button class="save-btn" onclick="_showCreateChannelForm()" data-i18n="ch-new-channel">+ チャンネル</button>
-        <button class="save-btn" onclick="_showCreateCategoryForm()" data-i18n="ch-new-folder">+ フォルダ</button>
+        <button class="ws-btn is-pri" onclick="_showAssignAgentForm()">担当を変える</button>
+        <details class="ch-add-menu">
+          <summary class="ws-more">追加 ›</summary>
+          <div class="ch-add-list">
+            <button class="ws-btn" onclick="this.closest('details').open=false;_showCreateChannelForm()" data-i18n="ch-new-channel">+ チャンネル</button>
+            <button class="ws-btn" onclick="this.closest('details').open=false;_showCreateCategoryForm()" data-i18n="ch-new-folder">+ フォルダ</button>
+          </div>
+        </details>
       </div>
       <div class="ch-hint">「登録済み」のチャンネルの下に、そこへ投稿されるものが出ます。エージェントは1つのチャンネルにだけ投稿します。</div>
 
@@ -1117,13 +1127,13 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=170"></script>
-<script src="x-affiliate.js?v=170"></script>
+<script src="../shared/ui.js?v=171"></script>
+<script src="x-affiliate.js?v=171"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=170"></script>
-<script src="control-plane.js?v=170"></script>
-<script src="held.js?v=170"></script>
-<script src="app.js?v=170"></script>
-<script src="office.js?v=170"></script>
+<script src="budget.js?v=171"></script>
+<script src="control-plane.js?v=171"></script>
+<script src="held.js?v=171"></script>
+<script src="app.js?v=171"></script>
+<script src="office.js?v=171"></script>
 </body>
 </html>
