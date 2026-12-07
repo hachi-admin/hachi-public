@@ -780,6 +780,147 @@ html.dg .wiki-back{border-radius:999px;background:var(--dg-glass2-bg);box-shadow
   html.dg .ct-table{min-width:520px}
 }
 
+/* ── 設定, 月間予算, ドキュメント, リポジトリ ───────────── */
+html.dg #page-settings .section-hd,html.dg #page-budget .section-hd,html.dg #page-repos .section-hd{
+  font-size:15px;font-weight:700;color:var(--dg-ink);text-transform:none;letter-spacing:0;margin:24px 4px 12px;border:0;padding-bottom:0
+}
+html.dg #page-settings .section-hd::after,html.dg #page-budget .section-hd::after,html.dg #page-repos .section-hd::after{display:none}
+html.dg .refresh-btn,html.dg .flash-toggle{
+  border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);min-height:36px;padding:0 16px;
+  transition:transform .5s var(--dg-spring)
+}
+html.dg .refresh-btn:active,html.dg .flash-toggle:active{transform:scale(.95);transition-duration:.14s}
+/* 節約モード / 圧縮 on is a state: ink text with a live dot, off is quiet */
+html.dg .flash-toggle.active{box-shadow:var(--sh-sm);color:var(--dg-ink);font-weight:700}
+html.dg .flash-toggle.active::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--dg-live)}
+html.dg .flash-toggle.inactive{color:var(--dg-ink-2)}
+
+/* 設定: sections in one glass panel; the section picker is a glass segment */
+/* a 1fr column grows to its widest row (the nav scroller, long account names): keep it to the screen */
+html.dg .settings-layout > *{min-width:0}
+html.dg .settings-panel{border-radius:22px;-webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
+html.dg .settings-nav{border-radius:22px;-webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
+html.dg .settings-nav-btn{border-radius:999px;color:var(--dg-ink-2);font-size:13px;transition:transform .5s var(--dg-spring),background .15s}
+html.dg .settings-nav-btn:hover{background:rgba(60,60,67,.06);color:var(--dg-ink)}
+html.dg .settings-nav-btn.active{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-weight:700}
+html.dg .settings-nav-btn:active{transform:scale(.95);transition-duration:.14s}
+html.dg #page-settings .qs-card{border-radius:18px;background:rgba(255,255,255,.4);box-shadow:var(--sh-in)}
+html.dg .set-line,html.dg .conn-row{background:transparent;border-bottom-color:rgba(60,60,67,.1)}
+html.dg .set-label{color:var(--dg-ink-3);font-weight:600;letter-spacing:0}
+html.dg .set-value{color:var(--dg-ink);font-weight:700}
+html.dg .set-note,html.dg .conn-detail{color:var(--dg-ink-3)}
+html.dg .conn-name{color:var(--dg-ink)}
+html.dg .conn-pip{width:7px;height:7px;margin-top:6px}
+html.dg .conn-row.ok .conn-pip{background:var(--dg-live)}
+html.dg .conn-row.bad .conn-pip{background:var(--dg-err)}
+html.dg .conn-row.idle .conn-pip{background:var(--dg-off)}
+/* the red dot already says it is broken; the hint is read as text */
+html.dg .conn-hint{color:var(--dg-ink-2)}
+html.dg .set-card{
+  border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.4);box-shadow:var(--sh-in)
+}
+html.dg .set-card.is-active{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm)}
+html.dg .set-card-body{flex:1;min-width:0}
+html.dg .set-card-name{font-size:14px;font-weight:700;color:var(--dg-ink);overflow-wrap:anywhere}
+html.dg .set-card-meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:12px;color:var(--dg-ink-3)}
+html.dg .set-card-models{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.dg .set-card-status{font-size:12px;color:var(--dg-ink-2)}
+html.dg .set-card-status:not(:empty){margin-top:8px}
+html.dg .set-model-row{flex-direction:row!important;align-items:center;gap:12px;padding:10px 14px}
+html.dg .set-model-row .form-select{width:auto;max-width:50%}
+html.dg .set-rule{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.4);box-shadow:var(--sh-in);font-size:12px}
+html.dg .set-rule-field{font-weight:700;color:var(--dg-ink);min-width:44px}
+html.dg .set-rule-match{color:var(--dg-ink-3)}
+html.dg .set-rule-pat{flex:1 1 120px;min-width:0;color:var(--dg-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.dg .set-rule .src-tag{margin-left:0}
+html.dg .set-rule .ws-x{margin-left:auto;flex:none}
+html.dg .set-card .src-tag,html.dg .repo-row .src-tag{display:inline-block;white-space:nowrap}
+html.dg .set-form{background:rgba(255,255,255,.4)!important;border:0!important;border-radius:18px!important;box-shadow:var(--sh-in)}
+html.dg .set-user{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:4px 6px 4px 14px;border-radius:14px;background:rgba(255,255,255,.4);box-shadow:var(--sh-in);font-size:13px;color:var(--dg-ink)}
+html.dg .set-user.is-me{font-weight:700}
+html.dg .set-user-you{font-size:11px;font-weight:400;color:var(--dg-ink-3)}
+html.dg .src-tag.is-quiet{background:transparent;box-shadow:var(--sh-in);color:var(--dg-ink-3)}
+html.dg .admin-hint{font-size:12px;color:var(--dg-ink-3)}
+
+/* 月間予算: glass KPI cards; amber/red sit in a dot, numbers stay ink */
+html.dg #page-budget .bud-kpi,html.dg #page-budget .bud-card{
+  border-radius:22px;padding:16px;background:var(--dg-glass-bg);box-shadow:var(--sh);
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg #page-budget .bud-kpi-label{font-size:12px;color:var(--dg-ink-2)}
+html.dg #page-budget .bud-kpi-sub{font-size:11px;color:var(--dg-ink-3)}
+html.dg #page-budget .bud-kpi-value,html.dg #page-budget .bud-kpi-value.is-warn,html.dg #page-budget .bud-kpi-value.is-bad{color:var(--dg-ink)}
+html.dg #page-budget .bud-kpi:has(.is-warn) .bud-kpi-label::before,html.dg #page-budget .bud-kpi:has(.is-bad) .bud-kpi-label::before{
+  content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--dg-warn)
+}
+html.dg #page-budget .bud-kpi:has(.is-bad) .bud-kpi-label::before{background:var(--dg-err)}
+html.dg #page-budget .bud-meter{height:4px;background:rgba(60,60,67,.1)}
+html.dg #page-budget .bud-meter i{background:var(--dg-ink)}
+html.dg #page-budget .bud-meter.is-bad i{background:var(--dg-err)}
+html.dg #page-budget .bud-notice{border-radius:22px;background:var(--dg-glass-bg);box-shadow:var(--sh);color:var(--dg-ink);font-size:13px}
+html.dg #page-budget .bud-notice::before{background:var(--dg-warn)}
+html.dg #page-budget .bud-notice.is-bad::before{background:var(--dg-err)}
+html.dg #page-budget .bud-help,html.dg #page-budget .bud-help.is-warn{font-size:12px;color:var(--dg-ink-2)}
+html.dg #page-budget .bud-est-row b.is-warn{color:var(--dg-ink)}
+html.dg #page-budget .bud-est-row b.is-warn::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--dg-warn)}
+html.dg #page-budget .bud-bar i{background:var(--dg-ink-3)}
+html.dg #page-budget .bud-bar[data-tip]:hover i{background:var(--dg-ink)}
+html.dg #page-budget .bud-table{font-size:13px;color:var(--dg-ink)}
+html.dg #page-budget .bud-table th{font-size:11px;font-weight:600;color:var(--dg-ink-3)}
+html.dg #page-budget .bud-table td{border-top:1px solid rgba(60,60,67,.1)}
+html.dg #page-budget .bud-foot,html.dg #page-budget .bud-why{color:var(--dg-ink-3)}
+html.dg #page-budget .bud-hist-item{border-radius:18px;background:var(--dg-glass-bg);box-shadow:var(--sh)}
+/* 判定 chips: ink pill, colour only in the dot */
+html.dg #page-budget .chip{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2);border:0;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+html.dg #page-budget .chip::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--dg-off)}
+html.dg #page-budget .chip-done::before{background:var(--dg-live)}
+html.dg #page-budget .chip-queued::before,html.dg #page-budget .chip-scheduled::before{background:var(--dg-warn)}
+html.dg #page-budget .chip-failed::before{background:var(--dg-err)}
+
+/* ドキュメント: the tree as quiet glass rows, the open doc as one glass reader */
+html.dg #page-docs .docs-tree-panel{border-radius:22px;-webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
+html.dg #page-docs .docs-section-label{font-size:12px;font-weight:600;color:var(--dg-ink-3);text-transform:none;letter-spacing:0}
+html.dg .docs-tree-item{border-radius:12px;color:var(--dg-ink-2);font-size:13px}
+html.dg .docs-tree-item:hover{background:rgba(60,60,67,.06);color:var(--dg-ink)}
+html.dg .docs-tree-item.active{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-weight:700}
+/* on a phone the reader stays hidden until a doc is opened, so the tree gets the whole screen (as in Wiki) */
+@media (max-width:768px){html.dg #page-docs .docs-tree-panel{max-height:none;padding:12px 8px}}
+html.dg #page-docs .docs-reader{border-radius:22px;-webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
+
+/* リポジトリ: pinned repos as glass tiles, the list as one glass card */
+html.dg .repo-new-sum{color:var(--dg-ink)!important;font-size:13px!important}
+html.dg #page-repos .qs-card{border-radius:18px}
+html.dg .repo-pins{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+html.dg .repo-pin{
+  display:block;text-decoration:none;border-radius:22px;padding:14px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh);
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur);transition:transform .5s var(--dg-spring),box-shadow .2s
+}
+html.dg .repo-pin:hover{box-shadow:var(--sh-lg)}
+html.dg .repo-pin:active{transform:scale(.98);transition-duration:.14s}
+html.dg .repo-pin:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+html.dg .repo-pin-icon{font-size:18px;margin-bottom:6px}
+html.dg .repo-pin-name{font-size:15px;font-weight:700;color:var(--dg-ink);margin-bottom:2px}
+html.dg .repo-pin-desc{font-size:12px;color:var(--dg-ink-2);line-height:1.45}
+html.dg .repo-pin-full{font-size:11px;color:var(--dg-ink-3);margin-top:6px;font-family:ui-monospace,monospace}
+html.dg #page-repos .filter-search{border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-size:14px;min-height:40px;padding:0 16px}
+html.dg #page-repos .feed-box{min-height:0;border-radius:22px;padding:4px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh);-webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
+html.dg .repo-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid rgba(60,60,67,.1)}
+html.dg .repo-row:last-child{border-bottom:0}
+html.dg .repo-row .src-body{flex:1;min-width:0}
+html.dg .repo-row .src-name{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+html.dg .repo-row .src-name a{color:var(--dg-ink);text-decoration:none}
+html.dg .repo-row .src-name .src-tag{margin-left:6px}
+html.dg .repo-row .src-meta{font-size:12px;color:var(--dg-ink-3);margin-top:2px}
+html.dg .repo-row.off .src-name a{color:var(--dg-ink-2)}
+@media (max-width:640px){
+  html.dg .settings-layout{grid-template-columns:minmax(0,1fr)}
+  html.dg .settings-nav{border-radius:999px;padding:4px}
+  html.dg .set-card .src-card-row{align-items:flex-start}
+  html.dg .set-model-row .form-select{max-width:55%}
+  html.dg #page-budget .bud-kpis{gap:10px}
+  html.dg #page-budget .bud-kpi{padding:12px 14px;border-radius:20px}
+}
+
 /* ── NO BLUR SUPPORT ───────────────────────────────────── */
 /* without backdrop-filter, .5 white over the background is too thin for text: go near-opaque */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){

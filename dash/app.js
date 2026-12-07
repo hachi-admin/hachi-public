@@ -7695,14 +7695,14 @@ async function _loadModelSettings() {
         .concat(availableModels.map(m =>
           `<option value="${m.id}"${a.overrideModel === m.id ? ' selected' : ''}>${priceLabel(m)}</option>`));
       return `
-        <div class="qs-card" style="align-items:center;gap:12px;padding:8px 12px">
-          <div style="flex:1;min-width:0">
-            <div style="font-size:12px;font-weight:600">${esc(REGISTRY.find((r) => r.id === a.id)?.name || a.id)}</div>
-            <div style="font-size:11px;color:var(--m)">
+        <div class="qs-card set-model-row">
+          <div class="set-card-body">
+            <div class="set-card-name">${esc(REGISTRY.find((r) => r.id === a.id)?.name || a.id)}</div>
+            <div class="set-card-meta">
               使用中: ${catalogById[a.effectiveModel]?.label || a.effectiveModel || '?'}${pinned ? ' · 個別に指定' : ''}
             </div>
           </div>
-          <select class="form-select" style="width:auto;font-size:11px"
+          <select class="form-select"
                   onchange="_setAgentModel('${a.id}', this.value, this)">
             ${opts.join('')}
           </select>
@@ -7854,27 +7854,28 @@ function _renderMailAccountCard(a) {
   const lastScan = a.lastScanAt
     ? new Date(a.lastScanAt._seconds ? a.lastScanAt._seconds * 1000 : a.lastScanAt).toLocaleString('ja-JP', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' })
     : 'なし';
-  const oauthBadge = a.authType === 'oauth2' || a.oauthConfigured
-    ? '<span style="color:#4caf50;font-size:10px;font-weight:700">● OAuth2</span>'
-    : '<span style="color:var(--m);font-size:10px">● パスワード</span>';
-  const activeBadge = a.active
-    ? '<span style="background:var(--acc);color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;font-weight:700">使用中</span>'
-    : '';
-  return `<div style="padding:12px 14px;background:var(--bg2);border-radius:10px;border:1px solid ${a.active ? 'var(--acc)' : 'var(--div)'}">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-      <span style="font-size:12px;font-weight:700;color:var(--txt);flex:1">${esc(a.email)}</span>
-      ${activeBadge}
-    </div>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--m);margin-bottom:8px">
-      <span>${oauthBadge}</span>
-      <span>IMAP: ${esc(a.host)}:${a.port}</span>
-      <span>間隔: ${a.intervalHours}h</span>
-      <span>最終スキャン: ${lastScan}</span>
-    </div>
-    <div style="display:flex;gap:6px">
-      ${!a.active ? `<button class="save-btn" style="font-size:10px;padding:4px 10px" onclick="setMailAccountActive('${esc(a.id)}')">アクティブに設定</button>` : ''}
-      <button class="save-btn" style="font-size:10px;padding:4px 10px;background:var(--bg2);color:var(--txt)" onclick="openMailRules('${esc(a.id)}','${esc(a.email)}')">&#9776; ルール</button>
-      <button class="refresh-btn" style="font-size:10px;padding:4px 10px" onclick="removeMailAccount('${esc(a.id)}', '${esc(a.email)}')">削除</button>
+  const oauth = a.authType === 'oauth2' || a.oauthConfigured;
+  const activeBadge = a.active ? '<span class="src-tag">使用中</span>' : '';
+  /* ルール is what gets opened; switching the active account and removing it are rare, so they sit behind ⋯. */
+  return `<div class="set-card${a.active ? ' is-active' : ''}">
+    <div class="src-card-row">
+      <div class="set-card-body">
+        <div class="set-card-name">${esc(a.email)}${activeBadge}</div>
+        <div class="set-card-meta"><span><span class="st-dot ${oauth ? 'is-ok' : ''}" aria-hidden="true"></span>${oauth ? 'OAuth2' : 'パスワード'}</span>
+          <span>IMAP: ${esc(a.host)}:${a.port}</span>
+          <span>間隔: ${a.intervalHours}h</span>
+          <span>最終スキャン: ${lastScan}</span></div>
+      </div>
+      <div class="src-card-acts">
+        <button class="ws-btn is-pri" onclick="openMailRules('${esc(a.id)}','${esc(a.email)}')">ルール</button>
+        <details class="row-menu">
+          <summary class="ws-more" aria-label="${esc(a.email)} のその他の操作">⋯</summary>
+          <div class="row-menu-list">
+            ${!a.active ? `<button class="ws-btn" onclick="setMailAccountActive('${esc(a.id)}')">アクティブに設定</button>` : ''}
+            <button class="ws-btn is-danger" onclick="removeMailAccount('${esc(a.id)}', '${esc(a.email)}')">削除</button>
+          </div>
+        </details>
+      </div>
     </div>
   </div>`;
 }
@@ -7974,13 +7975,13 @@ async function _loadMailRules(accountId) {
       list.innerHTML = '<div style="font-size:11px;color:var(--m)">ルールなし</div>';
       return;
     }
-    list.innerHTML = rules.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--bg2);border-radius:8px">
-      <span style="font-size:10px;color:var(--acc);font-weight:700;min-width:40px">${esc(r.field)}</span>
-      <span style="font-size:10px;color:var(--m);min-width:50px">${esc(r.matchType)}</span>
-      <span style="font-size:11px;color:var(--txt);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.pattern)}</span>
-      ${r.folder ? `<span style="font-size:10px;color:var(--m)">→ ${esc(r.folder)}</span>` : ''}
-      ${r.classification ? `<span style="font-size:9px;padding:2px 6px;border-radius:10px;background:var(--accent-bg);color:var(--acc)">${esc(r.classification)}</span>` : ''}
-      <button class="refresh-btn" style="font-size:9px;padding:2px 7px" onclick="deleteMailRule('${esc(accountId)}','${esc(r.id)}')">削除</button>
+    list.innerHTML = rules.map(r => `<div class="set-rule">
+      <span class="set-rule-field">${esc(r.field)}</span>
+      <span class="set-rule-match">${esc(r.matchType)}</span>
+      <span class="set-rule-pat">${esc(r.pattern)}</span>
+      ${r.folder ? `<span class="set-rule-match">→ ${esc(r.folder)}</span>` : ''}
+      ${r.classification ? `<span class="src-tag">${esc(r.classification)}</span>` : ''}
+      <button class="ws-x" aria-label="削除" title="削除" onclick="deleteMailRule('${esc(accountId)}','${esc(r.id)}')"><i class="ni ni-close" aria-hidden="true"></i></button>
     </div>`).join('');
   } catch (e) {
     list.innerHTML = `<div style="font-size:11px;color:var(--red)">読み込み失敗: ${esc(e.message)}</div>`;
@@ -8120,37 +8121,33 @@ async function _loadProviders() {
 
 function _renderProviderCard(p, activeProvider) {
   const isActive = p.id === activeProvider;
-  const keyBadge = p.keyConfigured
-    ? '<span style="color:#4caf50;font-size:10px;font-weight:700">● キー設定済</span>'
-    : '<span style="color:var(--red);font-size:10px;font-weight:700">● キー未設定</span>';
-  const overrideBadge = p.keyOverrideInFirestore
-    ? '<span style="color:#ff9800;font-size:9px;padding:1px 6px;border-radius:8px;background:rgba(255,152,0,.15);font-weight:600">Firestoreキー</span>'
-    : '';
-  const activeBadge = isActive
-    ? '<span style="background:var(--acc);color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;font-weight:700">使用中</span>'
-    : '';
+  const keyLine = `<span><span class="st-dot ${p.keyConfigured ? 'is-ok' : 'is-bad'}" aria-hidden="true"></span>${p.keyConfigured ? 'キー設定済' : 'キー未設定'}</span>`;
+  const overrideBadge = p.keyOverrideInFirestore ? '<span class="src-tag">Firestoreキー</span>' : '';
+  const activeBadge = isActive ? '<span class="src-tag">使用中</span>' : '';
   const modelsText = p.models.join(', ');
-  const rotateLink = p.rotationUrl
-    ? `<a href="${p.rotationUrl}" target="_blank" rel="noopener" style="font-size:11px;color:var(--acc)">キーを入れ替える →</a>`
+  /* 接続テスト is the card's one action; replacing the key is rare, so it sits behind ⋯. */
+  const rotateMenu = p.rotationUrl
+    ? `<details class="row-menu">
+        <summary class="ws-more" aria-label="${esc(p.name)} のその他の操作">⋯</summary>
+        <div class="row-menu-list"><a class="ws-btn" href="${p.rotationUrl}" target="_blank" rel="noopener">キーを入れ替える</a></div>
+      </details>`
     : '';
-  const secretText = p.secretName ? `<div style="font-size:10px;color:var(--m);margin-top:2px">Secret: ${esc(p.secretName)}</div>` : '';
-  return `<div style="padding:14px;background:var(--bg2);border-radius:10px;border:1px solid ${isActive ? 'var(--acc)' : 'var(--div)'}">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-      <span style="font-size:13px;font-weight:700;color:var(--txt);flex:1">${esc(p.name)}</span>
-      ${activeBadge}
-      ${overrideBadge}
+  const secretText = p.secretName ? `<span>Secret: ${esc(p.secretName)}</span>` : '';
+  return `<div class="set-card${isActive ? ' is-active' : ''}">
+    <div class="src-card-row">
+      <div class="set-card-body">
+        <div class="set-card-name">${esc(p.name)}${activeBadge}${overrideBadge}</div>
+        <div class="set-card-meta">${keyLine}
+          ${p.agentCount ? `<span>エージェント: ${p.agentCount}</span>` : ''}
+          <span class="set-card-models">モデル: ${esc(modelsText)}</span>
+          ${secretText}</div>
+      </div>
+      <div class="src-card-acts">
+        <button class="ws-btn is-pri" onclick="testProvider('${esc(p.id)}', this)">接続テスト</button>
+        ${rotateMenu}
+      </div>
     </div>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--m);margin-bottom:8px">
-      <span>${keyBadge}</span>
-      ${p.agentCount ? `<span>エージェント: ${p.agentCount}</span>` : ''}
-      <span style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">モデル: ${esc(modelsText)}</span>
-    </div>
-    ${secretText}
-    <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
-      <button class="save-btn" style="font-size:10px;padding:4px 10px" onclick="testProvider('${esc(p.id)}', this)">接続テスト</button>
-      ${rotateLink}
-    </div>
-    <div id="provider-test-${esc(p.id)}" style="font-size:10px;color:var(--m);margin-top:6px"></div>
+    <div class="set-card-status" id="provider-test-${esc(p.id)}"></div>
   </div>`;
 }
 
@@ -8164,12 +8161,12 @@ async function testProvider(id, btn) {
     });
     const d = await res.json();
     if (d.ok) {
-      if (statusEl) statusEl.innerHTML = '<span style="color:#4caf50">✓ 接続成功</span>';
+      if (statusEl) statusEl.innerHTML = '<span class="st-dot is-ok" aria-hidden="true"></span>接続成功';
     } else {
-      if (statusEl) statusEl.innerHTML = `<span style="color:var(--red)">✗ ${esc(d.error || 'Failed')}</span>`;
+      if (statusEl) statusEl.innerHTML = `<span class="st-dot is-bad" aria-hidden="true"></span>${esc(d.error || 'Failed')}`;
     }
   } catch (e) {
-    if (statusEl) statusEl.innerHTML = `<span style="color:var(--red)">✗ ${esc(e.message)}</span>`;
+    if (statusEl) statusEl.innerHTML = `<span class="st-dot is-bad" aria-hidden="true"></span>${esc(e.message)}`;
   } finally {
     if (btn) { btn.textContent = '接続テスト'; btn.disabled = false; }
   }
@@ -8325,15 +8322,18 @@ async function _loadAccessUsers() {
     if (!res.ok) { listEl.innerHTML = `<div style="color:var(--error);font-size:11px">読み込めませんでした</div>`; return; }
     const { allowedUsers } = await res.json();
     const me = (_currentUser?.sub || '').toLowerCase();
-    listEl.innerHTML = allowedUsers.map(u => `
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:10px;background:var(--bg);font-size:12px">
-        <span style="font-weight:${u === me ? '700' : '400'}">${esc(u)}${u === me ? ' <span style="color:var(--m2);font-size:10px">(you)</span>' : ''}</span>
-        ${u !== me ? `<button class="act-btn cancel" aria-label="削除" title="削除" onclick="removeDashboardUser('${esc(u)}')" style="font-size:9px;padding:2px 8px"><i class="ni ni-close" aria-hidden="true"></i></button>` : ''}
-      </div>`).join('');
+    listEl.innerHTML = allowedUsers.map(u => _accessRow(u, me)).join('');
     if (statusEl) statusEl.textContent = '';
   } catch (e) {
     if (listEl) listEl.innerHTML = `<div style="color:var(--error);font-size:11px">${esc(e.message)}</div>`;
   }
+}
+
+function _accessRow(u, me) {
+  return `<div class="set-user${u === me ? ' is-me' : ''}">
+    <span>${esc(u)}${u === me ? ' <span class="set-user-you">(you)</span>' : ''}</span>
+    ${u !== me ? `<button class="ws-x" aria-label="削除" title="削除" onclick="removeDashboardUser('${esc(u)}')"><i class="ni ni-close" aria-hidden="true"></i></button>` : ''}
+  </div>`;
 }
 
 async function addDashboardUser() {
@@ -10754,15 +10754,13 @@ const PINNED_REPOS = [
 function _renderPinnedRepos() {
   const el = document.getElementById('pinned-repos');
   if (!el) return;
-  el.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">
+  el.innerHTML = `<div class="repo-pins">
     ${PINNED_REPOS.map(r => `
-      <a href="${esc(r.url)}" target="_blank" rel="noopener" style="text-decoration:none">
-        <div style="background:var(--bg);box-shadow:var(--sh);border-radius:12px;padding:14px;cursor:pointer;transition:box-shadow .15s" onmouseover="this.style.boxShadow='var(--sh-lg)'" onmouseout="this.style.boxShadow='var(--sh)'">
-          <div style="font-size:18px;margin-bottom:6px">${r.icon}</div>
-          <div style="font-size:13px;font-weight:700;color:var(--acc);margin-bottom:3px">${esc(r.label)}</div>
-          <div style="font-size:10px;color:var(--m);line-height:1.4">${esc(r.desc)}</div>
-          <div style="font-size:9px;color:var(--m2);margin-top:6px;font-family:monospace">${esc(r.fullName)}</div>
-        </div>
+      <a class="repo-pin" href="${esc(r.url)}" target="_blank" rel="noopener">
+        <div class="repo-pin-icon">${r.icon}</div>
+        <div class="repo-pin-name">${esc(r.label)}</div>
+        <div class="repo-pin-desc">${esc(r.desc)}</div>
+        <div class="repo-pin-full">${esc(r.fullName)}</div>
       </a>`).join('')}
   </div>`;
 }
@@ -10807,25 +10805,20 @@ async function _loadRepos() {
 
 function _repoRow(repo) {
   const age = relTime(repo.pushedAt || repo.updatedAt);
-  const lang = repo.language ? `<span style="font-size:9px;padding:1px 5px;border-radius:3px;background:var(--accent-bg);color:var(--acc)">${esc(repo.language)}</span>` : '';
-  const priv = repo.private
-    ? '<span style="font-size:9px;color:var(--m2);border:1px solid var(--div);padding:1px 5px;border-radius:3px">private</span>'
-    : '<span style="font-size:9px;color:#34D399;border:1px solid #34D39933;padding:1px 5px;border-radius:3px">public</span>';
-  const arch = repo.archived ? '<span style="font-size:9px;color:var(--m2)">[archived]</span>' : '';
-  return `<div class="src-row" style="gap:10px">
-    <div class="src-body" style="flex:1;min-width:0">
-      <div class="src-name" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-        <a href="${esc(repo.url)}" target="_blank" rel="noopener" style="color:var(--acc)">${esc(repo.fullName)}</a>
-        ${priv} ${arch} ${lang}
-      </div>
-      ${repo.description ? `<div class="src-meta" style="margin-top:2px">${esc(repo.description)}</div>` : ''}
-      <div class="src-meta" style="margin-top:3px">
+  const lang = repo.language ? `<span class="src-tag">${esc(repo.language)}</span>` : '';
+  const priv = `<span class="src-tag">${repo.private ? 'private' : 'public'}</span>`;
+  const arch = repo.archived ? '<span class="src-tag is-quiet">archived</span>' : '';
+  return `<div class="src-row repo-row${repo.archived ? ' off' : ''}">
+    <div class="src-body">
+      <div class="src-name"><a href="${esc(repo.url)}" target="_blank" rel="noopener">${esc(repo.fullName)}</a>${priv}${arch}${lang}</div>
+      ${repo.description ? `<div class="src-meta">${esc(repo.description)}</div>` : ''}
+      <div class="src-meta">
         ${repo.stars > 0 ? `⭐ ${repo.stars}  ` : ''}
         ${repo.forks > 0 ? `🍴 ${repo.forks}  ` : ''}
-        <span style="color:var(--m)">${esc(repo.defaultBranch)}  ·  ${age}</span>
+        ${esc(repo.defaultBranch)}  ·  ${age}
       </div>
     </div>
-    <button class="act-btn" onclick="_viewCollaborators('${esc(repo.fullName)}')" style="font-size:9px;padding:3px 8px;white-space:nowrap">Collab</button>
+    <button class="ws-btn" onclick="_viewCollaborators('${esc(repo.fullName)}')">Collab</button>
   </div>`;
 }
 
