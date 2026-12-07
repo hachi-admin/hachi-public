@@ -884,9 +884,8 @@ function _renderAgentGrid() {
     const status = d.status || 'idle';
     const enabled = d.enabled !== false;
     const pct = Math.min(100, Math.round(((d.tokensUsed || 0) / (d.tokenLimit || 1)) * 100));
-    // The bar takes the agent's own type colour until it is near its ceiling, where the warning
-    // colours take over — two colour systems on one card would mean neither is read.
-    const barColor = pct > 80 ? '#EF4444' : pct > 50 ? '#FBBF24' : agentPalette(reg.category, reg.level || 1)[0];
+    // Dash Glass: the bar is ink until it nears its ceiling; only then does a status colour show.
+    const barTone = pct > 80 ? ' is-bad' : pct > 50 ? ' is-warn' : '';
     const costEst = (COST_BY_AGENT_7D[reg.id] || 0);
     const trig = (d.trigger || 'interactive');
     const spark = LAST_7_KEYS.map(k => (TASK_STATS.byDay?.[k]?.agentCounts?.[reg.id] || 0)).join(',');
@@ -922,20 +921,20 @@ function _renderAgentGrid() {
              the bar measures, not what it costs. These four facts answer "what is this, when does
              it run, how close is it to its ceiling, what is it costing me" without opening it. -->
         <div class="acard-desc">${esc(displayDesc)}</div>
-        <div class="tok-bar-wrap" title="${(d.tokensUsed || 0).toLocaleString()} / ${(d.tokenLimit || 0).toLocaleString()} tokens"><div class="tok-bar" style="width:${pct}%;background:${barColor}"></div></div>
+        <div class="tok-bar-wrap" title="${(d.tokensUsed || 0).toLocaleString()} / ${(d.tokenLimit || 0).toLocaleString()} tokens"><div class="tok-bar${barTone}" style="width:${pct}%"></div></div>
         <div class="acard-nums">
           <span class="acard-pct" title="使ったトークン / 上限"${pct > 80 ? ' data-hot="1"' : ''}>上限の${pct}%</span>
           <span class="acard-cost" title="直近7日の費用">${costEst > 0 ? '7日 $' + costEst.toFixed(2) : '7日 —'}</span>
         </div>
       </div>
-      <button class="agent-toggle ${enabled ? 'on' : ''}" onclick="toggleAgent('${reg.id}',event)" title="${enabled ? t['lbl-disable']:t['lbl-enable']}">
-        ${enabled ? '●' : '○'}
-      </button>
+      ${/* One main action: the card opens the agent's sheet, where 有効化 / 無効化 and the rest live.
+            The ●/○ toggle in the corner was a second action one mis-tap away from stopping an agent. */ ''}
+      <div class="acard-open">${enabled ? '' : `<span class="ws-tag">${esc(t['lbl-disabled'] || '無効')}</span>`}<span class="ws-more">詳細 ›</span></div>
     </div>`;
   }).join('');
 
   // Sync av-theme buttons
-  document.querySelectorAll('.av-theme-btn').forEach(b => b.classList.toggle('active', b.textContent.toLowerCase().includes(_avTheme)));
+  _syncAvThemeBtns();
 
   _startAvatarAnimations();
   _applyAgentFilters();
@@ -979,9 +978,13 @@ function _startAvatarAnimations() {
   });
 }
 
-function setAvTheme(t, el) {
+function setAvTheme(t) {
   _avTheme = t; localStorage.setItem('avTheme', t);
-  document.querySelectorAll('.av-theme-btn').forEach(b => b.classList.toggle('active', b === el));
+  _syncAvThemeBtns();
+}
+// By data-av, not the label: "A" never matched 'initials', so that choice never showed as picked.
+function _syncAvThemeBtns() {
+  document.querySelectorAll('.av-theme-btn').forEach(b => b.classList.toggle('active', b.dataset.av === _avTheme));
 }
 
 function setCatFilter(el, cat) {
@@ -1038,7 +1041,7 @@ function _renderCostStrip() {
 function _renderChannelCards(channels) {
   const el = document.getElementById('channel-cards');
   if (!el) return;
-  if (!channels || !channels.length) { el.innerHTML = '<div style="font-size:11px;color:var(--m)">No channel data.</div>'; return; }
+  if (!channels || !channels.length) { el.innerHTML = '<div class="dg-empty">チャンネルはまだありません。</div>'; return; }
   el.innerHTML = channels.map(ch => `
     <div class="ch-card">
       <div class="ch-card-key">${esc(ch.key || ch.channelId || '—')}</div>
