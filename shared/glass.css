@@ -489,6 +489,64 @@ html.dg #page-note-import .bud-bundle{border-top:1px solid var(--div);font-size:
 html.dg #page-note-import .bud-actions{display:flex;gap:8px;flex-wrap:wrap}
 html.dg #page-note-import .bud-list{color:var(--dg-ink-2);font-size:13px}
 
+/* ── 記事: 文字スタイル and 画風 ─────────────────────────── */
+html.dg #page-hero-presets .feed-box,html.dg #page-image-prompts .feed-box{
+  background:transparent;box-shadow:none;padding:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none
+}
+html.dg #page-hero-presets .page-hd .act-btn,html.dg #page-image-prompts .page-hd .act-btn,
+html.dg #page-hero-presets .page-hd .refresh-btn,html.dg #page-image-prompts .page-hd .refresh-btn{
+  border-radius:999px;font-size:13px!important;min-height:36px;padding:0 14px
+}
+html.dg .hp-card{
+  border-radius:22px;background:var(--dg-glass-bg);box-shadow:var(--sh);
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur);
+  transition:transform .5s var(--dg-spring),box-shadow .2s
+}
+html.dg .hp-card:hover{box-shadow:var(--sh-lg)}
+html.dg .hp-card:active{transform:scale(.98);transition-duration:.14s}
+html.dg .hp-card .sw-card-in{background:transparent}
+html.dg .hp-shot-img,html.dg .ip-shot img{border-radius:14px}
+html.dg .hp-shot figcaption{font-size:11px;color:var(--dg-ink-3)}
+html.dg .ip-shot figcaption{background:var(--dg-glass2-bg);color:var(--dg-ink);box-shadow:var(--sh-sm);font-size:11px}
+html.dg .ip-shot-wait{border-radius:14px;background:rgba(60,60,67,.06);color:var(--dg-ink-3);font-size:12px}
+html.dg .hp-card-body{padding:14px 16px 0;gap:6px}
+html.dg .hp-card-name{font-size:15px;color:var(--dg-ink)}
+html.dg .hp-card-attrs{font-size:12px;color:var(--dg-ink-2);font-weight:600}
+html.dg .hp-card-desc,html.dg .hp-card-note{font-size:13px;color:var(--dg-ink-2);line-height:1.45}
+html.dg .hp-card .cat-chip{font-size:11px;padding:3px 9px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2)}
+html.dg .hp-card .cat-in.is-chip{border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-size:12px}
+html.dg .hp-card-acts{padding:12px 16px 16px;margin-top:auto}
+html.dg .hp-card-acts .act-btn{flex:none}
+html.dg .hp-shelf-hd{font-size:15px;color:var(--dg-ink);margin:24px 4px 12px}
+html.dg .hp-shelf-hd span{font-size:12px;color:var(--dg-ink-3)}
+html.dg .hp-shelf-more > summary{font-size:13px;font-weight:600;color:var(--dg-ink-2);margin:20px 4px 12px;cursor:pointer}
+html.dg .hp-ground-switch{
+  display:inline-flex;border-radius:999px;background:var(--dg-glass-bg);box-shadow:var(--sh);padding:4px;gap:2px;
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg .hp-ground-lbl{font-size:12px;color:var(--dg-ink-3);padding:0 6px 0 10px}
+html.dg .hp-ground-switch .cat-quick{
+  border-radius:999px;height:32px;padding:0 14px;font-size:13px;font-weight:600;color:var(--dg-ink-2);background:transparent;box-shadow:none
+}
+html.dg .hp-ground-switch .cat-quick.is-on{background:var(--dg-glass2-bg)!important;box-shadow:var(--sh-sm)!important;color:var(--dg-ink)!important;font-weight:700}
+/* editors: folded sections as glass rows; the one open section reads as pressed in */
+html.dg .neu-sec > summary{border-radius:16px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);font-size:14px;color:var(--dg-ink)}
+html.dg .neu-sec[open] > summary{box-shadow:var(--sh-press);background:rgba(255,255,255,.4)}
+html.dg .neu-sec .sum-val{font-size:12px;color:var(--dg-ink-3)}
+html.dg #hero-preset-editor{border-radius:22px!important;-webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
+html.dg #hero-preset-editor .save-btn{min-height:40px;padding:0 22px}
+html.dg .hp-label{font-size:12px;color:var(--dg-ink-2)}
+html.dg .ip-edit{
+  border-radius:22px;background:rgba(246,249,252,.97);box-shadow:var(--sh-lg)
+}
+/* the sticky header paints the panel's own colour so text scrolling under it is hidden */
+html.dg .ip-edit-hd{background:rgb(246,249,252)}
+html.dg #ip-edit-title{font-size:17px;font-weight:700;color:var(--dg-ink)}
+html.dg .ip-edit-x{background:var(--dg-glass2-bg);color:var(--dg-ink-2)}
+html.dg .ip-edit .cat-hint{font-size:12px;color:var(--dg-ink-3)}
+html.dg .ip-var{box-shadow:none;padding:12px 2px 2px;margin-top:0}
+html.dg .ip-tag{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink)}
+
 /* ── NO BLUR SUPPORT ───────────────────────────────────── */
 /* without backdrop-filter, .5 white over the background is too thin for text: go near-opaque */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
