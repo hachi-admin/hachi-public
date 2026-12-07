@@ -649,6 +649,39 @@ html.dg .av-theme-bar{
 html.dg .av-theme-btn{border-radius:999px;height:32px;padding:0 14px;font-size:13px;font-weight:600;color:var(--dg-ink-2)}
 html.dg .av-theme-btn.active{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-weight:700}
 
+/* ── 運用: 開発 ────────────────────────────────────────── */
+html.dg .dev-card{
+  border-radius:22px;padding:14px 18px 6px;background:var(--dg-glass-bg);box-shadow:var(--sh);
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg .dev-card-hd{border-bottom-color:rgba(60,60,67,.1);padding-bottom:10px}
+html.dg .dev-card-title{font-size:14px;font-weight:700;color:var(--dg-ink)}
+html.dg .dev-card-count{color:var(--dg-ink-2)}
+html.dg .dev-row{
+  border-top-color:rgba(60,60,67,.1);padding:12px 4px;margin:0 -4px;border-radius:14px;
+  transition:background .15s,transform .5s var(--dg-spring)
+}
+html.dg .dev-row:hover{background:rgba(255,255,255,.36)}
+html.dg .dev-row:active{transform:scale(.99);transition-duration:.14s}
+html.dg .dev-row .dg-dot{width:8px;height:8px}
+html.dg .dev-title{font-size:15px;font-weight:600;color:var(--dg-ink)}
+html.dg .dev-meta{font-size:12px;color:var(--dg-ink-3)}
+html.dg .dev-spec-badge,html.dg .dev-ver{
+  background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2)
+}
+html.dg .dev-spec-badge:hover{color:var(--dg-ink)}
+html.dg .dev-chip{
+  background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2)
+}
+html.dg .dev-chip.is-warn{
+  background:color-mix(in srgb,var(--dg-warn) 14%,var(--dg-glass2-bg));color:var(--yel)
+}
+html.dg .dev-chip.is-ok{color:var(--dg-ink)}
+html.dg .dev-chip.is-bad{
+  background:color-mix(in srgb,var(--dg-err) 14%,var(--dg-glass2-bg));color:var(--red)
+}
+html.dg .dev-foot{color:var(--dg-ink-3)}
+
 /* ── 運用 分析 + 知識: 情報源 and Wiki ─────────────────── */
 /* shared bits: a status dot, a quiet empty line, an ⋯ menu for the rarer row actions */
 html.dg .st-dot{display:inline-block;flex:none;width:6px;height:6px;border-radius:50%;background:var(--dg-off);margin-right:6px;vertical-align:1px}

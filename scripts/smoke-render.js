@@ -870,6 +870,83 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
   });
 }
 {
+  const devSrc = fs.readFileSync(path.join(root, 'dash/dev-board.js'), 'utf8');
+  const db = new Function('esc', `${devSrc}\nreturn { _renderDevBoard, _devIssueRow, _devParseSpecRef, _devCompareVer };`)(esc);
+  const now = Date.parse('2026-12-08T08:00:00Z');
+  const specs = [
+    { id: 'note-bulk-v2', title: 'note-bulk-v2', version: '1.1', status: 'approved', path: 'docs/specs/note-bulk-v2.md' },
+    { id: 'agent-control-v2', title: 'agent-control-v2', version: '1.0', status: 'shifting', path: 'docs/specs/agent-control-v2.md' },
+  ];
+  const issues = [
+    { repo: 'hachi-core', number: 199, title: 'カテゴリを hold に切替（dry run）', stage: 'ready-for-ai', proj: 'proj:note-bulk', specRef: 'docs/specs/note-bulk-v2.md@v1.1', pr: { number: 187, state: 'open', checks: 'pending' } },
+    { repo: 'hachi-core', number: 200, title: 'tasks-article.js 分割', stage: 'in-review', proj: 'note-bulk', specRef: 'note-bulk-v2@v1.1', pr: { number: 197, state: 'open', checks: 'passing' } },
+    { repo: 'hachi-public', number: 55, title: 'Dash 開発パネル', stage: 'idea', proj: 'note-bulk', pr: { number: 56, state: 'open', checks: 'failing' } },
+    { repo: 'hachi-core', number: 203, title: 'Mac の Hachi 作業ユーザー設定', stage: 'stage:blocked-decision', proj: 'agent-control' },
+    { repo: 'hachi-core', number: 202, title: '48 エージェントの棚卸し', stage: 'spec', proj: 'agent-control', specRef: 'docs/specs/agent-control-v2.md@v1.0' },
+    { repo: 'hachi-core', number: 204, title: 'repo-pr ジョブ', stage: 'ready-for-ai', proj: 'agent-control', specRef: 'docs/specs/agent-control-v2.md@v0.9' },
+  ];
+  run('_renderDevBoard null + empty', () => {
+    const a = db._renderDevBoard(null, now);
+    const b = db._renderDevBoard({ specs: [], issues: [] }, now);
+    if (!a.includes('bud-empty') || !b.includes('bud-empty')) throw new Error('missing empty state');
+    return a + b;
+  });
+  run('_renderDevBoard full board', () => {
+    const h = db._renderDevBoard({ specs, issues, fetchedAt: '2026-12-08T07:57:00Z' }, now);
+    const blockedPos = h.indexOf('dev-card-blocked');
+    const notePos = h.indexOf('>note-bulk<');
+    const specsPos = h.indexOf('aria-label="仕様書"');
+    if (blockedPos < 0 || notePos < 0 || !(blockedPos < notePos && notePos < specsPos)) {
+      throw new Error('card order must be 判断待ち -> proj groups -> 仕様書');
+    }
+    if ((h.match(/Mac の Hachi 作業ユーザー設定/g) || []).length !== 1) {
+      throw new Error('判断待ち issue must not be duplicated inside its proj card');
+    }
+    for (const want of [
+      '判断待ち', 'レビュー', 'AI待ち', '仕様', 'アイデア',
+      'core #203 · agent-control',
+      '仕様 v1.1', '仕様 v1.0', '仕様 v0.9', '仕様が更新済み',
+      'PR #187 確認中', 'PR #197', 'PR #56 失敗',
+      'dg-dot is-ok', 'dg-dot is-warn', 'dg-dot is-bad', 'dg-dot is-off',
+      'https://github.com/hachi-admin/hachi-core/issues/203',
+      'https://github.com/hachi-admin/hachi-public/issues/55',
+      'https://github.com/hachi-admin/hachi-core/blob/main/docs/specs/note-bulk-v2.md',
+      'v1.1', 'v1.0', '3分前',
+    ]) {
+      if (!h.includes(want)) throw new Error(`dev board missing ${want}`);
+    }
+    return h;
+  });
+  run('_renderDevBoard escaping + safe urls', () => {
+    const h = db._renderDevBoard({
+      specs: [{ id: 's1', title: '<b>spec</b>', version: '2.0', status: 'draft', path: 'docs/specs/s1.md', url: 'javascript:alert(1)' }],
+      issues: [{ repo: 'hachi-core', number: 9, title: '<img src=x onerror=1>', stage: 'ready-for-ai', proj: 'p1', url: 'javascript:alert(2)', specDrift: true }],
+    }, now);
+    if (h.includes('javascript:') || h.includes('<img ') || h.includes('<b>spec</b>')) {
+      throw new Error('unsafe URL or raw HTML leaked into dev board');
+    }
+    if (!h.includes('https://github.com/hachi-admin/hachi-core/issues/9') || !h.includes('仕様が更新済み')) {
+      throw new Error('fallback GitHub URL or explicit specDrift flag missing');
+    }
+    return h;
+  });
+  run('dash/index.html + app.js dev board wiring', () => {
+    const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
+    const devScript = html.indexOf('src="dev-board.js');
+    const appScript = html.indexOf('src="app.js');
+    if (!html.includes('id="page-dev" data-dest="ops"') || !html.includes('id="dev-board-body"')) {
+      throw new Error('dash/index.html missing #page-dev or #dev-board-body');
+    }
+    if (devScript < 0 || appScript < 0 || devScript > appScript) {
+      throw new Error('dev-board.js must load before app.js in dash/index.html');
+    }
+    if (!src.includes("['dev','開発']") || !src.includes('_loadDevBoard()')) {
+      throw new Error('dash/app.js missing 運用 › 開発 registration or _loadDevBoard hook');
+    }
+    return 'ok';
+  });
+}
+{
   const budSrc = fs.readFileSync(path.join(root, 'dash/budget.js'), 'utf8');
   const bd = new Function('esc', `${budSrc}\nreturn { _renderNoteImport, _renderBundles };`)(esc);
   run('_renderNoteImport', () => {
