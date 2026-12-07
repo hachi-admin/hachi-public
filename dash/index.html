@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=172">
-<link rel="stylesheet" href="dashboard.css?v=172">
-<link rel="stylesheet" href="../shared/glass.css?v=172">
+<link rel="stylesheet" href="../shared/neu.css?v=173">
+<link rel="stylesheet" href="dashboard.css?v=173">
+<link rel="stylesheet" href="../shared/glass.css?v=173">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -757,7 +757,7 @@
           <div id="mail-accounts-status" style="font-size:10px;color:var(--m);margin-top:8px"></div>
 
           <!-- Add account form (hidden by default) -->
-          <div id="mail-add-form" style="display:none;margin-top:16px;padding:14px;background:var(--bg2);border-radius:10px;border:1px solid var(--div)">
+          <div id="mail-add-form" class="set-form" style="display:none;margin-top:16px;padding:14px;background:var(--bg2);border-radius:10px;border:1px solid var(--div)">
             <div class="section-hd" style="margin-top:0;margin-bottom:10px;font-size:12px">新しいアカウントを追加</div>
             <div class="qs-field">
               <label class="form-label">メールアドレス</label>
@@ -819,7 +819,7 @@
               <div style="font-size:11px;color:var(--m)">読み込み中…</div>
             </div>
             <!-- Add rule form -->
-            <div id="mail-rule-add-form" style="display:none;margin-top:12px;padding:12px;background:var(--bg2);border-radius:8px;border:1px solid var(--div)">
+            <div id="mail-rule-add-form" class="set-form" style="display:none;margin-top:12px;padding:12px;background:var(--bg2);border-radius:8px;border:1px solid var(--div)">
               <div class="form-grid">
                 <div class="qs-field">
                   <label class="form-label">フィールド</label>
@@ -876,7 +876,7 @@
               <li><code>node scripts/gmail-oauth-setup.js</code> をローカルで実行し、リフレッシュトークンを <code>hachi-sec-019</code> に保存</li>
               <li>Cloud Run に <code>--update-secrets HACHI_SEC_017=hachi-sec-017:latest ...</code> を追加して再デプロイ</li>
             </ol>
-            <div style="margin-top:6px">つながると、アカウントの OAuth の印が <span style="color:#4caf50">●</span> に変わります。</div>
+            <div style="margin-top:6px">つながると、アカウントの OAuth の印が <span class="st-dot is-ok" aria-hidden="true"></span> に変わります。</div>
           </div>
           </details>
         </div>
@@ -1028,7 +1028,7 @@
 
     <!-- Create repo form (collapsed by default) -->
     <details class="wiki-cat-group" id="new-repo-details" style="margin-bottom:16px">
-      <summary style="font-size:12px;font-weight:700;color:var(--acc)">➕ 新しいリポジトリ</summary>
+      <summary class="repo-new-sum" style="font-size:12px;font-weight:700;color:var(--acc)">＋ 新しいリポジトリ</summary>
       <div class="qs-card" style="margin-top:8px">
         <div class="qs-field">
           <input class="form-input" id="new-repo-name" placeholder="リポジトリ名" style="margin-bottom:6px;font-size:11px">
@@ -1127,13 +1127,13 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=172"></script>
-<script src="x-affiliate.js?v=172"></script>
+<script src="../shared/ui.js?v=173"></script>
+<script src="x-affiliate.js?v=173"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=172"></script>
-<script src="control-plane.js?v=172"></script>
-<script src="held.js?v=172"></script>
-<script src="app.js?v=172"></script>
-<script src="office.js?v=172"></script>
+<script src="budget.js?v=173"></script>
+<script src="control-plane.js?v=173"></script>
+<script src="held.js?v=173"></script>
+<script src="app.js?v=173"></script>
+<script src="office.js?v=173"></script>
 </body>
 </html>
