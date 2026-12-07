@@ -7260,8 +7260,14 @@ function _buildSourceRows(sources) {
             onchange="toggleSource('${s.id}',this.checked)">
           <span class="cat-switch-track" aria-hidden="true"></span>
         </label>
-        <button class="act-btn cancel src-block-btn" onclick="blockSource('${s.id}')"
-          title="今後この情報源を使わない">ブロック</button>
+        ${/* ブロック is rare and final: behind ⋯ so the switch is the one thing on the row. */ ''}
+        <details class="row-menu">
+          <summary class="ws-more" aria-label="${esc(s.name)} のその他の操作">⋯</summary>
+          <div class="row-menu-list">
+            <button class="ws-btn is-danger src-block-btn" onclick="blockSource('${s.id}')"
+              title="今後この情報源を使わない">ブロック</button>
+          </div>
+        </details>
       </div>
     </div>`;
   }).join('');
@@ -7269,13 +7275,12 @@ function _buildSourceRows(sources) {
 
 function _buildBlockedSourceRows(blocked) {
   const t=_I18N[PROJECT_LANG]||_I18N.JP; if (!blocked || !blocked.length) return `<div style="color:var(--m);font-size:11px;padding:8px 0">${t['empty-blocked']}</div>`;
-  return blocked.map(s => `<div class="src-row" data-id="${s.id}">
-    <div class="src-toggle blocked"></div>
+  return blocked.map(s => `<div class="src-row is-blocked" data-id="${s.id}">
     <div class="src-body">
-      <div class="src-name" style="text-decoration:line-through">${esc(s.name)}</div>
-      <div class="src-meta"><span style="color:var(--error)">⛔ ${esc(s.blockedReason || 'blocked')}</span></div>
+      <div class="src-name">${esc(s.name)}</div>
+      <div class="src-meta"><span class="st-dot is-bad" aria-hidden="true"></span>${esc(s.blockedReason || 'blocked')}</div>
     </div>
-    <button class="act-btn resume" onclick="unblockSource('${s.id}')" style="font-size:8px;padding:2px 6px">↻</button>
+    <button class="ws-btn" onclick="unblockSource('${s.id}')" title="ブロックを解除">解除</button>
   </div>`).join('');
 }
 
@@ -7283,13 +7288,13 @@ function _buildMergeSuggestionRows(items) {
   const t=_I18N[PROJECT_LANG]||_I18N.JP; if (!items || !items.length) return `<div style="color:var(--m);font-size:11px;padding:8px 0">${t['empty-merges']}</div>`;
   return items.map(m => {
     const pct = (Number(m.similarity) * 100).toFixed(1);
-    return `<div class="src-row" data-merge-id="${esc(m.id)}" style="display:block;padding:6px 8px;border-left:3px solid #FBBF24">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <div style="flex:1"><div class="src-name">${esc(m.slugAName||m.slugA)} ⇔ ${esc(m.slugBName||m.slugB)}</div>
-          <div style="font-size:10px;color:var(--m)">${pct}${(_I18N[PROJECT_LANG]||_I18N.JP)['lbl-similar']}</div></div>
-        <div style="display:flex;gap:6px">
-          <button class="act-btn resume" onclick="markMerged('${esc(m.id)}')" style="font-size:9px;padding:3px 9px">${(_I18N[PROJECT_LANG]||_I18N.JP)['act-merged']}</button>
-          <button class="act-btn cancel" aria-label="閉じる" title="閉じる" onclick="dismissMerge('${esc(m.id)}')" style="font-size:9px;padding:3px 8px"><i class="ni ni-close" aria-hidden="true"></i></button>
+    return `<div class="src-card" data-merge-id="${esc(m.id)}">
+      <div class="src-card-row">
+        <div class="src-card-body"><div class="src-name">${esc(m.slugAName||m.slugA)} ⇔ ${esc(m.slugBName||m.slugB)}</div>
+          <div class="src-meta">${pct}${(_I18N[PROJECT_LANG]||_I18N.JP)['lbl-similar']}</div></div>
+        <div class="src-card-acts">
+          <button class="ws-btn is-pri" onclick="markMerged('${esc(m.id)}')">${(_I18N[PROJECT_LANG]||_I18N.JP)['act-merged']}</button>
+          <button class="ws-x" aria-label="閉じる" title="閉じる" onclick="dismissMerge('${esc(m.id)}')"><i class="ni ni-close" aria-hidden="true"></i></button>
         </div>
       </div>
     </div>`;
@@ -7300,34 +7305,33 @@ function _buildSuggestedFollowupRows(items) {
   if (!items || !items.length) { const t=_I18N[PROJECT_LANG]||_I18N.JP; return `<div style="color:var(--m);font-size:11px;padding:8px 0">${t['empty-followups']}</div>`; }
   const byPage = {};
   for (const it of items) (byPage[it.pageSlug] ??= { pageName: it.pageName, items:[] }).items.push(it);
-  return Object.entries(byPage).map(([slug, g]) => `<div class="src-row" style="display:block;padding:6px 8px;border-left:3px solid #A78BFA">
-    <div class="src-name">${(_I18N[PROJECT_LANG]||_I18N.JP)['src-from']} <span style="color:var(--acc)">${esc(g.pageName)}</span></div>
-    ${g.items.map(it => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--div)">
-      <div style="font-size:10px;color:var(--txt);flex:1">${esc(it.question)}</div>
-      <div style="display:flex;gap:4px">
-        <button class="act-btn resume" onclick="researchFollowup('${esc(slug)}','${esc(it.question).replace(/'/g,'')}',this)" style="font-size:9px;padding:3px 9px">${(_I18N[PROJECT_LANG]||_I18N.JP)['act-research']}</button>
-        <button class="act-btn cancel" aria-label="閉じる" title="閉じる" onclick="dismissFollowup('${esc(slug)}','${esc(it.question).replace(/'/g,'')}',this)" style="font-size:9px;padding:3px 8px"><i class="ni ni-close" aria-hidden="true"></i></button>
+  return Object.entries(byPage).map(([slug, g]) => `<div class="src-card">
+    <div class="src-name">${(_I18N[PROJECT_LANG]||_I18N.JP)['src-from']} <b>${esc(g.pageName)}</b></div>
+    ${g.items.map(it => `<div class="src-card-row src-fu">
+      <div class="src-card-body src-fu-q">${esc(it.question)}</div>
+      <div class="src-card-acts">
+        <button class="ws-btn" onclick="researchFollowup('${esc(slug)}','${esc(it.question).replace(/'/g,'')}',this)">${(_I18N[PROJECT_LANG]||_I18N.JP)['act-research']}</button>
+        <button class="ws-x" aria-label="閉じる" title="閉じる" onclick="dismissFollowup('${esc(slug)}','${esc(it.question).replace(/'/g,'')}',this)"><i class="ni ni-close" aria-hidden="true"></i></button>
       </div>
     </div>`).join('')}
   </div>`).join('');
 }
 
 function _buildVaultRows(vaults, pendingVaultTasks) {
-  const pending = (pendingVaultTasks || []).map(p => `<div class="src-row" style="display:block;border-left:3px solid #F97316;padding:6px 8px">
+  const pending = (pendingVaultTasks || []).map(p => `<div class="src-card">
     <div class="src-name">${esc(p.vaultId)} → ${esc(p.repoName)}</div>
-    <div style="font-size:10px;color:var(--m)">承認待ち · ${p.visibility}</div>
+    <div class="src-meta"><span class="st-dot is-warn" aria-hidden="true"></span>承認待ち · ${esc(p.visibility)}</div>
   </div>`).join('');
-  if (!vaults || !vaults.length) return pending + `<div style="color:var(--m);font-size:11px;padding:8px 0">${(_I18N[PROJECT_LANG]||_I18N.JP)['empty-vaults']}</div>`;
+  if (!vaults || !vaults.length) return pending + `<div class="an-empty">${(_I18N[PROJECT_LANG]||_I18N.JP)['empty-vaults']}</div>`;
   return pending + vaults.slice().sort((a,b) => (b.is_default?1:0)-(a.is_default?1:0)).map(v => {
-    const vc = v.visibility === 'confidential' ? '#EF4444' : v.visibility === 'internal' ? '#F97316' : '#34D399';
-    const db = v.is_default ? `<span style="background:color-mix(in srgb,var(--grn) 14%,transparent);color:var(--grn);padding:1px 5px;border-radius:3px;font-size:9px">デフォルト</span> ` : '';
-    return `<div class="src-row" style="display:block;padding:6px 8px;border-left:3px solid ${vc}">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <div><div class="src-name">${db}${esc(v.id)}</div>
-          <div style="font-size:10px;color:var(--m)">${esc(v.categories?.join(', ') || '(任意)')} · ${v.pageCount||0} ページ</div></div>
-        <div style="display:flex;gap:6px">
-          ${!v.is_default ? `<button class="act-btn cancel" aria-label="削除" title="削除" onclick="deleteVault('${esc(v.id)}')" style="font-size:9px;padding:3px 8px"><i class="ni ni-close" aria-hidden="true"></i></button>` : ''}
-        </div>
+    /* Visibility is the vault's state, so it is the one coloured dot: red confidential, amber internal, green public. */
+    const vc = v.visibility === 'confidential' ? 'is-bad' : v.visibility === 'internal' ? 'is-warn' : 'is-ok';
+    const db = v.is_default ? `<span class="src-tag">デフォルト</span>` : '';
+    return `<div class="src-card">
+      <div class="src-card-row">
+        <div class="src-card-body"><div class="src-name">${esc(v.id)}${db}</div>
+          <div class="src-meta"><span class="st-dot ${vc}" title="${esc(v.visibility || '')}" aria-hidden="true"></span>${esc(v.categories?.join(', ') || '(任意)')} · ${v.pageCount||0} ページ</div></div>
+        ${!v.is_default ? `<div class="src-card-acts"><button class="ws-x" aria-label="削除" title="削除" onclick="deleteVault('${esc(v.id)}')"><i class="ni ni-close" aria-hidden="true"></i></button></div>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -7335,12 +7339,12 @@ function _buildVaultRows(vaults, pendingVaultTasks) {
 
 function _buildBasesRows(bases) {
   const t=_I18N[PROJECT_LANG]||_I18N.JP; if (!bases || !bases.length) return `<div style="color:var(--m);font-size:11px;padding:8px 0">${t['empty-bases']}</div>`;
-  return bases.map(b => `<div class="src-row base-row" data-base-slug="${esc(b.id)}" style="display:block;padding:6px 8px;border-left:3px solid #6366F1">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <div><div class="src-name">${esc(b.name)}</div>${b.description?`<div style="font-size:10px;color:var(--m)">${esc(b.description)}</div>`:''}</div>
-      <div style="display:flex;gap:6px">
-        <button class="act-btn resume" onclick="runBase('${esc(b.id)}')" style="font-size:9px;padding:3px 10px">${t['act-run']}</button>
-        <button class="act-btn cancel" aria-label="削除" title="削除" onclick="deleteBase('${esc(b.id)}')" style="font-size:9px;padding:3px 8px"><i class="ni ni-close" aria-hidden="true"></i></button>
+  return bases.map(b => `<div class="src-card base-row" data-base-slug="${esc(b.id)}">
+    <div class="src-card-row">
+      <div class="src-card-body"><div class="src-name">${esc(b.name)}</div>${b.description?`<div class="src-meta">${esc(b.description)}</div>`:''}</div>
+      <div class="src-card-acts">
+        <button class="ws-btn is-pri" onclick="runBase('${esc(b.id)}')">${t['act-run']}</button>
+        <button class="ws-x" aria-label="削除" title="削除" onclick="deleteBase('${esc(b.id)}')"><i class="ni ni-close" aria-hidden="true"></i></button>
       </div>
     </div>
     <div class="base-result" id="baseResult-${esc(b.id)}" style="display:none;margin-top:8px"></div>
@@ -7617,7 +7621,7 @@ function _renderUsageKpis() {
 function _renderCostTable() {
   const tbody = document.getElementById('cost-table-body'); if (!tbody) return;
   const entries = Object.entries(COSTS).sort((a,b) => b[1].estimatedCost - a[1].estimatedCost);
-  const t=_I18N[PROJECT_LANG]||_I18N.JP; if (!entries.length) { tbody.innerHTML = `<tr><td colspan="4" style="color:var(--m);font-size:11px;padding:8px">${t['empty-cost']}</td></tr>`; return; }
+  const t=_I18N[PROJECT_LANG]||_I18N.JP; if (!entries.length) { tbody.innerHTML = `<tr><td colspan="5" class="an-empty">${t['empty-cost']}</td></tr>`; return; }
   tbody.innerHTML = entries.map(([agentId, c]) => {
     const reg = REGISTRY.find(r => r.id === agentId);
     const model = reg ? reg.model : agentId;
@@ -7640,10 +7644,11 @@ function _renderPrivMatrix() {
     'create_branch','create_pr','execute_dev_workflow'];
   el.innerHTML = Object.entries(PRIVILEGE_MATRIX).map(([lv, pm]) => {
     const allowed = new Set(pm.actions || []);
-    return `<div style="margin-bottom:12px">
-      <div style="font-size:11px;font-weight:700;color:${LV_COLORS[lv]||'var(--m)'};margin-bottom:4px">Lv.${lv} ${LV_NAMES[lv]||''}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:4px">
-        ${ALL_ACTIONS.map(a => `<span style="font-size:9px;padding:2px 6px;border-radius:4px;background:color-mix(in srgb,${allowed.has(a)?'var(--grn)':'var(--m)'} 12%,transparent);color:${allowed.has(a)?'var(--grn)':'var(--m2)'}">${a.replace(/_/g,' ')}</span>`).join('')}
+    /* Allowed reads as a solid ink pill, not allowed as a faint outline: colour stays for status. */
+    return `<div class="pm-lv">
+      <div class="pm-lv-name">Lv.${lv} ${LV_NAMES[lv]||''}</div>
+      <div class="pm-acts">
+        ${ALL_ACTIONS.map(a => `<span class="pm-act${allowed.has(a) ? ' on' : ''}">${a.replace(/_/g,' ')}</span>`).join('')}
       </div>
     </div>`;
   }).join('');
@@ -9095,30 +9100,27 @@ async function _loadAnalytics() {
       const max = Math.max(1, ...entries.map(([,v]) => v));
       typeList.innerHTML = entries.map(([type, cnt]) => {
         const pct = Math.round(cnt/max*100);
-        return `<div style="display:flex;align-items:center;gap:8px;padding:3px 0">
-          <span style="font-size:10px;color:var(--m);width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(type)}</span>
-          <div style="flex:1;background:var(--div);border-radius:3px;height:6px"><div style="width:${pct}%;height:6px;border-radius:3px;background:var(--acc)"></div></div>
-          <span style="font-size:10px;color:var(--txt);min-width:24px;text-align:right">${cnt}</span>
+        return `<div class="tt-row">
+          <span class="tt-name">${esc(type)}</span>
+          <div class="tt-bar"><div class="tt-fill" style="width:${pct}%"></div></div>
+          <span class="tt-cnt">${cnt}</span>
         </div>`;
-      }).join('') || '<div style="font-size:11px;color:var(--m)">データなし</div>';
+      }).join('') || '<div class="an-empty">データなし</div>';
     }
 
     // Mail run log
     const mailLog = document.getElementById('mail-run-log');
     if (mailLog) {
       if (!d.mailRuns?.length) {
-        mailLog.innerHTML = '<div style="font-size:11px;color:var(--m)">メールタスク実行記録なし</div>';
+        mailLog.innerHTML = '<div class="an-empty">メールタスク実行記録なし</div>';
       } else {
         mailLog.innerHTML = d.mailRuns.slice(0, 8).map(r => {
           const dt = new Date(r.date).toLocaleString('ja-JP', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
           const ok = r.status === 'completed';
-          const badge = ok
-            ? '<span style="color:#4caf50;font-size:9px;font-weight:700">●</span>'
-            : '<span style="color:var(--red);font-size:9px;font-weight:700">●</span>';
           const msg = ok ? (r.result || 'OK').slice(0, 60) : (r.error || 'failed').slice(0, 60);
-          return `<div style="display:flex;gap:6px;align-items:flex-start;padding:4px 0;border-bottom:1px solid var(--div)">
-            <div style="padding-top:2px">${badge}</div>
-            <div><div style="font-size:10px;color:var(--m)">${dt}</div><div style="font-size:11px;color:var(--txt);line-height:1.4">${esc(msg)}</div></div>
+          return `<div class="ml-row">
+            <span class="st-dot ${ok ? 'is-ok' : 'is-bad'}" aria-label="${ok ? '成功' : '失敗'}"></span>
+            <div><div class="ml-date">${dt}</div><div class="ml-msg">${esc(msg)}</div></div>
           </div>`;
         }).join('');
       }
