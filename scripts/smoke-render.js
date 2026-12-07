@@ -87,10 +87,11 @@ const sandbox = {
    checks reported a missing name instead of the behaviour they were written to catch. */
 const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','hostOf','TAG_VOCAB','_SRC_USE','_WIKI_CAT_JA','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
   '_hpNum','_hpIsStopList','_IP_KIND','_IP_SOURCE','_ALIGN_H','_ALIGN_V','_CAL_KIND_JA',
+  '_CAT_STATUS','_CAT_QUICK','_CAT_DOT','_MONEY_LABEL','_CAT_FMT',
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
-const fns  = ['_todayStatsHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_taskSummary','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
+const fns  = ['_categoryTile','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_taskSummary','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
   // Helpers the editor renderers call, listed for the same reason as the consts above.
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
@@ -815,6 +816,59 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
     if (ws._wsState({ ...mac, status: 'revoked' }, true, now)[0] !== 'bad') throw new Error('revoked wins over paused');
     if (ws._wsState({ ...mac, status: 'online', lastSeenAt: iso(3 * 60_000) }, false, now)[0] !== 'off') throw new Error('stale online is offline');
     return 'ok';
+  });
+}
+
+/* 記事 (Dash Glass M3.2): a magazine tile has one main button (承認 / 停止 / 再開) plus 詳細 ›, the
+ * status colour only in its dot, and 削除 only in the detail panel's menu. */
+{
+  const tile = (o) => api._categoryTile({ id:'c1', name:'AI活用', status:'paused', frequency:'daily', visual:{}, rating:{}, ...o });
+  for (const [status, want, dot] of [['suggested','承認','is-warn'], ['active','停止','is-ok'], ['paused','再開','is-off'], ['blocked','復帰','is-bad']]) {
+    run(`_categoryTile ${status}`, () => {
+      const h = tile({ status, createdAt:new Date().toISOString() });
+      if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 1) throw new Error('tile must have one primary button');
+      if (!h.includes(`>${want}</button>`) || !h.includes('詳細 ›')) throw new Error(`tile missing ${want} or detail tap`);
+      if (!h.includes(`dg-dot ${dot}`)) throw new Error(`tile missing ${dot} dot`);
+      if (h.includes('deleteCategory') || /style="background:color-mix/.test(h)) throw new Error('delete or a coloured chip leaked onto the tile');
+      return h;
+    });
+  }
+}
+{
+  const heldSrc = fs.readFileSync(path.join(root, 'dash/held.js'), 'utf8');
+  const hd = new Function('esc', `${heldSrc}\nreturn { _heldRow, _renderHeld, setRows: (a) => { _heldArticles = a; } };`)(esc);
+  run('_heldRow held', () => {
+    const h = hd._heldRow({ id:'a1', status:'held', title:'下書き', charCount:3200, heroFindings:[{}] });
+    if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 1 || !h.includes('releaseHeld')) throw new Error('held row needs one primary 公開');
+    if (!h.includes('dropHeld') || !h.includes('ws-tag is-bad')) throw new Error('held row missing 外す or the image flag');
+    if (h.includes('chip-')) throw new Error('old coloured chip on held row');
+    return h;
+  });
+  run('_heldRow published', () => {
+    const h = hd._heldRow({ id:'a2', status:'published', title:'公開', wikiUrl:'https://example.com/w' });
+    if (h.includes('releaseHeld') || !h.includes('ws-tag is-ok')) throw new Error('published row must show a tag, not actions');
+    return h;
+  });
+  run('_renderHeld bar', () => {
+    hd.setRows([{ id:'a1', status:'held', title:'下書き' }]);
+    const h = hd._renderHeld();
+    if (!h.includes('releaseSelectedHeld') || !h.includes("navTo('note-import', true)")) throw new Error('held bar lost bulk publish or WXR');
+    return h;
+  });
+}
+{
+  const budSrc = fs.readFileSync(path.join(root, 'dash/budget.js'), 'utf8');
+  const bd = new Function('esc', `${budSrc}\nreturn { _renderNoteImport, _renderBundles };`)(esc);
+  run('_renderNoteImport', () => {
+    const h = bd._renderNoteImport({ articles:[{ id:'x1', title:'記事A', bundled:true }, { id:'x2', title:'記事B' }], skipped:[{ id:'x3', title:'古い記事' }] });
+    for (const want of ['bulkImportUnpublished', 'ws-tag is-ok', '未作成', '古い記事']) if (!h.includes(want)) throw new Error(`note import missing ${want}`);
+    if (h.includes('chip-')) throw new Error('old coloured chip on note import');
+    return h;
+  });
+  run('_renderBundles', () => {
+    const h = bd._renderBundles({ bundles:[{ id:'b1', label:'1/1', count:2, bytes:2048, fileName:'n.xml' }] });
+    if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 1 || !h.includes('markNoteImported')) throw new Error('bundle needs one primary 保存 and インポート済み');
+    return h;
   });
 }
 

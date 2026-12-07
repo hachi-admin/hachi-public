@@ -392,6 +392,103 @@ html.dg .cal-wd.on{background:var(--dg-ink);color:#fff;box-shadow:none}
 html.dg .cal-regen{border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink)}
 html.dg .cal-idea.st-yes b{color:var(--dg-ink)}
 
+/* ── 記事: マガジン ────────────────────────────────────── */
+html.dg #page-articles .feed-box{background:transparent;box-shadow:none;padding:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.dg #page-articles .cat-toolbar-actions{align-items:start;align-content:start;min-height:0;height:auto}
+html.dg #page-articles .cat-toolbar{flex-wrap:nowrap;background:transparent!important;box-shadow:none!important;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.dg #page-articles .act-card,html.dg #page-articles .acard,
+html.dg .held-row,html.dg .held-bar,
+html.dg #page-note-import .bud-kpi,html.dg #page-note-import .bud-card{
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg #page-articles .act-card{
+  border-radius:22px;background:var(--dg-glass-bg);box-shadow:var(--sh);transition:transform .5s var(--dg-spring)
+}
+html.dg #page-articles .act-card:active{transform:scale(.98);box-shadow:var(--sh);transition-duration:.14s}
+html.dg #page-articles .ac-ico .ni{background:transparent;box-shadow:none;color:var(--dg-ink)}
+html.dg #page-articles .ac-title{font-size:15px;font-weight:700;color:var(--dg-ink)}
+html.dg #page-articles .ac-desc{font-size:13px;color:var(--dg-ink-2);line-height:1.45}
+html.dg .cat-toolbar-views,html.dg .held-tabs{
+  border-radius:999px;background:var(--dg-glass-bg);box-shadow:var(--sh)!important;padding:4px;gap:2px;
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg .cat-view-btn,html.dg .held-tabs .cat-tab{
+  border-radius:999px;color:var(--dg-ink-2);font-size:13px;font-weight:600;height:32px;padding:0 14px;
+  background:transparent;box-shadow:none;transition:transform .5s var(--dg-spring),color .15s,background .15s
+}
+html.dg .cat-view-btn:hover,html.dg .held-tabs .cat-tab:hover{color:var(--dg-ink);background:transparent;box-shadow:none}
+html.dg .cat-view-btn.active,html.dg .held-tabs .cat-tab.active{
+  background:var(--dg-glass2-bg)!important;box-shadow:var(--sh-sm)!important;color:var(--dg-ink)!important;font-weight:700
+}
+html.dg .cat-view-btn:active,html.dg .held-tabs .cat-tab:active{transform:scale(.95);transition-duration:.14s}
+html.dg .cat-view-btn.has-badge b{color:var(--dg-err)}
+html.dg #page-articles .acard{
+  border-radius:22px;padding:16px;gap:8px;background:var(--dg-glass-bg);box-shadow:var(--sh);
+  transition:transform .5s var(--dg-spring),box-shadow .2s
+}
+html.dg #page-articles .acard:hover{transform:none;box-shadow:var(--sh-lg)}
+html.dg #page-articles .acard:active{transform:scale(.98);box-shadow:var(--sh);transition-duration:.14s}
+html.dg #page-articles .acard-thumb{margin:-16px -16px 4px;border-radius:22px 22px 0 0}
+html.dg #page-articles .acard-shot{background:rgba(255,255,255,.55);box-shadow:var(--sh-in);border-radius:16px}
+html.dg #page-articles .acard-shot-img{border-radius:12px}
+html.dg #page-articles .acard-name{font-size:15px;color:var(--dg-ink);line-height:1.35}
+html.dg #page-articles .acard-concept{font-size:13px;color:var(--dg-ink-2)}
+html.dg #page-articles .acard-facts dt{color:var(--dg-ink-3)}
+html.dg #page-articles .acard-facts dd{color:var(--dg-ink)}
+html.dg #page-articles .cat-hint{font-size:12px;color:var(--dg-ink-2)}
+html.dg .dg-cat-row{align-items:center;gap:8px}
+html.dg .dg-cat-status{
+  display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--dg-ink-2)
+}
+html.dg #page-articles .cat-chip{
+  font-size:11px;padding:3px 9px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2)
+}
+html.dg #page-articles .cat-chip.earns{color:var(--dg-ink);font-weight:700}
+html.dg .dg-cat-acts{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px}
+html.dg .dg-cat-acts .ws-more{margin-left:auto}
+html.dg #page-articles .acard-foot{border-top:1px solid var(--div);padding-top:8px;margin-top:2px}
+html.dg #page-articles .acard-rating,html.dg #page-articles .acard-count{font-size:12px;color:var(--dg-ink-3)}
+
+/* ── 記事: 確認待ち ────────────────────────────────────── */
+html.dg .held-count{background:var(--dg-err);color:#fff}
+html.dg .held-summary{font-size:13px;color:var(--dg-ink-3)}
+html.dg .held-link{color:var(--dg-ink);font-size:13px}
+html.dg .held-row{border-radius:22px;padding:14px 16px;gap:14px;background:var(--dg-glass-bg);box-shadow:var(--sh)}
+html.dg .held-row.is-sel{box-shadow:var(--sh),inset 0 0 0 2px var(--dg-ink)}
+html.dg .held-check{accent-color:var(--dg-ink)}
+html.dg .held-thumb{border-radius:14px;background:rgba(60,60,67,.08)}
+html.dg .held-title{font-size:15px;color:var(--dg-ink)}
+html.dg .held-meta{font-size:13px;color:var(--dg-ink-2)}
+html.dg .held-flags .ws-tag{text-decoration:none}
+html.dg .held-acts{flex-direction:row;align-items:center;gap:10px}
+html.dg .held-list{padding-bottom:96px}
+html.dg .held-bar{margin-top:-72px}
+html.dg .held-bar{border-radius:999px;padding:8px 8px 8px 18px;background:var(--dg-glass-bg);box-shadow:var(--sh-lg)}
+html.dg .held-bar span{color:var(--dg-ink)}
+@media (max-width:640px){
+  html.dg .held-row{flex-wrap:wrap}
+  html.dg .held-main{flex-basis:calc(100% - 120px)}
+  html.dg .held-acts{width:100%;justify-content:space-between;padding-left:36px}
+}
+
+/* ── 記事: noteインポート ──────────────────────────────── */
+html.dg #page-note-import .bud-kpi,html.dg #page-note-import .bud-card{
+  border-radius:22px;background:var(--dg-glass-bg);box-shadow:var(--sh);padding:16px
+}
+html.dg #page-note-import .bud-kpi-label,html.dg #page-note-import .bud-kpi-sub{font-size:12px;color:var(--dg-ink-3)}
+html.dg #page-note-import .bud-kpi-value{color:var(--dg-ink)}
+html.dg #page-note-import .bud-help{font-size:13px;color:var(--dg-ink-2)}
+html.dg #page-note-import .section-hd{
+  border-bottom:0;font-size:12px;font-weight:600;color:var(--dg-ink-3);text-transform:none;margin:20px 4px 8px;padding-bottom:0
+}
+html.dg #page-note-import .bud-table{font-size:13px;color:var(--dg-ink)}
+html.dg #page-note-import .bud-table th{font-size:11px;color:var(--dg-ink-3)}
+html.dg #page-note-import .bud-table td{border-top:1px solid var(--div)}
+html.dg #page-note-import .bud-table .ws-tag{white-space:nowrap}
+html.dg #page-note-import .bud-bundle{border-top:1px solid var(--div);font-size:13px}
+html.dg #page-note-import .bud-actions{display:flex;gap:8px;flex-wrap:wrap}
+html.dg #page-note-import .bud-list{color:var(--dg-ink-2);font-size:13px}
+
 /* ── NO BLUR SUPPORT ───────────────────────────────────── */
 /* without backdrop-filter, .5 white over the background is too thin for text: go near-opaque */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
