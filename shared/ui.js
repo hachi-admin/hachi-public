@@ -17,7 +17,8 @@ function _paintThemeBtn(t) {
 }
 
 (function initTheme() {
-  const t = localStorage.getItem('nogem-theme') || 'light';
+  // A page can pin one theme (Dash Glass is light only): it ignores the stored choice.
+  const t = root.dataset.themeFixed || localStorage.getItem('nogem-theme') || 'light';
   root.setAttribute('data-theme', t);
   _paintThemeBtn(t);
 })();

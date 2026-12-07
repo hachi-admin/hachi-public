@@ -1,0 +1,84 @@
+/* ═══════════════════════════════════════════════════════════
+   shared/glass.css — Dash Glass, Option A "clear glass" (light only)
+   Loaded after neu.css + dashboard.css by pages whose <html> has class="dg".
+   Values come from the Dash Glass design (DESIGN.md section 00, decided 2026-12-07).
+   It works by re-pointing the neumorphic tokens: every surface that paints var(--bg)
+   with var(--sh*) becomes frosted white glass on a water-blue ground, without
+   rewriting the 4000 lines of dashboard.css. Layout is untouched.
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── TOKENS ────────────────────────────────────────────── */
+html.dg{
+  --dg-bg:radial-gradient(circle at 12% 8%, rgba(125,211,252,.55), transparent 42%),
+          radial-gradient(circle at 88% 28%, rgba(186,230,253,.5), transparent 45%),
+          linear-gradient(160deg, #f0f7fc 0%, #e2eef8 55%, #d9e8f5 100%);
+  --dg-glass-bg:rgba(255,255,255,.62);
+  --dg-glass-blur:blur(20px) saturate(160%);
+  --dg-glass-edge:rgba(255,255,255,.82);
+  --dg-glass-shadow:0 10px 28px rgba(15,45,75,.08);
+  --dg-ink:#0f172a;--dg-ink-2:#334155;--dg-ink-3:#475569;
+  --dg-acc:#0284c7;--dg-acc-2:#0369a1;--dg-acc-tint:rgba(14,165,233,.16);
+  --dg-btn-bg:linear-gradient(180deg,#0ea5e9,#0284c7);--dg-btn-ink:#fff;
+  --dg-btn-shadow:0 6px 16px rgba(2,132,199,.28);
+  --dg-btn-soft-bg:rgba(255,255,255,.75);--dg-btn-soft-edge:rgba(14,165,233,.25);
+  --dg-live:#34c759;--dg-warn:#ff9f0a;--dg-err:#ff453a;
+
+  /* neumorphic names, re-pointed. The edge rides in the shadow as an inset ring because the
+     neumorphic surfaces have no border to colour. */
+  --bg:var(--dg-glass-bg);--surf:var(--dg-glass-bg);--card:var(--dg-glass-bg);
+  --div:rgba(15,45,75,.12);
+  --acc:var(--dg-acc);--focus:var(--dg-acc);
+  --txt:var(--dg-ink);--m:var(--dg-ink-2);--m2:var(--dg-ink-3);
+  --grn:#16a34a;--yel:#d97706;--red:#dc2626;
+  --sh:var(--dg-glass-shadow),inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px var(--dg-glass-edge);
+  --sh-lg:0 14px 34px rgba(15,45,75,.12),inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px var(--dg-glass-edge);
+  --sh-sm:0 4px 12px rgba(15,45,75,.07),inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(255,255,255,.7);
+  /* wells (inputs, trays) and the chosen state read as a faint blue-grey hollow, not a shadow pit */
+  --sh-press:inset 0 1px 3px rgba(15,45,75,.08),inset 0 0 0 1px rgba(15,45,75,.06);
+  --sh-in:inset 0 0 0 1px rgba(14,165,233,.22);
+  --scrim:color-mix(in srgb, #0f2d4b 28%, transparent);
+}
+
+/* ── GROUND ────────────────────────────────────────────── */
+html.dg body{background:var(--dg-bg) fixed;background-color:#e2eef8;color:var(--dg-ink)}
+
+/* ── GLASS SURFACES ────────────────────────────────────── */
+html.dg header,
+html.dg .nav-pills,html.dg .dest-sub.show,html.dg .mob-tab-bar,
+html.dg .card,html.dg .cp-card,html.dg .panel,html.dg .ndrop-panel{
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg header{border-radius:999px}
+html.dg .card,html.dg .cp-card{border-radius:22px}
+html.dg .panel,html.dg .ndrop-panel{background:rgba(255,255,255,.86)}
+
+/* chosen tab / pill / segment: blue tint + accent text */
+html.dg .nav-pill.active,html.dg .dest-sub-btn.active,html.dg .tab-btn.active,
+html.dg .seg-btn.on,html.dg .cp-toggle button.on,html.dg .mob-tab.active .ni{background:var(--dg-acc-tint)!important}
+
+/* ── BUTTONS ───────────────────────────────────────────── */
+/* one main action: water-blue, white text */
+html.dg .save-btn,html.dg .ws-btn.is-pri,html.dg .act-btn.on{
+  background:var(--dg-btn-bg)!important;color:var(--dg-btn-ink)!important;
+  border-color:transparent!important;border-radius:14px;box-shadow:var(--dg-btn-shadow)!important
+}
+html.dg .save-btn:active,html.dg .ws-btn.is-pri:active{box-shadow:0 2px 6px rgba(2,132,199,.28)!important}
+/* everything else: soft clear glass with a light blue edge */
+html.dg .hbtn,html.dg .act-btn:not(.on),html.dg .ws-btn:not(.is-pri),html.dg .cp-refresh{
+  background:var(--dg-btn-soft-bg);
+  box-shadow:inset 0 0 0 1px var(--dg-btn-soft-edge),0 2px 8px rgba(15,45,75,.05)
+}
+html.dg .hbtn,html.dg .ws-btn:not(.is-pri),html.dg .cp-refresh{color:var(--dg-acc-2)}
+/* an icon tile painted var(--bg) vanished on the opaque neumorphic surface; on glass it stacks into a white square */
+html.dg .hbtn .ni{background:transparent;box-shadow:none}
+
+/* ── STATUS ────────────────────────────────────────────── */
+html.dg .cp-pill.is-ok{background:rgba(52,199,89,.14);color:#15803d;box-shadow:none}
+html.dg .cp-pill{background:rgba(14,165,233,.12);color:var(--dg-acc-2);box-shadow:none}
+html.dg .cp-pill.is-bad{background:rgba(255,69,58,.12);color:#b91c1c}
+
+/* ── NO BLUR SUPPORT ───────────────────────────────────── */
+/* without backdrop-filter, .62 white over the gradient is too thin for text: go near-opaque */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  html.dg{--bg:rgba(255,255,255,.92);--surf:rgba(255,255,255,.92);--card:rgba(255,255,255,.92)}
+}

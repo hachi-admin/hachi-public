@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="dg" data-theme="light" data-theme-fixed="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
@@ -17,6 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/neu.css?v=163">
 <link rel="stylesheet" href="dashboard.css?v=163">
+<link rel="stylesheet" href="../shared/glass.css?v=163">
 </head>
 <body>
 
@@ -58,7 +59,6 @@
         <button class="ndrop-opt" onclick="logoutUser()" style="color:var(--red)">サインアウト</button>
       </div>
     </div>
-    <button class="hbtn" id="theme-btn" onclick="toggleTheme()" title="表示テーマ" aria-label="表示テーマ"><i class="ni ni-theme" aria-hidden="true"></i></button>
     <button class="hbtn" id="refresh-btn" onclick="loadDashboard()" title="再読み込み" aria-label="再読み込み"><i class="ni ni-refresh" aria-hidden="true"></i></button>
   </div>
 </header>
