@@ -649,6 +649,137 @@ html.dg .av-theme-bar{
 html.dg .av-theme-btn{border-radius:999px;height:32px;padding:0 14px;font-size:13px;font-weight:600;color:var(--dg-ink-2)}
 html.dg .av-theme-btn.active{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-weight:700}
 
+/* ── 運用 分析 + 知識: 情報源 and Wiki ─────────────────── */
+/* shared bits: a status dot, a quiet empty line, an ⋯ menu for the rarer row actions */
+html.dg .st-dot{display:inline-block;flex:none;width:6px;height:6px;border-radius:50%;background:var(--dg-off);margin-right:6px;vertical-align:1px}
+html.dg .st-dot.is-ok{background:var(--dg-live)}
+html.dg .st-dot.is-warn{background:var(--dg-warn)}
+html.dg .st-dot.is-bad{background:var(--dg-err)}
+html.dg .an-empty{font-size:12px;color:var(--dg-ink-3);padding:10px 2px}
+html.dg .row-menu{position:relative}
+html.dg .row-menu > summary{list-style:none;cursor:pointer;font-size:18px;line-height:1;padding:8px 10px;border-radius:999px}
+html.dg .row-menu > summary::-webkit-details-marker{display:none}
+html.dg .row-menu[open] > summary{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm)}
+html.dg .row-menu-list{
+  position:absolute;z-index:20;top:calc(100% + 6px);right:0;display:flex;flex-direction:column;gap:6px;padding:8px;
+  border-radius:18px;background:rgba(246,249,252,.96);box-shadow:var(--sh-lg);min-width:140px
+}
+html.dg .row-menu-list .ws-btn{justify-content:flex-start;white-space:nowrap}
+html.dg #page-analytics .section-hd,html.dg #page-knowledge .section-hd{
+  font-size:15px;font-weight:700;color:var(--dg-ink);text-transform:none;letter-spacing:0;margin:24px 4px 12px;border:0
+}
+html.dg #page-analytics .section-hd::after,html.dg #page-knowledge .section-hd::after{display:none}
+
+/* 分析: KPI cards as glass; the charts keep their own colours */
+html.dg .analytics-kpi-row{grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:8px}
+html.dg .an-kpi{
+  display:flex;flex-direction:column;gap:2px;border-radius:22px;padding:14px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh);
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg .an-kpi-lbl{font-size:12px;color:var(--dg-ink-2)}
+html.dg .an-kpi-val{font-size:26px;font-weight:800;color:var(--dg-ink);font-variant-numeric:tabular-nums;line-height:1.15}
+html.dg .an-kpi-sub{font-size:11px;color:var(--dg-ink-3)}
+html.dg .an-kpi-sub.is-bad:not(:empty)::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--dg-err)}
+html.dg .an-kpi-sub.is-bad{color:var(--dg-ink-2)}
+html.dg #page-analytics .analytics-chart-pair{margin-top:16px;gap:14px}
+html.dg #page-analytics .chart-box{border-radius:22px;padding:16px;margin-bottom:0}
+html.dg #page-analytics .chart-title{font-size:13px;font-weight:700;color:var(--dg-ink);text-transform:none;letter-spacing:0}
+html.dg .an-list{display:flex;flex-direction:column;gap:2px}
+html.dg .an-card,html.dg #storage-breakdown,html.dg .ct-wrap,html.dg #priv-matrix{
+  border-radius:22px;padding:10px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh);
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg #storage-breakdown:empty{display:none}
+html.dg .tt-row,html.dg #storage-breakdown .st-row{display:flex;align-items:center;gap:10px;padding:6px 0}
+html.dg .tt-name,html.dg #storage-breakdown .st-name{flex:0 0 38%;min-width:0;font-size:12px;color:var(--dg-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.dg .tt-bar,html.dg #storage-breakdown .st-bar{flex:1;height:4px;border-radius:999px;background:rgba(60,60,67,.1);overflow:hidden}
+html.dg .tt-fill,html.dg #storage-breakdown .st-fill{height:100%;border-radius:999px;background:var(--dg-ink-3)}
+html.dg .tt-cnt{min-width:28px;text-align:right;font-size:12px;font-weight:600;color:var(--dg-ink);font-variant-numeric:tabular-nums}
+html.dg #storage-breakdown .st-val{min-width:76px;text-align:right;font-size:12px;font-weight:600;color:var(--dg-ink);font-variant-numeric:tabular-nums}
+html.dg #storage-breakdown .st-cnt{display:block;font-size:10px;font-weight:400;color:var(--dg-ink-3)}
+html.dg .ml-row{display:flex;gap:4px;align-items:flex-start;padding:8px 0;border-top:1px solid rgba(60,60,67,.1)}
+html.dg .ml-row:first-child{border-top:0}
+html.dg .ml-row .st-dot{margin-top:6px}
+html.dg .ml-date{font-size:11px;color:var(--dg-ink-3)}
+html.dg .ml-msg{font-size:13px;color:var(--dg-ink);line-height:1.4}
+html.dg .ct-wrap{padding:6px 12px;overflow-x:auto}
+html.dg .ct-table{font-size:12px}
+html.dg .ct-table th{font-size:11px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--dg-ink-3)}
+html.dg .ct-table td{border-top-color:rgba(60,60,67,.1);color:var(--dg-ink-2)}
+html.dg .ct-table .ct-name,html.dg .ct-table .ct-cost{color:var(--dg-ink);font-weight:600}
+html.dg #priv-matrix{padding:14px 16px}
+html.dg .pm-lv + .pm-lv{margin-top:14px}
+html.dg .pm-lv-name{font-size:13px;font-weight:700;color:var(--dg-ink);margin-bottom:6px}
+html.dg .pm-acts{display:flex;flex-wrap:wrap;gap:6px}
+html.dg .pm-act{font-size:11px;padding:3px 9px;border-radius:999px;box-shadow:var(--sh-in);color:var(--dg-ink-3)}
+html.dg .pm-act.on{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-weight:600}
+
+/* 情報源: one glass card per list, the switch is the row's one action */
+html.dg #page-knowledge .feed-box{min-height:0;border-radius:22px;padding:4px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh)}
+html.dg #page-knowledge .feed-box:has(> .src-card),html.dg #page-knowledge .feed-box:has(> .an-empty:only-child){
+  background:transparent;box-shadow:none;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none
+}
+html.dg #page-knowledge .src-row{align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid rgba(60,60,67,.1)}
+html.dg #page-knowledge .src-row:last-child{border-bottom:0}
+html.dg #page-knowledge .src-name{font-size:15px;font-weight:600;color:var(--dg-ink)}
+html.dg #page-knowledge .src-meta,html.dg #page-knowledge .src-meta-line{font-size:12px;color:var(--dg-ink-3);gap:0}
+html.dg #page-knowledge .src-off{color:var(--dg-ink-2);font-weight:600;margin-left:8px}
+html.dg #page-knowledge .src-off::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--dg-off)}
+html.dg #page-knowledge .src-actions{gap:2px}
+html.dg #page-knowledge .src-row.off .src-name{opacity:.6}
+html.dg #page-knowledge .src-row.is-blocked .src-name{color:var(--dg-ink-2)}
+html.dg .src-card{
+  display:flex;flex-direction:column;gap:6px;border-radius:22px;padding:14px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh);margin-bottom:12px;
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg .src-card-row{display:flex;align-items:center;gap:10px}
+html.dg .src-card-body{flex:1;min-width:0}
+html.dg .src-card-acts{display:flex;align-items:center;gap:4px;flex:none}
+html.dg .src-fu{padding-top:8px;border-top:1px solid rgba(60,60,67,.1)}
+html.dg .src-fu-q{font-size:14px;color:var(--dg-ink);line-height:1.45}
+html.dg .src-tag{
+  margin-left:8px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;vertical-align:2px;
+  background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2)
+}
+
+/* Wiki: glass cards, ink tags, the search as a glass pill */
+html.dg .wiki-search-input{
+  border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-size:14px;min-height:40px;padding:0 16px
+}
+html.dg .wiki-search-input:focus{box-shadow:var(--sh-sm),0 0 0 2px var(--focus)}
+html.dg #page-wiki .docs-tree-panel{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.dg #page-wiki .docs-reader{border-radius:22px;-webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
+html.dg .wiki-count{font-size:12px;color:var(--dg-ink-3);opacity:1;padding:2px 4px 10px}
+html.dg #page-wiki .docs-section-label{font-size:15px;font-weight:700;color:var(--dg-ink);text-transform:none;letter-spacing:0;padding:8px 4px 10px}
+html.dg .wiki-cat-group > summary::before{color:var(--dg-ink-3)}
+html.dg .wiki-cat-count{font-size:12px;color:var(--dg-ink-3)}
+html.dg .wiki-card{
+  border-radius:22px;padding:14px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh);text-align:left;
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur);transition:transform .5s var(--dg-spring),box-shadow .2s
+}
+html.dg .wiki-card:hover{transform:none;box-shadow:var(--sh-lg)}
+html.dg .wiki-card:active{transform:scale(.98);box-shadow:var(--sh);transition-duration:.14s}
+html.dg .wiki-card:focus-visible{outline:2px solid var(--focus)}
+html.dg .wiki-card.wiki-sel-active{box-shadow:var(--sh),inset 0 0 0 2px var(--dg-ink)}
+html.dg .wc-title{font-size:15px;color:var(--dg-ink)}
+html.dg .wc-sum{font-size:12px;color:var(--dg-ink-2)}
+html.dg .wc-sum.wc-empty{color:var(--dg-ink-3)}
+html.dg .wc-cat,html.dg .wc-tag{
+  font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2)
+}
+html.dg .wc-date{font-size:11px;color:var(--dg-ink-3)}
+html.dg .wiki-fab{background:var(--dg-ink);color:#fff;box-shadow:var(--sh-lg)}
+html.dg .wiki-fab:hover{box-shadow:var(--sh-lg);transform:none}
+html.dg .wiki-fab:active{transform:scale(.94)}
+html.dg .wiki-select-bar{border-radius:999px;background:rgba(246,249,252,.96);box-shadow:var(--sh-lg)}
+html.dg .wiki-back{border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink)}
+@media (max-width:640px){
+  html.dg .analytics-kpi-row{grid-template-columns:repeat(2,1fr);gap:10px}
+  html.dg .an-kpi{padding:12px 14px;border-radius:20px}
+  html.dg .an-kpi-val{font-size:22px}
+  html.dg .ct-table{min-width:520px}
+}
+
 /* ── NO BLUR SUPPORT ───────────────────────────────────── */
 /* without backdrop-filter, .5 white over the background is too thin for text: go near-opaque */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
