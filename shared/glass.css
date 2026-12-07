@@ -768,8 +768,8 @@ html.dg .wc-cat,html.dg .wc-tag{
   font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2)
 }
 html.dg .wc-date{font-size:11px;color:var(--dg-ink-3)}
-html.dg .wiki-fab{background:var(--dg-ink);color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.18)}
-html.dg .wiki-fab:hover{box-shadow:0 14px 30px rgba(0,0,0,.22);transform:none}
+html.dg .wiki-fab{background:var(--dg-ink);color:#fff;box-shadow:var(--sh-lg)}
+html.dg .wiki-fab:hover{box-shadow:var(--sh-lg);transform:none}
 html.dg .wiki-fab:active{transform:scale(.94)}
 html.dg .wiki-select-bar{border-radius:999px;background:rgba(246,249,252,.96);box-shadow:var(--sh-lg)}
 html.dg .wiki-back{border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink)}
