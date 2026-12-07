@@ -2302,6 +2302,7 @@ const _CAT_QUICK = {
   paused:    { action: 'resume',  label: '再開' },
   blocked:   { action: 'resume',  label: '復帰' },
 };
+const _CAT_DOT = { suggested: 'is-warn', active: 'is-ok', paused: 'is-off', blocked: 'is-bad' };
 
 /* The mapping, changeable where the result of it is being looked at.
  *
@@ -2503,18 +2504,17 @@ function _categoryTile(c) {
       <div class="acard-name">${esc(c.name)}</div>
       ${c.definition && c.status === 'active' ? `<div class="acard-concept">${esc(c.definition)}</div>` : ''}
       ${_catTileMapBar(c, v)}
-      <div class="acard-chips" style="margin-top:4px">
-        <!-- _CAT_STATUS has always carried a colour per status and the chip never used it, so
-             未承認 and 稼働中 read identically at a glance — the one thing you scan this grid for. -->
-        <span class="chip cat-status" style="background:color-mix(in srgb,${st.color} 18%,transparent);color:${st.color}">${st.label}</span>
+      ${/* One status line and one main button (Dash Glass): colour only in the dot, the quick
+            action as the card's single button, and 削除 in the detail panel's menu (it was already
+            there, under the same rule: a running category is stopped before it can go). */ ''}
+      <div class="acard-chips dg-cat-row" style="margin-top:4px">
+        <span class="cat-status dg-cat-status"><span class="dg-dot ${_CAT_DOT[c.status] || 'is-off'}" aria-hidden="true"></span>${st.label}</span>
         <span class="cat-chip">${esc(freq)}</span>
-        ${quick ? `<button class="cat-quick" title="${esc(quick.label)}"
+      </div>
+      <div class="dg-cat-acts">
+        ${quick ? `<button type="button" class="ws-btn is-pri" title="${esc(quick.label)}"
           onclick="event.stopPropagation();catAction('${c.id}','${quick.action}')">${quick.label}</button>` : ''}
-        ${/* Same rule the preset cards use: a category that is still running has to be stopped
-              before it can be deleted. 稼働中 is this screen's 有効, so offering an irreversible
-              delete next to a live category would be the one tap that loses a working stream. */ ''}
-        ${c.status !== 'active' ? `<button class="cat-quick danger" title="削除"
-          onclick="event.stopPropagation();deleteCategory('${c.id}')">削除</button>` : ''}
+        <button type="button" class="ws-more" onclick="event.stopPropagation();openCategoryDetail('${c.id}')">詳細 ›</button>
       </div>
       <div class="acard-foot">
         <span class="acard-rating">${r.count ? `★${r.average}` : '—'}</span>

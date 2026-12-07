@@ -280,7 +280,7 @@ function _renderNoteImport(d) {
       <div class="bud-card bud-table-wrap"><table class="bud-table">
         <thead><tr><th class="num">#</th><th>タイトル</th><th>状態</th></tr></thead>
         <tbody>${arts.map((x, i) => `<tr><td class="num">${i + 1}</td><td>${esc(x.title || x.id)}</td>
-          <td>${x.bundled ? '<span class="chip chip-done">ファイル作成済み</span>' : '<span class="chip chip-idle">未作成</span>'}</td></tr>`).join('')}</tbody>
+          <td>${x.bundled ? '<span class="ws-tag is-ok">ファイル作成済み</span>' : '<span class="ws-tag">未作成</span>'}</td></tr>`).join('')}</tbody>
       </table></div>` : ''}
     ${skipped.length ? `<div class="section-hd">ファイルにできない記事（${skipped.length}本）</div>
       <div class="bud-card"><p class="bud-help">インポート用の原稿が保存される前（2026-10-04 より前）に書かれたか、大きすぎる記事です。Wiki から手で移してください。</p>
@@ -293,8 +293,8 @@ function _renderBundles(r) {
     <div class="bud-bundle">
       <div><b>${esc(b.label)}</b><div class="bud-why">${b.count}本・${Math.ceil((b.bytes ?? 0) / 1024)}KB</div></div>
       <div class="bud-actions">
-        <button class="act-btn" onclick="calDownloadBundle('${esc(b.id)}','${esc(b.fileName)}',this)">ファイルを保存</button>
-        <button class="act-btn" onclick="markNoteImported('${esc(b.id)}',this)">インポート済みにする</button>
+        <button type="button" class="ws-btn is-pri" onclick="calDownloadBundle('${esc(b.id)}','${esc(b.fileName)}',this)">ファイルを保存</button>
+        <button type="button" class="ws-btn" onclick="markNoteImported('${esc(b.id)}',this)">インポート済みにする</button>
       </div>
     </div>`).join('')}</div>`;
 }

@@ -43,11 +43,11 @@ function _heldRow(a) {
   const cat = _heldCats.get(a.categoryId) || '';
   const chars = Number(a.charCount) || 0;
   const meta = [cat, chars ? `${chars.toLocaleString('ja-JP')}字` : ''].filter(Boolean).map(esc).join(' · ');
-  const flags = a.heroFindings?.length ? '<span class="chip chip-failed">画像を確認</span>' : '';
+  const flags = a.heroFindings?.length ? '<span class="ws-tag is-bad">画像を確認</span>' : '';
   const state = held ? ''
-    : a.status === 'published' ? (a.wikiUrl ? `<a class="chip chip-done" href="${esc(a.wikiUrl)}" target="_blank" rel="noopener">公開済み</a>` : '<span class="chip chip-done">公開済み</span>')
-    : a.status === 'dropped' ? '<span class="chip chip-idle">外した</span>'
-    : `<span class="chip chip-idle">${esc(a.status || '—')}</span>`;
+    : a.status === 'published' ? (a.wikiUrl ? `<a class="ws-tag is-ok" href="${esc(a.wikiUrl)}" target="_blank" rel="noopener">公開済み</a>` : '<span class="ws-tag is-ok">公開済み</span>')
+    : a.status === 'dropped' ? '<span class="ws-tag">外した</span>'
+    : `<span class="ws-tag">${esc(a.status || '—')}</span>`;
   const id = esc(a.id);
   return `<div class="held-row${sel ? ' is-sel' : ''}">
     ${held ? `<input type="checkbox" class="held-check" aria-label="選択" ${sel ? 'checked' : ''} onchange="toggleHeld('${id}', this.checked)">` : '<span class="held-check"></span>'}
@@ -58,8 +58,8 @@ function _heldRow(a) {
       ${flags || state ? `<div class="held-flags">${flags}${state}</div>` : ''}
     </div>
     ${held ? `<div class="held-acts">
-      <button class="act-btn" onclick="releaseHeld('${id}', this)">公開</button>
-      <button class="act-btn cancel" onclick="dropHeld('${id}', this)">外す</button>
+      <button type="button" class="ws-btn is-pri" onclick="releaseHeld('${id}', this)">公開</button>
+      <button type="button" class="ws-more" onclick="dropHeld('${id}', this)">外す</button>
     </div>` : ''}
   </div>`;
 }
@@ -76,8 +76,8 @@ function _renderHeld() {
     : '該当する記事はありません。';
   const bar = isHeld && heldCount ? `<div class="held-bar">
     <span>${_heldSel.size}件を選択中</span>
-    <button class="act-btn" onclick="navTo('note-import', true)">WXR書き出し</button>
-    <button class="act-btn is-go" ${_heldSel.size ? '' : 'disabled'} onclick="releaseSelectedHeld(this)">まとめて公開</button>
+    <button type="button" class="ws-btn" onclick="navTo('note-import', true)">WXR書き出し</button>
+    <button type="button" class="ws-btn is-pri" ${_heldSel.size ? '' : 'disabled'} onclick="releaseSelectedHeld(this)">まとめて公開</button>
   </div>` : '';
   return `<div class="held-tabs">${tabs}</div>${summary}
     ${rows.length ? `<div class="held-list">${rows.map(_heldRow).join('')}</div>` : `<div class="bud-empty">${empty}</div>`}
