@@ -1,0 +1,119 @@
+/* ═══════════════════════════════════════════════════════════
+   shared/glass.css — Dash Glass: Tandem's glass over a soft white/blue background (light only)
+   Loaded after neu.css + dashboard.css by pages whose <html> has class="dg".
+   Values come from the Dash Glass design (DESIGN.md section 000000, decided 2026-12-07),
+   copied from Tandem's light mode and mockups/clear-glass-demo.html.
+   It works by re-pointing the neumorphic tokens: every surface that paints var(--bg)
+   with var(--sh*) becomes Tandem's half-clear glass, without rewriting the 4000 lines of
+   dashboard.css. Layout is untouched.
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── TOKENS ────────────────────────────────────────────── */
+html.dg{
+  /* Tandem's glass and glass2 */
+  --dg-glass-bg:rgba(255,255,255,.5);
+  --dg-glass-blur:blur(30px) saturate(1.4);
+  --dg-glass-edge:rgba(255,255,255,.7);
+  --dg-glass2-bg:rgba(255,255,255,.72);
+  /* Tandem's ink. Colour is kept for status only, so the accent is ink too (Tandem's --tint). */
+  --dg-ink:#000;--dg-ink-2:rgba(60,60,67,.85);--dg-ink-3:rgba(60,60,67,.6);
+  --dg-spring:cubic-bezier(.34,1.56,.64,1);
+
+  /* neumorphic names, re-pointed. Tandem's 1px white border rides in the shadow as an inset ring
+     because the neumorphic surfaces have no border to colour. */
+  --bg:var(--dg-glass-bg);--surf:var(--dg-glass-bg);--card:var(--dg-glass-bg);
+  --div:rgba(60,60,67,.14);
+  --acc:#000;--focus:#0f172a;
+  --txt:var(--dg-ink);--m:var(--dg-ink-2);--m2:var(--dg-ink-3);
+  --grn:#16a34a;--yel:#d97706;--red:#dc2626;
+  --sh:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px var(--dg-glass-edge),0 10px 30px rgba(0,0,0,.08);
+  --sh-lg:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px var(--dg-glass-edge),0 14px 36px rgba(0,0,0,.1);
+  --sh-sm:inset 0 1px 0 rgba(255,255,255,.7),0 2px 8px rgba(0,0,0,.06);
+  /* wells (inputs, trays) read as a faint grey hollow, not a shadow pit */
+  --sh-press:inset 0 1px 3px rgba(0,0,0,.07),inset 0 0 0 1px rgba(0,0,0,.05);
+  --sh-in:inset 0 0 0 1px rgba(60,60,67,.18);
+  --scrim:color-mix(in srgb, #0f172a 24%, transparent);
+}
+
+/* ── BACKGROUND ────────────────────────────────────────── */
+/* The only coloured thing, fixed to the screen: a soft white base with blue fading in, a few
+   blurred blue shapes that drift slowly, and Tandem's film grain. Cards scrolling over it pick
+   up the colour passing under them. Markup: <div class="dg-wall"><i></i><i></i><i></i><i></i></div> */
+html.dg body{background:#f0f7fc;color:var(--dg-ink)}
+.dg-wall{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:radial-gradient(circle at 12% 8%,rgba(125,211,252,.3),transparent 42%),
+             radial-gradient(circle at 88% 28%,rgba(186,230,253,.3),transparent 45%),
+             linear-gradient(160deg,#f6f9fc 0%,#eef3f8 55%,#e8eef5 100%)}
+.dg-wall::after{content:"";position:absolute;inset:0;opacity:.05;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.dg-wall i{position:absolute;border-radius:50%;filter:blur(50px);opacity:.32}
+.dg-wall i:nth-child(1){width:300px;height:300px;left:-90px;top:34%;background:#38bdf8}
+.dg-wall i:nth-child(2){width:260px;height:260px;right:-80px;top:58%;background:#60a5fa}
+.dg-wall i:nth-child(3){width:220px;height:220px;left:30%;top:82%;background:#7dd3fc}
+.dg-wall i:nth-child(4){width:180px;height:180px;right:8%;top:6%;background:#bae6fd}
+@media (prefers-reduced-motion:no-preference){
+  .dg-wall i{animation:dg-drift 18s ease-in-out infinite alternate}
+  .dg-wall i:nth-child(2){animation-duration:23s;animation-delay:-6s}
+  .dg-wall i:nth-child(3){animation-duration:20s;animation-delay:-11s}
+  .dg-wall i:nth-child(4){animation-duration:26s}
+  @keyframes dg-drift{to{transform:translate(60px,-90px) scale(1.15)}}
+}
+
+/* ── GLASS SURFACES ────────────────────────────────────── */
+html.dg header,
+html.dg .nav-pills,html.dg .dest-sub.show,html.dg .mob-tab-bar,
+html.dg .card,html.dg .cp-card,html.dg .panel,html.dg .ndrop-panel{
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg header{border-radius:999px}
+html.dg .card,html.dg .cp-card{border-radius:22px}
+/* menus and sheets sit over other content: keep them readable */
+html.dg .panel,html.dg .ndrop-panel{background:rgba(255,255,255,.86)}
+
+/* phone tab bar: Tandem's floating glass pill instead of a solid strip along the bottom edge,
+   so the background stays visible under it. Position-only change: same tabs, same order. */
+html.dg .mob-tab-bar{
+  left:50%;right:auto;transform:translateX(-50%);width:min(402px,calc(100% - 28px));
+  bottom:max(14px,env(safe-area-inset-bottom));height:auto;min-height:60px;padding:6px;
+  border-radius:999px;background:var(--dg-glass-bg);box-shadow:var(--sh)
+}
+html.dg .mob-tab{border-radius:999px}
+html.dg .mob-tab.active{background:var(--dg-glass2-bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 8px rgba(0,0,0,.08)}
+html.dg .mob-tab.active .ni{background:transparent!important;box-shadow:none!important}
+
+/* chosen tab / pill / segment: Tandem's glass2 lifted out of the bar, ink text */
+html.dg .nav-pill.active,html.dg .dest-sub-btn.active,html.dg .tab-btn.active,
+html.dg .seg-btn.on,html.dg .cp-toggle button.on{
+  background:var(--dg-glass2-bg)!important;color:var(--dg-ink)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 8px rgba(0,0,0,.08)!important
+}
+
+/* ── BUTTONS ───────────────────────────────────────────── */
+/* every button is Tandem's glass2 with ink text; the main action differs only by weight */
+html.dg .save-btn,html.dg .ws-btn,html.dg .act-btn,html.dg .hbtn,html.dg .cp-refresh{
+  background:var(--dg-glass2-bg)!important;color:var(--dg-ink)!important;
+  border-color:transparent!important;box-shadow:var(--sh-sm)!important;
+  -webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);
+  transition:transform .5s var(--dg-spring)
+}
+html.dg .save-btn,html.dg .ws-btn.is-pri,html.dg .act-btn.on{font-weight:800}
+html.dg .save-btn{border-radius:999px}
+/* Tandem's press: a slight squeeze that springs back */
+html.dg .save-btn:active,html.dg .ws-btn:active,html.dg .act-btn:active,
+html.dg .hbtn:active,html.dg .cp-refresh:active{transform:scale(.95);transition-duration:.14s}
+/* an icon tile painted var(--bg) would stack into a second glass square inside the button */
+html.dg .hbtn .ni{background:transparent;box-shadow:none}
+
+/* ── STATUS ────────────────────────────────────────────── */
+/* pills are glass2 with ink text; colour stays in the status dot */
+html.dg .cp-pill,html.dg .cp-pill.is-ok,html.dg .cp-pill.is-bad,html.dg .cp-pill.is-warn{
+  background:var(--dg-glass2-bg);color:var(--dg-ink-2);box-shadow:var(--sh-sm)}
+html.dg .cp-pill::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:#8e8e93}
+html.dg .cp-pill.is-ok::before{background:#34c759}
+html.dg .cp-pill.is-warn::before{background:#ff9f0a}
+html.dg .cp-pill.is-bad::before{background:#ff453a}
+
+/* ── NO BLUR SUPPORT ───────────────────────────────────── */
+/* without backdrop-filter, .5 white over the background is too thin for text: go near-opaque */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  html.dg{--bg:rgba(255,255,255,.92);--surf:rgba(255,255,255,.92);--card:rgba(255,255,255,.92);--dg-glass2-bg:#fff}
+}
