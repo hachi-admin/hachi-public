@@ -916,6 +916,200 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
     return h;
   });
 }
+let _nbFlowTest = null;
+{
+  const nbSrc = fs.readFileSync(path.join(root, 'dash/note-batches.js'), 'utf8');
+  const nb = new Function('esc', `${nbSrc}\nreturn { _nbRenderList, _nbRenderDetail, _nbResolveItems, _nbFlags, _nbCounts, _nbFileNameFromHeader };`)(esc);
+  const now = Date.parse('2026-12-08T12:00:00Z');
+  const cats = new Map([['c1', 'AI活用'], ['c2', '暮らし'], ['c3', '読書']]);
+  const runningBatch = {
+    id: 'nb_run_1',
+    status: 'running',
+    createdAt: { _seconds: Math.floor((now - 15 * 60_000) / 1000) },
+    input: { mode: 'categories', categoryIds: ['c1', 'c2'], count: 10, delivery: 'hold' },
+    budget: { batchCapYen: 500, spentYen: 180 },
+    counts: { total: 10, done: 3, running: 2, queued: 4, failed: 1, cancelled: 0 },
+    angles: [
+      { index: 0, categoryId: 'c1', title: 'AIメモ術', status: 'done', articleId: 'art1', costYen: 60 },
+      { index: 1, categoryId: 'c2', title: '朝の段取り', status: 'done', articleId: 'art2', costYen: 55, censorFlags: ['表現注意'] },
+      { index: 2, categoryId: 'c1', title: '生成中の記事', status: 'running', articleId: null },
+      { index: 3, categoryId: 'c2', title: '失敗した記事', status: 'failed', articleId: null, error: 'factcheck: 出典不足' },
+    ],
+  };
+  const doneBatch = {
+    id: 'nb_done_2',
+    name: '週末まとめパック',
+    status: 'completed',
+    createdAt: '2026-12-07T08:00:00Z',
+    input: { mode: 'categories', categoryIds: ['c1', 'c2', 'c3'], count: 4, delivery: 'hold' },
+    budget: { batchCapYen: 400, spentYen: 210 },
+    counts: { total: 4, done: 4, running: 0, queued: 0, failed: 0, cancelled: 0 },
+    export: { lastExportedAt: '2026-12-07T09:00:00Z', articleCount: 4 },
+  };
+  const stoppedBatch = {
+    id: 'nb_stop_3',
+    status: 'stopped_budget',
+    stopReason: 'daily_cap',
+    createdAt: '2026-12-06T08:00:00Z',
+    input: { mode: 'categories', categoryIds: ['c1'], count: 10, delivery: 'hold' },
+    budget: { batchCapYen: 500, spentYen: 300 },
+    counts: { total: 10, done: 5, cancelled: 5, failed: 0, running: 0, queued: 0 },
+  };
+  const articlesMap = new Map([
+    ['art1', { id: 'art1', title: 'AIメモ術（確定タイトル）', charCount: 3200, heroUrl: 'https://cdn.example.com/hero1.png', heroFindings: [{ message: '文字切れ' }], qualityFlags: ['構成を確認'] }],
+    ['art2', { id: 'art2', title: '朝の段取り', charCount: 2400, heroUrl: 'javascript:alert(1)', claimCheck: { passed: false, reason: '数値未確認' } }],
+  ]);
+
+  run('_nbRenderList empty', () => {
+    const h = nb._nbRenderList([], cats, now);
+    if (!h.includes('bud-empty') || h.includes('<form')) throw new Error('empty batch list should show plain empty state with no launch form');
+    return h;
+  });
+  run('_nbRenderList summary, progress, cancel only on active', () => {
+    const h = nb._nbRenderList([runningBatch, doneBatch, stoppedBatch], cats, now);
+    const sumPos = h.indexOf('nb-summary-card');
+    const listPos = h.indexOf('nb-list');
+    if (sumPos < 0 || listPos < 0 || !(sumPos < listPos)) throw new Error('answer-first summary must precede batch list (P1)');
+    for (const want of ['実行中 1件', '完了 1件', 'AI活用・暮らし', '3/10件 下書き済み', '失敗 1件', '15分前', '作成中', '週末まとめパック', 'AI活用・暮らし ほか1件', '書き出し済み', '予算上限で停止', '1日の予算上限に達したため停止しました']) {
+      if (!h.includes(want)) throw new Error(`batch list missing ${want}`);
+    }
+    if ((h.match(/onclick="cancelNoteBatch/g) || []).length !== 1) throw new Error('cancel button must render only on the active batch');
+    if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 3) throw new Error('each batch card needs one primary 開く button (P2)');
+    if (h.includes('不明')) throw new Error('raw 不明 must not appear (P5)');
+    return h;
+  });
+  run('_nbRenderDetail articles, hero, flags, keep/drop, cancel', () => {
+    const h = nb._nbRenderDetail(runningBatch, articlesMap, cats, new Set(['art2']), now, false);
+    for (const want of [
+      'AIメモ術（確定タイトル）', 'https://cdn.example.com/hero1.png', '3,200字',
+      '画像を確認', '品質を確認', '表現を確認', '事実関係を確認',
+      '1/2件を選択中（1件除外）', '除外', '作成中', '失敗', 'factcheck: 出典不足',
+      'バッチを中止', 'WXR書き出し', '‹ バッチ一覧に戻る',
+    ]) {
+      if (!h.includes(want)) throw new Error(`batch detail missing ${want}`);
+    }
+    if (h.includes('javascript:')) throw new Error('unsafe heroUrl leaked into batch detail');
+    if ((h.match(/class="held-check nb-check"/g) || []).length !== 2) throw new Error('only drafted exportable articles may have keep/drop checkboxes');
+    if ((h.match(/ checked onchange="/g) || []).length !== 1) throw new Error('unticked article must not be checked');
+    return h;
+  });
+  run('_nbRenderDetail all dropped disables export & completed hides cancel', () => {
+    const stoppedDetail = nb._nbRenderDetail({
+      ...stoppedBatch,
+      angles: [{ index: 0, categoryId: 'c1', title: '記事A', status: 'done', articleId: 'art1' }],
+    }, articlesMap, cats, new Set(['art1']), now, false);
+    if (stoppedDetail.includes('バッチを中止')) throw new Error('non-active batch must not show cancel button');
+    if (!stoppedDetail.includes('disabled onclick="exportNoteBatchWxr')) throw new Error('export button must be disabled when 0 articles are kept');
+    return stoppedDetail;
+  });
+  run('_nbRenderDetail XSS escaping', () => {
+    const h = nb._nbRenderDetail({
+      id: 'nb_"x"',
+      name: '<script>alert(1)</script>',
+      status: 'completed',
+      counts: { total: 1, done: 1 },
+      angles: [{ index: 0, title: '<img src=x onerror=1>', status: 'done', articleId: 'a\'1', error: '<b>err</b>' }],
+    }, new Map(), cats, new Set(), now, false);
+    if (h.includes('<script>') || h.includes('<img src=x') || h.includes('<b>err</b>')) throw new Error('raw HTML leaked into batch detail');
+    return h;
+  });
+  run('_nbFileNameFromHeader', () => {
+    if (nb._nbFileNameFromHeader('attachment; filename="batch-123.xml"', 'b1') !== 'batch-123.xml') throw new Error('plain filename parse failed');
+    if (nb._nbFileNameFromHeader("attachment; filename*=UTF-8''note%20batch.xml", 'b1') !== 'note batch.xml') throw new Error('utf8 filename parse failed');
+    if (nb._nbFileNameFromHeader('', 'nb_1') !== 'note-batch-nb_1.xml') throw new Error('fallback filename failed');
+    return 'ok';
+  });
+  run('dash/index.html + app.js + glass.css note-batches wiring', () => {
+    const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
+    const glassCss = fs.readFileSync(path.join(root, 'shared/glass.css'), 'utf8');
+    const nbScript = html.indexOf('src="note-batches.js');
+    const appScript = html.indexOf('src="app.js');
+    if (!html.includes('id="page-note-batches" data-dest="articles"') || !html.includes('id="note-batches-body"')) {
+      throw new Error('dash/index.html missing #page-note-batches or #note-batches-body');
+    }
+    if (nbScript < 0 || appScript < 0 || nbScript > appScript) {
+      throw new Error('note-batches.js must load before app.js in dash/index.html');
+    }
+    if (!src.includes("['note-batches','バッチ']") || !src.includes('_loadNoteBatches()')) {
+      throw new Error('dash/app.js missing 記事 › バッチ registration or _loadNoteBatches hook');
+    }
+    for (const sel of ['html.dg .nb-summary-card', 'html.dg .nb-art-row']) {
+      if (!glassCss.includes(sel)) throw new Error(`shared/glass.css missing ${sel}`);
+    }
+    return 'ok';
+  });
+  run('note-batches interactive export & cancel flow', () => {
+    const calls = [];
+    const downloads = [];
+    const toasts = [];
+    let confirmResult = false;
+    let confirmCount = 0;
+    const host = { innerHTML: '' };
+    const fakeDoc = {
+      hidden: false,
+      getElementById: (id) => (id === 'note-batches-body' ? host : id === 'page-note-batches' ? { classList: { contains: () => false } } : null),
+      createElement: () => ({ click() { downloads.push({ href: this.href, download: this.download }); }, remove() {} }),
+      body: { appendChild() {} },
+    };
+    const fakeFetch = async (url, opts = {}) => {
+      calls.push({ url, opts });
+      if (url.endsWith('/export')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'application/xml; charset=utf-8' : k.toLowerCase() === 'content-disposition' ? 'attachment; filename="nb_run_1.xml"' : null) },
+          blob: async () => new Blob(['<rss/>'], { type: 'application/xml' }),
+        };
+      }
+      if (url.endsWith('/cancel')) {
+        return { ok: true, status: 200, json: async () => ({ status: 'cancelled' }) };
+      }
+      if (url.includes('/api/note-batches/')) {
+        return { ok: true, status: 200, json: async () => runningBatch };
+      }
+      if (url.includes('/api/note-batches')) {
+        return { ok: true, status: 200, json: async () => ({ batches: [runningBatch] }) };
+      }
+      if (url.includes('/api/articles')) {
+        return { ok: true, status: 200, json: async () => ({ articles: [...articlesMap.values()] }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ categories: [{ id: 'c1', name: 'AI活用' }, { id: 'c2', name: '暮らし' }] }) };
+    };
+    const fakeUrl = { createObjectURL: () => 'blob:test', revokeObjectURL: () => {} };
+    const fakeWin = { confirm: () => { confirmCount += 1; return confirmResult; } };
+    const rt = new Function(
+      'esc', 'apiUrl', '_authHeaders', '_handleUnauthorized', 'showToast', 'fetch', 'document', 'window', 'URL', 'Blob', 'setTimeout', 'clearTimeout',
+      `${nbSrc}\nreturn { openNoteBatch, toggleNoteBatchArticle, toggleAllNoteBatchArticles, exportNoteBatchWxr, cancelNoteBatch };`
+    )(esc, (p) => `https://api.test${p}`, () => ({ Authorization: 'Bearer test' }), () => {}, (m, t) => toasts.push([m, t]), fakeFetch, fakeDoc, fakeWin, fakeUrl, Blob, () => 0, () => {});
+    // Run async flow synchronously via promise chain check after await inside top-level wrapper below?
+    // Keep sync check here: validate exports exist and store runner for async phase.
+    if (typeof rt.openNoteBatch !== 'function' || typeof rt.exportNoteBatchWxr !== 'function') throw new Error('missing interactive handlers');
+    _nbFlowTest = async () => {
+      await rt.openNoteBatch('nb_run_1');
+      if (!host.innerHTML.includes('AIメモ術（確定タイトル）')) throw new Error('openNoteBatch did not render batch detail');
+      rt.toggleNoteBatchArticle('art2', false);
+      if (!host.innerHTML.includes('1/2件を選択中（1件除外）')) throw new Error('untick did not update selection summary');
+      await rt.exportNoteBatchWxr('nb_run_1');
+      const exp = calls.find((c) => c.url === 'https://api.test/api/note-batches/nb_run_1/export');
+      if (!exp || exp.opts.method !== 'POST') throw new Error('export POST was not called');
+      const body = JSON.parse(exp.opts.body);
+      if (JSON.stringify(body.articleIds) !== '["art1"]' || JSON.stringify(body.dropIds) !== '["art2"]') {
+        throw new Error(`unexpected export payload: ${exp.opts.body}`);
+      }
+      if (!downloads.length || downloads[0].download !== 'nb_run_1.xml') throw new Error('WXR xml download was not triggered');
+      confirmResult = false;
+      await rt.cancelNoteBatch('nb_run_1');
+      if (confirmCount !== 1 || calls.some((c) => c.url.endsWith('/cancel'))) throw new Error('cancel must not fire when confirm is declined (P6)');
+      confirmResult = true;
+      await rt.cancelNoteBatch('nb_run_1');
+      if (!calls.some((c) => c.url === 'https://api.test/api/note-batches/nb_run_1/cancel' && c.opts.method === 'POST')) {
+        throw new Error('cancel POST did not fire after confirm');
+      }
+      if (!toasts.some(([m, t]) => t === 'success' && m.includes('WXR'))) throw new Error('missing export success toast');
+    };
+    return 'ok';
+  });
+}
 {
   const devSrc = fs.readFileSync(path.join(root, 'dash/dev-board.js'), 'utf8');
   const db = new Function('esc', `${devSrc}\nreturn { _renderDevBoard, _devIssueRow, _devParseSpecRef, _devCompareVer };`)(esc);
@@ -1112,6 +1306,16 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
     }
     return 'ok';
   });
+}
+
+if (typeof _nbFlowTest === 'function') {
+  try {
+    await _nbFlowTest();
+    console.log('\u2713 note-batches async export & cancel assertions');
+  } catch (err) {
+    console.log(`\u2717 note-batches async export & cancel assertions: ${err.message}`);
+    fail++;
+  }
 }
 
 if (missing) console.log(`\n${missing} function(s) missing from app.js — update scripts/smoke-render.js`);

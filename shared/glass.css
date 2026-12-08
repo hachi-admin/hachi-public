@@ -443,6 +443,7 @@ html.dg #page-articles .cat-toolbar-actions{align-items:start;align-content:star
 html.dg #page-articles .cat-toolbar{flex-wrap:nowrap;background:transparent!important;box-shadow:none!important;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 html.dg #page-articles .act-card,html.dg #page-articles .acard,
 html.dg .held-row,html.dg .held-bar,
+html.dg .nb-summary-card,html.dg .nb-card,html.dg .nb-detail-hd,
 html.dg #page-note-import .bud-kpi,html.dg #page-note-import .bud-card{
   -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
 }
@@ -519,6 +520,25 @@ html.dg .held-bar span{color:var(--dg-ink)}
   html.dg .held-main{flex-basis:calc(100% - 120px)}
   html.dg .held-acts{width:100%;justify-content:space-between;padding-left:36px}
 }
+
+/* ── 記事: バッチ ──────────────────────────────────────── */
+html.dg .nb-summary-card,html.dg .nb-card,html.dg .nb-detail-hd{
+  border-radius:22px;padding:16px 18px;background:var(--dg-glass-bg);box-shadow:var(--sh)
+}
+html.dg .nb-summary-lead,html.dg .nb-card-title,html.dg .nb-detail-title,html.dg .nb-detail-progress{color:var(--dg-ink)}
+html.dg .nb-summary-sub,html.dg .nb-card-sub,html.dg .nb-card-meta,html.dg .nb-card-note{color:var(--dg-ink-2)}
+html.dg .nb-progress{background:rgba(60,60,67,.12)}
+html.dg .nb-progress i{background:var(--dg-off)}
+html.dg .nb-progress i.is-ok{background:var(--dg-live)}
+html.dg .nb-progress i.is-run,html.dg .nb-progress i.is-warn{background:var(--dg-warn)}
+html.dg .nb-progress i.is-bad{background:var(--dg-err)}
+html.dg .ws-more.is-danger{color:var(--red)}
+html.dg .nb-art-row{flex-wrap:nowrap;align-items:flex-start}
+html.dg .nb-art-row .held-main{flex:1;flex-basis:auto;min-width:0}
+html.dg .nb-art-row .nb-check{margin-top:2px}
+html.dg .nb-art-row.is-drop{opacity:.58}
+html.dg .nb-art-row.is-pending{opacity:.84}
+html.dg .nb-art-err{color:var(--red)}
 
 /* ── 記事: noteインポート ──────────────────────────────── */
 html.dg #page-note-import .bud-kpi,html.dg #page-note-import .bud-card{
