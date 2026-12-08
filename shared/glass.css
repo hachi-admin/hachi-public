@@ -757,6 +757,31 @@ html.dg .dev-chip.is-bad{
   background:color-mix(in srgb,var(--dg-err) 14%,var(--dg-glass2-bg));color:var(--red)
 }
 html.dg .dev-foot{color:var(--dg-ink-3)}
+html.dg .dev-dec{border-top-color:rgba(60,60,67,.1);padding:14px 0 12px}
+html.dg .dev-dec-q{color:var(--dg-ink)}
+html.dg .dev-opt{
+  border-radius:16px;background:rgba(255,255,255,.46);box-shadow:var(--sh-in);
+  transition:transform .5s var(--dg-spring),background .15s,box-shadow .15s
+}
+html.dg .dev-opt:hover{background:rgba(255,255,255,.68)}
+html.dg .dev-opt:active{transform:scale(.99);transition-duration:.14s}
+html.dg .dev-opt.is-sel{
+  background:var(--dg-glass2-bg);box-shadow:var(--sh-sm),inset 0 0 0 1.5px var(--dg-ink)
+}
+html.dg .dev-opt-radio{accent-color:var(--dg-ink)}
+html.dg .dev-opt-rec{color:var(--dg-ink-2)}
+html.dg .dev-opt-label{color:var(--dg-ink)}
+html.dg .dev-opt-desc{color:var(--dg-ink-2)}
+html.dg .dev-dec-note{background:rgba(255,255,255,.72);color:var(--dg-ink);box-shadow:var(--sh-in)}
+html.dg .dev-dec-meta{color:var(--dg-ink-3)}
+html.dg .dev-dec-link{color:var(--dg-ink-2)}
+html.dg .dev-dec-link:hover{color:var(--dg-ink)}
+html.dg .dev-dec-submit{
+  background:var(--dg-ink);color:#fff;box-shadow:var(--sh-sm);
+  transition:transform .5s var(--dg-spring),opacity .15s
+}
+html.dg .dev-dec-submit:active:not(:disabled){transform:scale(.98);transition-duration:.14s}
+html.dg .dev-dec-done-note{color:var(--dg-ink-2)}
 
 /* ── 運用 分析 + 知識: 情報源 and Wiki ─────────────────── */
 /* shared bits: a status dot, a quiet empty line, an ⋯ menu for the rarer row actions */
