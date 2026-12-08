@@ -2182,3 +2182,84 @@ test('L5 product genre saves and approved account queue stays separate from cand
   assert.match(draftsBox.textContent, /投稿済みにはなりません/);
   assert.equal(requests.some(item => item.path.includes('/review')), false);
 });
+
+test('P1 operations puts answer summary first and folds detailed budget tiles and older history', async () => {
+  const router = (url) => {
+    const path = String(url);
+    if (path.endsWith('/exchange')) return json({ token: jwt() });
+    if (path.endsWith('/context')) return json({ accounts: [{ accountId: 'a1', label: 'A', market: 'JP' }], member: { role: 'member', accountIds: ['a1'] } });
+    if (path.includes('/settings')) return json({ settings: { accountId: 'a1', revision: 0, profile: {}, templateRefs: [], schedule: { enabled: true } } });
+    if (path.includes('/budget')) return json({
+      monthly: { spentMicroJPY: 2000000, reservedMicroJPY: 0, unknownMicroJPY: 0, limitMicroJPY: 10000000 },
+      daily: { spentMicroJPY: 1000000, reservedMicroJPY: 0, unknownMicroJPY: 0, limitMicroJPY: 5000000 },
+      operation: { limitMicroJPY: 1000000 },
+      unreviewed: { used: 2, reserved: 0, limit: 20 },
+    });
+    if (path.includes('/notifications')) return json({
+      notifications: [
+        { notificationId: 'n1', status: 'sent', attempts: 1, event: 'draft_created' },
+        { notificationId: 'n2', status: 'sent', attempts: 1, event: 'draft_created' },
+        { notificationId: 'n3', status: 'sent', attempts: 1, event: 'draft_created' },
+        { notificationId: 'n4', status: 'sent', attempts: 1, event: 'draft_created' },
+      ],
+    });
+    if (path.includes('/scheduled-runs')) return json({
+      runs: [
+        { day: '2026-12-08', status: 'completed', jobId: 'j4' },
+        { day: '2026-12-07', status: 'completed', jobId: 'j3' },
+        { day: '2026-12-06', status: 'completed', jobId: 'j2' },
+        { day: '2026-12-05', status: 'completed', jobId: 'j1' },
+      ],
+    });
+    return json({});
+  };
+  const dom = page('#x_code=ops-p1-ok', true, router, { verifier: 'ops-p1-ok-v' });
+  await flush(); await selectFirstAccount(dom); await flush();
+  const doc = dom.window.document;
+  const opsCards = [...doc.querySelectorAll('#x-panel-operations > .x-card')];
+  assert.ok(opsCards[0].querySelector('#x-ops-summary'));
+  assert.match(doc.querySelector('#x-ops-summary .x-ops-head').textContent, /異常なし/);
+  assert.equal(doc.querySelectorAll('#x-ops-summary .x-ops-stat').length, 3);
+  const budgetDetails = doc.querySelector('#x-budget .x-budget-details');
+  assert.ok(budgetDetails);
+  assert.equal(budgetDetails.open, false);
+  assert.equal(budgetDetails.querySelectorAll('.x-budget-kpi').length, 4);
+  const runsMore = doc.querySelector('#x-budget .x-runs-more');
+  assert.ok(runsMore);
+  assert.equal(runsMore.open, false);
+  const notifMore = doc.querySelector('#x-notifications .x-notif-more');
+  assert.ok(notifMore);
+  assert.equal(notifMore.open, false);
+});
+
+test('P1 operations surfaces failures and unknown reservations in summary before details', async () => {
+  const router = (url) => {
+    const path = String(url);
+    if (path.endsWith('/exchange')) return json({ token: jwt() });
+    if (path.endsWith('/context')) return json({ accounts: [{ accountId: 'a1', label: 'A', market: 'JP' }], member: { role: 'member', accountIds: ['a1'] } });
+    if (path.includes('/settings')) return json({ settings: { accountId: 'a1', revision: 0, profile: {}, templateRefs: [], schedule: { enabled: false } } });
+    if (path.includes('/budget')) return json({
+      monthly: { spentMicroJPY: 2000000, reservedMicroJPY: 1000000, limitMicroJPY: 10000000 },
+      reservations: [{ status: 'unknown', jobId: 'j-unk' }],
+    });
+    if (path.includes('/notifications')) return json({
+      notifications: [
+        { notificationId: 'n-ok', status: 'sent', attempts: 1, event: 'draft_created' },
+        { notificationId: 'n-bad', status: 'failed', attempts: 2, event: 'draft_created' },
+      ],
+    });
+    return json({});
+  };
+  const dom = page('#x_code=ops-p1-bad', true, router, { verifier: 'ops-p1-bad-v' });
+  await flush(); await selectFirstAccount(dom); await flush();
+  const doc = dom.window.document;
+  const summary = doc.querySelector('#x-ops-summary');
+  assert.match(summary.querySelector('.x-ops-head').textContent, /対応が必要な項目 2件/);
+  assert.match(summary.textContent, /通知の失敗 1件/);
+  assert.match(summary.textContent, /応答不明の予約 1件/);
+  const budgetChildren = [...doc.querySelector('#x-budget').children];
+  const warnIdx = budgetChildren.findIndex(node => node.textContent.includes('応答不明の予約 1件'));
+  const detailsIdx = budgetChildren.findIndex(node => node.classList.contains('x-budget-details'));
+  assert.ok(warnIdx >= 0 && detailsIdx > warnIdx);
+  assert.match(doc.querySelector('#x-notifications .x-row').textContent, /failed/);
+});

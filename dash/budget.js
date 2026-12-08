@@ -116,10 +116,12 @@ function _renderBudget(d) {
               <span class="bud-input"><input id="budget-cap" class="form-input" type="number" min="0" step="500" value="${cap}"><em>円</em></span></label>
             <button class="save-btn" onclick="saveBudget(this)">保存</button>
           </div>
-          <p class="bud-help">保存すると30秒以内に反映されます。上限に達した月は、新しい Gemini の呼び出しをしません。
-            呼び出しごとに最大額を先に確保するので、上限を超える請求は出ません。</p>
-          <p class="bud-help">換算 ¥${esc(String(st.jpyPerUsd ?? ''))}/$・安全率 ${Math.round((st.safety ?? 1) * 100)}%。
-            念のため AI Studio の Spend でも同じ金額を設定してください。</p>
+          <details class="bud-rules bud-help-details"><summary>上限の仕組み・換算レート</summary>
+            <p class="bud-help">保存すると30秒以内に反映されます。上限に達した月は、新しい Gemini の呼び出しをしません。
+              呼び出しごとに最大額を先に確保するので、上限を超える請求は出ません。</p>
+            <p class="bud-help">換算 ¥${esc(String(st.jpyPerUsd ?? ''))}/$・安全率 ${Math.round((st.safety ?? 1) * 100)}%。
+              念のため AI Studio の Spend でも同じ金額を設定してください。</p>
+          </details>
         </div>
       </div>
       <div>

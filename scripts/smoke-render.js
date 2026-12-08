@@ -1005,7 +1005,42 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
 }
 {
   const budSrc = fs.readFileSync(path.join(root, 'dash/budget.js'), 'utf8');
-  const bd = new Function('esc', `${budSrc}\nreturn { _renderNoteImport, _renderBundles };`)(esc);
+  const bd = new Function('esc', `${budSrc}\nreturn { _renderBudget, _renderNoteImport, _renderBundles };`)(esc);
+  run('_renderBudget folds long help text (P1)', () => {
+    const h = bd._renderBudget({
+      current: { month: '2026-12', capJpy: 3000, spentJpy: 450, remainingJpy: 2550, byDay: [{ day: 1, jpy: 450 }], byModel: [], searches: 2, freeSearchesLeft: 10, heldUsd: 0 },
+      forecast: { projectedJpy: 1200, dailyUsd: 0.3, basis: 'ledger', articlesPerDay: 2 },
+      settings: { jpyPerUsd: 155, safety: 1.2 },
+    });
+    const kpiPos = h.indexOf('class="bud-kpis"');
+    const capPos = h.indexOf('id="budget-cap"');
+    const detailsPos = h.indexOf('<details class="bud-rules bud-help-details">');
+    const helpPos = h.indexOf('30秒以内に反映されます');
+    const closePos = h.indexOf('</details>', detailsPos);
+    if (kpiPos < 0 || capPos < 0 || !(kpiPos < capPos)) throw new Error('budget KPIs must appear before cap form');
+    if (detailsPos < 0 || closePos < 0 || !(detailsPos < helpPos && helpPos < closePos)) {
+      throw new Error('long 月間予算 help paragraphs must be folded inside closed <details class="bud-rules bud-help-details">');
+    }
+    if (!h.includes('AI Studio の Spend') || !h.includes('換算 ¥155/$・安全率 120%')) {
+      throw new Error('folded budget help must keep existing copy intact');
+    }
+    return h;
+  });
+  run('_renderBudget over & reached notices', () => {
+    const over = bd._renderBudget({
+      current: { month: '2026-12', capJpy: 1000, spentJpy: 800, remainingJpy: 200 },
+      forecast: { projectedJpy: 1500, capHitDay: 22, billedJpyAtMost: 1000, dailyUsd: 0.5 },
+      settings: { jpyPerUsd: 155, safety: 1.2 },
+    });
+    const reached = bd._renderBudget({
+      current: { month: '2026-12', capJpy: 1000, spentJpy: 1000, remainingJpy: 0, capReachedAt: '2026-12-10T00:00:00Z' },
+      forecast: { projectedJpy: 1500, dailyUsd: 0.5 },
+      settings: { jpyPerUsd: 155, safety: 1.2 },
+    });
+    if (!over.includes('bud-notice is-warn') || !over.includes('22日ごろ')) throw new Error('missing over-pace budget notice');
+    if (!reached.includes('bud-notice is-bad') || !reached.includes('今月は上限に達しました')) throw new Error('missing cap-reached budget notice');
+    return over + reached;
+  });
   run('_renderNoteImport', () => {
     const h = bd._renderNoteImport({ articles:[{ id:'x1', title:'記事A', bundled:true }, { id:'x2', title:'記事B' }], skipped:[{ id:'x3', title:'古い記事' }] });
     for (const want of ['bulkImportUnpublished', 'ws-tag is-ok', '未作成', '古い記事']) if (!h.includes(want)) throw new Error(`note import missing ${want}`);
@@ -1019,14 +1054,27 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
   });
 }
 
-/* X affiliate (Dash Glass M3.7): glass tokens, status dots, one main action per card + tap menus. */
+/* X affiliate (Dash Glass M3.7 + P1): glass tokens, status dots, answer-first operations + folded details. */
 {
   const xSrc = fs.readFileSync(path.join(root, 'dash/x-affiliate.js'), 'utf8');
   const dashCss = fs.readFileSync(path.join(root, 'dash/dashboard.css'), 'utf8');
   const glassCss = fs.readFileSync(path.join(root, 'shared/glass.css'), 'utf8');
-  run('x-affiliate glass markup', () => {
-    for (const want of ['statusDot', 'primaryButton', 'rowMenu', 'rowDetails', 'x-card-acts', 'x-budget-kpis', 'x-approved-more', 'x-skill-admin-details']) {
+  run('x-affiliate glass markup & P1 operations', () => {
+    new Function(xSrc);
+    for (const want of ['statusDot', 'primaryButton', 'rowMenu', 'rowDetails', 'x-card-acts', 'x-ops-summary', 'x-ops-head', 'x-ops-strip', 'x-budget-lead', 'x-budget-details', 'x-budget-kpis', 'x-runs-more', 'x-notif-more', 'x-approved-more', 'x-skill-admin-details']) {
       if (!xSrc.includes(want)) throw new Error(`dash/x-affiliate.js missing ${want}`);
+    }
+    const opsPanel = xSrc.slice(xSrc.indexOf("sectionPanel('operations'"), xSrc.indexOf('activatePanel(state.activePanel)'));
+    const sumIdx = opsPanel.indexOf("id: 'x-ops-summary'");
+    const budIdx = opsPanel.indexOf("id: 'x-budget'");
+    if (sumIdx < 0 || budIdx < 0 || !(sumIdx < budIdx)) {
+      throw new Error('X BOT operations panel must render #x-ops-summary before #x-budget (P1)');
+    }
+    const budgetFn = xSrc.slice(xSrc.indexOf('function renderBudget('), xSrc.indexOf('async function loadBudget('));
+    const warnIdx = budgetFn.indexOf('応答不明の予約');
+    const detailIdx = budgetFn.indexOf('x-budget-details');
+    if (warnIdx < 0 || detailIdx < 0 || !(warnIdx < detailIdx)) {
+      throw new Error('renderBudget must surface warnings before folded x-budget-details (P1)');
     }
     if (/#[0-9a-fA-F]{3,6}\b/.test(xSrc.replace(/#PR|#xentry|#x_code|#x-[a-z-]+|#page-[a-z-]+/g, ''))) {
       throw new Error('hard-coded hex colour in dash/x-affiliate.js');
@@ -1037,7 +1085,7 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
     const xBlock = dashCss.slice(dashCss.indexOf('/* X affiliate management cards */'), dashCss.indexOf('/* ── Hero preset editor'));
     if (/#[0-9a-fA-F]{3,6}\b/.test(xBlock.replace(/#fff\b/gi, ''))) throw new Error('hard-coded colour left in dashboard.css X affiliate block');
     if (xBlock.includes('var(--accent)') || xBlock.includes('var(--error)')) throw new Error('undefined CSS var in dashboard.css X affiliate block');
-    for (const sel of ['html.dg .x-section-tabs', 'html.dg .x-card', 'html.dg .x-workspace-tabs', 'html.dg .x-budget-kpis', 'html.dg .x-row-details', 'html.dg .x-product-review-progress']) {
+    for (const sel of ['html.dg .x-section-tabs', 'html.dg .x-card', 'html.dg .x-workspace-tabs', 'html.dg .x-ops-head', 'html.dg .x-ops-strip', 'html.dg .x-budget-details', 'html.dg .x-budget-kpis', 'html.dg .x-row-details', 'html.dg .x-product-review-progress', 'html.dg #page-budget .bud-help-details']) {
       if (!glassCss.includes(sel)) throw new Error(`shared/glass.css missing ${sel}`);
     }
     return 'ok';
