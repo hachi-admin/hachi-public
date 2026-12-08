@@ -1090,6 +1090,28 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
     }
     return 'ok';
   });
+  run('glass.css P6 iOS switches + P4 held selected rim', () => {
+    const ruleBody = (sel) => {
+      const idx = glassCss.indexOf(`${sel}{`);
+      if (idx < 0) throw new Error(`shared/glass.css missing ${sel}`);
+      return glassCss.slice(idx + sel.length + 1, glassCss.indexOf('}', idx));
+    };
+    const track = ruleBody('html.dg .cat-switch-track');
+    const knob = ruleBody('html.dg .cat-switch-track::after');
+    const onTrack = ruleBody('html.dg .cat-switch input:checked + .cat-switch-track');
+    const onKnob = ruleBody('html.dg .cat-switch input:checked + .cat-switch-track::after');
+    if (!track.includes('rgba(60,60,67') || !track.includes('!important')) throw new Error('off switch track must show pill tint and override dashboard.css !important shadow');
+    if (!onTrack.includes('var(--dg-live)') || !onTrack.includes('!important')) throw new Error('on switch track must use --dg-live and override !important shadow');
+    if (!knob.includes('background:#fff') || !onKnob.includes('background:#fff') || onKnob.includes('var(--acc)')) {
+      throw new Error('switch knob must stay white in both states (not --acc black dot)');
+    }
+    const heldSel = ruleBody('html.dg .held-row.is-sel');
+    if (heldSel.includes('var(--dg-ink)') || heldSel.includes('#000')) throw new Error('held selected card must not use a heavy black outline');
+    if (!heldSel.includes('var(--dg-glass2-bg)') || !heldSel.includes('rgba(255,255,255')) {
+      throw new Error('held selected card must use glass2 fill and luminous glass rim');
+    }
+    return 'ok';
+  });
 }
 
 if (missing) console.log(`\n${missing} function(s) missing from app.js — update scripts/smoke-render.js`);
