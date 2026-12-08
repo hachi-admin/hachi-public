@@ -134,17 +134,23 @@ function _devFindSpec(specs, proj, ref) {
   return null;
 }
 
+// Returns null when the issue's pinned spec is current, else { pinned, current }
+// (either may be '' when only a bare flag is known).
 function _devSpecDrift(issue, specs, ref) {
-  if (issue?.specDrift === true || issue?.specDrifted === true || issue?.specOutdated === true || issue?.specStale === true) {
-    return true;
+  const sd = issue?.specDrift;
+  if (sd && typeof sd === 'object') {
+    return { pinned: _devNormVer(sd.pinned ?? ref.version), current: _devNormVer(sd.current) };
   }
-  if (typeof issue?.specRef === 'object' && issue.specRef?.drifted === true) return true;
-  if (issue?.specDrift === false || issue?.specDrifted === false || issue?.specOutdated === false) return false;
-  if (!ref.version) return false;
+  if (sd === true || issue?.specDrifted === true || issue?.specOutdated === true || issue?.specStale === true) {
+    return { pinned: ref.version, current: '' };
+  }
+  if (typeof issue?.specRef === 'object' && issue.specRef?.drifted === true) return { pinned: ref.version, current: '' };
+  if (sd === false || issue?.specDrifted === false || issue?.specOutdated === false) return null;
+  if (!ref.version) return null;
   const spec = _devFindSpec(specs, _devProj(issue), ref);
-  if (!spec) return false;
+  if (!spec) return null;
   const current = _devNormVer(spec.version);
-  return Boolean(current && _devCompareVer(ref.version, current) < 0);
+  return current && _devCompareVer(ref.version, current) < 0 ? { pinned: ref.version, current } : null;
 }
 
 function _devPrState(pr) {
@@ -204,7 +210,10 @@ function _devIssueRow(issue, specs, opts = {}) {
   if (ref.version) metaParts.push(`仕様 v${ref.version}`);
 
   const chipParts = [];
-  if (drifted) chipParts.push('<span class="dev-chip is-warn">仕様が更新済み</span>');
+  if (drifted) {
+    const tip = drifted.pinned && drifted.current ? ` title="${esc(`v${drifted.pinned} → v${drifted.current}`)}"` : '';
+    chipParts.push(`<span class="dev-chip is-warn"${tip}>仕様が更新済み</span>`);
+  }
   if (stage.label) {
     const cls = stage.tone === 'warn' ? ' is-warn' : stage.tone === 'ok' ? ' is-ok' : '';
     chipParts.push(`<span class="dev-chip${cls}">${esc(stage.label)}</span>`);
