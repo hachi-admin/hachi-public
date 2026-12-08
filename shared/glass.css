@@ -224,6 +224,7 @@ html.dg .dg-stats-go{flex:none;font-size:12px;font-weight:600;color:var(--dg-ink
   html.dg .dg-stat-lbl{font-size:10px}
   html.dg .dg-stats-go{align-self:flex-end;font-size:11px}
 }
+html.dg .dg-stats-row.is-3{grid-template-columns:repeat(3,minmax(0,1fr))}
 html.dg .agent-stats-box{border-radius:22px}
 html.dg .asb-val{font-variant-numeric:tabular-nums}
 html.dg .asb-val.run{color:var(--dg-ink)}
@@ -282,6 +283,26 @@ html.dg .feed-dot.completed{background:var(--dg-live)}
 html.dg .feed-dot.running{background:var(--dg-warn)}
 html.dg .feed-dot.failed{background:var(--dg-err)}
 html.dg .feed-dot.pending,html.dg .feed-dot.cancelled{background:var(--dg-off)}
+
+/* ── 今日 SUMMARY (P1: needs-me, then pipelines + Mac) ───── */
+html.dg .dg-sum-card{
+  border-radius:22px;background:var(--dg-glass-bg);box-shadow:var(--sh);margin-bottom:12px;padding:4px 16px;
+  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
+}
+html.dg .dg-sum-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0}
+html.dg .dg-sum-row+.dg-sum-row{border-top:1px solid rgba(60,60,67,.12)}
+html.dg .dg-sum-row.is-ok .feed-text{font-weight:600}
+html.dg .dg-sum-foot{font-size:12px;color:var(--dg-ink-3);padding:0 0 8px 15px;margin-top:-8px;display:flex;align-items:center;gap:6px}
+html.dg .dg-sum-foot+.dg-sum-row{border-top:1px solid rgba(60,60,67,.12)}
+html.dg .today-tasks-hd{
+  border-bottom:0;font-size:12px;font-weight:600;color:var(--dg-ink-3);
+  letter-spacing:.02em;text-transform:none;margin:18px 4px 8px;padding-bottom:0
+}
+@media (max-width:640px){
+  html.dg .dg-sum-card{padding:2px 14px}
+  html.dg .dg-sum-row{gap:10px;padding:11px 0}
+  html.dg .dg-sum-row .feed-text{font-size:14px}
+}
 
 /* ── 受信箱 + ファクトチェック ─────────────────────────── */
 html.dg #page-inbox .page-sub{font-size:13px;color:var(--dg-ink-3);margin:0 4px 4px}

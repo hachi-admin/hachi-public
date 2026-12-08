@@ -1,5 +1,5 @@
 /* global apiUrl, _authHeaders, _handleUnauthorized, esc, _currentUser */
-/* exported _loadPipelines, setOpsView, _wsAct, _wsSetViewport, _wsOpen */
+/* exported _loadPipelines, setOpsView, _wsAct, _wsSetViewport, _wsOpen, _loadTodayHealth */
 /* ═══════════════════════════════════════════════════════════
    control-plane.js — パイプライン cards on top of 運用 › エージェント.
 
@@ -141,6 +141,7 @@ function setOpsView(view) {
 }
 
 let _cpLoadedAt = 0;
+let _cpData = null;   // last /api/pipelines body, shared with 今日's health card
 async function _loadPipelines(force = false) {
   if (!_cpMount()) return;
   const body = document.getElementById('cp-body');
@@ -153,6 +154,7 @@ async function _loadPipelines(force = false) {
     if (res.status === 401) { _handleUnauthorized(); return; }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    _cpData = data;
     body.innerHTML = _cpRender(data);
     _cpLoadedAt = Date.now();
   } catch (e) {
@@ -304,6 +306,48 @@ function _wsSettings(ws, data, ui) {
   </details>`;
 }
 
+// The one main action on the Mac card, here and on 今日.
+function _wsPrimary(m, ui) {
+  const dis = ui.busy ? ' disabled' : '';
+  if (m.ws.status === 'revoked') return `<button type="button" class="ws-btn is-pri" onclick="_wsAct('rotate','${esc(m.ws.id)}')"${dis}>トークン再発行</button>`;
+  if (m.paused || m.ws.status === 'paused') return `<button type="button" class="ws-btn is-pri" onclick="_wsAct('pause')"${dis}>再開</button>`;
+  return `<button type="button" class="ws-btn is-pri" onclick="_wsOpen('run')"${dis}>実行</button>`;
+}
+
+/* 今日's second card: is anything broken? Only failed or stopped pipelines get a row; when none
+   are, one green line says so. Then the Mac in one row with the same main action as on 運用.
+   No pipeline data yet, a 403 or no Mac registered: that part is left out, never shown as an error. */
+function _todayHealthHtml(cpData, wsData, ui = {}, now = Date.now()) {
+  const row = (tone, title, sub, foot) => `<article class="dg-sum-row is-${tone}">
+      <div class="dg-card-main"><div class="dg-card-title"><span class="dg-dot is-${tone}" aria-hidden="true"></span><span class="feed-text">${title}</span></div>
+        ${sub ? `<div class="dg-card-sub" title="${esc(sub)}">${esc(sub)}</div>` : ''}</div>
+      <div class="dg-card-foot">${foot}</div></article>`;
+  const ops = '<button type="button" class="ws-more" onclick="navTo(\'overview\',true)">運用 ›</button>';
+  const rows = [];
+  const list = cpData?.pipelines ?? [];
+  if (list.length) {
+    const broken = list.map((p) => [p, _cpState(p)]).filter(([, [tone]]) => tone === 'bad' || tone === 'off');
+    for (const [p, [tone, label]] of broken) {
+      const [name] = _CP_NAMES[p.id] ?? [p.title || p.id];
+      const last = p.lastRun ? `最終実行 ${_cpAgo(p.lastRun.at, now)} · ${_CP_STATUS[p.lastRun.status] ?? '—'}` : '';
+      rows.push(row(tone === 'bad' ? 'bad' : 'off', `${esc(name)} · ${label}`, last,
+        '<button type="button" class="ws-btn is-pri" onclick="navTo(\'overview\',true)">見る</button>'));
+    }
+    const fine = list.length - broken.length;
+    if (!broken.length) rows.push(row('ok', `パイプライン ${list.length}件すべて正常`, '', ops));
+    else if (fine) rows.push(`<div class="dg-sum-foot">他のパイプライン ${fine}件は正常 · ${ops}</div>`);
+  }
+  if (wsData && !wsData.forbidden) {
+    const m = _wsMeta(wsData, ui, now);
+    if (m.ws) {
+      const line = _wsLine(m, now);
+      rows.push(row(m.tone === 'warn' ? 'warn' : m.tone, `${esc(m.ws.name || m.ws.id)} · ${m.label}`, line.text,
+        `${_wsPrimary(m, ui)}<button type="button" class="ws-more" onclick="_wsOpen()">詳細 ›</button>`));
+    }
+  }
+  return rows.length ? `<section class="dg-sum-card" aria-label="パイプラインとMac">${rows.join('')}</section>` : '';
+}
+
 /* data: the GET /api/workstations body, or { forbidden: true } after a 403.
    ui: { me, url, viewport, token, error, busy } — form state and the one-time token, kept by the loader.
    Renders the compact Mac card: name, status dot + pill, 1-line job status, 1 primary action, 詳細 ›. */
@@ -321,12 +365,7 @@ function _wsRender(data, ui = {}, now = Date.now()) {
       </article></section>`;
   }
   const line = _wsLine(m, now);
-  const dis = ui.busy ? ' disabled' : '';
-  const primary = m.ws.status === 'revoked'
-    ? `<button type="button" class="ws-btn is-pri" onclick="_wsAct('rotate','${esc(m.ws.id)}')"${dis}>トークン再発行</button>`
-    : (m.paused || m.ws.status === 'paused')
-      ? `<button type="button" class="ws-btn is-pri" onclick="_wsAct('pause')"${dis}>再開</button>`
-      : `<button type="button" class="ws-btn is-pri" onclick="_wsOpen('run')"${dis}>実行</button>`;
+  const primary = _wsPrimary(m, ui);
   return `<section class="ws"><div class="ws-title">ワークステーション</div>${notices}
     <article class="cp-card ws-card is-${m.tone}">
       <div class="cp-hd"><b>${esc(m.ws.name || m.ws.id)}</b><span class="cp-pill is-${m.tone}">${m.label}</span></div>
@@ -397,6 +436,8 @@ function _wsPaint() {
   const ui = _wsUiState();
   const body = document.getElementById('ws-body');
   if (body) body.innerHTML = _wsRender(_wsData, ui);
+  const today = document.getElementById('today-health');
+  if (today) today.innerHTML = _todayHealthHtml(_cpData, _wsData, ui);
   const ov = document.getElementById('detail-overlay');
   const content = document.getElementById('detail-content');
   if (ov?.classList.contains('open') && content?.querySelector('#ws-sheet')) {
@@ -434,11 +475,10 @@ async function _wsFetch(path, body) {
 }
 
 async function _loadWorkstations() {
-  let body = document.getElementById('ws-body');
-  if (!body) {
-    const cp = document.getElementById('control-plane');
-    if (!cp) return;
-    body = document.createElement('div');
+  // 今日 reads the Mac too, before 運用 has ever been opened; the card there is mounted when it is.
+  const cp = document.getElementById('control-plane');
+  if (cp && !document.getElementById('ws-body')) {
+    const body = document.createElement('div');
     body.id = 'ws-body';
     cp.appendChild(body);
   }
@@ -450,6 +490,20 @@ async function _loadWorkstations() {
     _wsUi.error = `ワークステーションを読み込めませんでした（${e.message}）`;
   }
   _wsPaint();
+}
+
+/* 今日's health card: pipelines and the Mac, at most once a minute unless asked. A failure leaves
+   the card as it was; 運用 is where the error is shown. */
+let _todayHealthAt = 0;
+async function _loadTodayHealth(force = false) {
+  if (!force && Date.now() - _todayHealthAt < 60_000) return;
+  _todayHealthAt = Date.now();
+  await Promise.allSettled([
+    _wsFetch('/api/pipelines').then((d) => { if (!d.forbidden) _cpData = d; }),
+    _loadWorkstations(),
+  ]);
+  const today = document.getElementById('today-health');
+  if (today) today.innerHTML = _todayHealthHtml(_cpData, _wsData, _wsUiState());
 }
 
 function _wsSetViewport(v) {
