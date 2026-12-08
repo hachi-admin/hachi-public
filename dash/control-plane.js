@@ -1,5 +1,5 @@
 /* global apiUrl, _authHeaders, _handleUnauthorized, esc, _currentUser */
-/* exported _loadPipelines, setOpsView, _wsAct, _wsSetViewport, _wsOpen, _loadTodayHealth */
+/* exported _loadPipelines, setOpsView, _cpPause, _wsAct, _wsSetViewport, _wsOpen, _loadTodayHealth */
 /* ═══════════════════════════════════════════════════════════
    control-plane.js — パイプライン cards on top of 運用 › エージェント.
 
@@ -13,9 +13,10 @@
    hides whichever view is off, so the office's own draw loop stops while it is hidden (its
    IntersectionObserver sees it leave the screen). The choice is remembered per browser.
 
-   The pipeline cards are read-only; the ワークステーション card below them (second half of this file)
-   acts. Uses app.js's apiUrl, _authHeaders, _handleUnauthorized and shared/ui.js esc, only
-   when called; _cpRender is pure so scripts/smoke-render.js can run it against stub data.
+   Pipeline cards can pause/resume via POST /api/pipelines/:id/pause; the ワークステーション card
+   below them (second half of this file) acts on the Mac runner. Uses app.js's apiUrl, _authHeaders,
+   _handleUnauthorized and shared/ui.js esc, only when called; _cpRender is pure so
+   scripts/smoke-render.js can run it against stub data.
    ═══════════════════════════════════════════════════════════ */
 
 const _CP_VIEW_KEY = 'dash-ops-view';
@@ -46,11 +47,13 @@ function _cpAgo(iso, now) {
   return `${Math.round(m / 1440)}日前`;
 }
 
+const _cpIsPaused = (p) => Boolean(p?.paused) || !p?.enabled;
+
 /* One status per card, in the order the operator acts on it: off, needs a look, fine. A card
    "needs a look" when its last run failed, or when at least 3 runs finished this week and a fifth
    or more of them failed — one failure among two runs is noise, not a trend. */
 function _cpState(p) {
-  if (!p.enabled) return ['off', '停止中'];
+  if (_cpIsPaused(p)) return ['off', '停止中'];
   const er = p.errorRate7d ?? {};
   if (_CP_FAILED.has(p.lastRun?.status) || ((er.total ?? 0) >= 3 && (er.rate ?? 0) >= 0.2)) return ['bad', '要確認'];
   if (!p.lastRun) return ['idle', '実行なし'];
@@ -75,9 +78,11 @@ function _cpDrawer(p, jpyPerUsd, now) {
   </details>`;
 }
 
-function _cpCard(p, jpyPerUsd, now) {
+function _cpCard(p, jpyPerUsd, now, ui = {}) {
   const [name, cadence] = _CP_NAMES[p.id] ?? [p.title || p.id, p.cadence || ''];
   const [tone, label] = _cpState(p);
+  const paused = _cpIsPaused(p);
+  const busy = Boolean(ui.busyId && ui.busyId === p.id);
   const er = p.errorRate7d ?? { failed: 0, total: 0, rate: 0 };
   const last = p.lastRun;
   const failedLast = _CP_FAILED.has(last?.status);
@@ -91,17 +96,21 @@ function _cpCard(p, jpyPerUsd, now) {
       <div><dt>費用 7日 / 30日</dt><dd>${p.spend7d?.tracked === false ? '<small>未計測</small>' : `${spend(p.spend7d)}<small> / ${spend(p.spend30d)}</small>`}</dd></div>
     </dl>
     ${failedLast && last.error ? `<div class="cp-err">${esc(last.error)}</div>` : ''}
+    ${p.id ? `<div class="cp-acts">
+      <button type="button" class="ws-btn${paused ? ' is-pri' : ''}" data-pipeline-id="${esc(p.id)}" onclick="_cpPause(this.dataset.pipelineId,${!paused})"${busy ? ' disabled' : ''}>${paused ? '再開' : '一時停止'}</button>
+    </div>` : ''}
     ${_cpDrawer(p, jpyPerUsd, now)}
   </article>`;
 }
 
 /* data: the /api/pipelines body. Returns the HTML for #cp-body. */
-function _cpRender(data, now = Date.now()) {
+function _cpRender(data, now = Date.now(), ui = {}) {
+  const err = ui.error ? `<div class="bud-notice is-bad">${esc(ui.error)}</div>` : '';
   const list = data?.pipelines ?? [];
-  if (!list.length) return '<div class="bud-empty">パイプラインの情報がまだありません</div>';
+  if (!list.length) return `${err}<div class="bud-empty">パイプラインの情報がまだありません</div>`;
   const rate = Number(data.jpyPerUsd) || 150;
   const loose = data.unassignedAgents ?? [];
-  return `<div class="cp-grid">${list.map((p) => _cpCard(p, rate, now)).join('')}</div>
+  return `${err}<div class="cp-grid">${list.map((p) => _cpCard(p, rate, now, ui)).join('')}</div>
     <div class="cp-foot">${data.generatedAt ? `${_cpAgo(data.generatedAt, now)}に集計` : ''}${loose.length
       ? ` · どのパイプラインにも入っていないエージェント: <span class="mono">${loose.map(esc).join(', ')}</span>` : ''}</div>`;
 }
@@ -140,8 +149,28 @@ function setOpsView(view) {
   });
 }
 
+const _cpUi = { busyId: '', error: '' };
 let _cpLoadedAt = 0;
 let _cpData = null;   // last /api/pipelines body, shared with 今日's health card
+
+function _cpPaint() {
+  const body = document.getElementById('cp-body');
+  if (body && _cpData) body.innerHTML = _cpRender(_cpData, Date.now(), _cpUi);
+  const today = document.getElementById('today-health');
+  if (today) today.innerHTML = _todayHealthHtml(_cpData, _wsData, _wsUiState());
+}
+
+async function _fetchPipelines() {
+  const res = await fetch(apiUrl('/api/pipelines'), { headers: _authHeaders() });
+  if (res.status === 401) { _handleUnauthorized(); return false; }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  _cpData = data;
+  _cpLoadedAt = Date.now();
+  _cpPaint();
+  return true;
+}
+
 async function _loadPipelines(force = false) {
   if (!_cpMount()) return;
   const body = document.getElementById('cp-body');
@@ -149,18 +178,39 @@ async function _loadPipelines(force = false) {
   if (!force && Date.now() - _cpLoadedAt < 60_000 && body.innerHTML) return;
   _loadWorkstations();
   if (!body.innerHTML) body.innerHTML = '<div class="bud-empty">読み込み中…</div>';
+  _cpUi.error = '';
   try {
-    const res = await fetch(apiUrl('/api/pipelines'), { headers: _authHeaders() });
-    if (res.status === 401) { _handleUnauthorized(); return; }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    _cpData = data;
-    body.innerHTML = _cpRender(data);
-    _cpLoadedAt = Date.now();
+    await _fetchPipelines();
   } catch (e) {
     body.innerHTML = `<div class="bud-notice is-bad">パイプラインを読み込めませんでした（${esc(e.message)}）。
       <button type="button" class="cp-refresh" onclick="_loadPipelines(true)">もう一度</button></div>`;
   }
+}
+
+async function _cpPause(id, paused) {
+  if (!id || _cpUi.busyId) return;
+  _cpUi.error = '';
+  _cpUi.busyId = id;
+  _cpPaint();
+  let failed = '';
+  try {
+    const res = await fetch(apiUrl(`/api/pipelines/${encodeURIComponent(id)}/pause`), {
+      method: 'POST',
+      headers: { ..._authHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paused: Boolean(paused) }),
+    });
+    if (res.status === 401) { _cpUi.busyId = ''; _cpPaint(); _handleUnauthorized(); return; }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    _cpUi.busyId = '';
+    await _fetchPipelines();
+    return;
+  } catch (e) {
+    failed = e.message;
+  }
+  _cpUi.busyId = '';
+  _cpUi.error = `${paused ? '一時停止' : '再開'}できませんでした（${failed}）`;
+  _cpPaint();
 }
 
 /* ═══════════════════════════════════════════════════════════
