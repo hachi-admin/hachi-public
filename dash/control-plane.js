@@ -48,6 +48,10 @@ function _cpAgo(iso, now) {
 }
 
 const _cpIsPaused = (p) => Boolean(p?.paused) || !p?.enabled;
+/* The button follows the pause switch only: a pipeline that is off because its jobs are off in the
+   calendar is not paused, so 再開 there would be refused (409). X has no scheduled jobs here (400):
+   it is switched on and off in its own settings. */
+const _cpCanPause = (p) => Boolean(p?.id) && p.id !== 'x-affiliate';
 
 /* One status per card, in the order the operator acts on it: off, needs a look, fine. A card
    "needs a look" when its last run failed, or when at least 3 runs finished this week and a fifth
@@ -81,7 +85,7 @@ function _cpDrawer(p, jpyPerUsd, now) {
 function _cpCard(p, jpyPerUsd, now, ui = {}) {
   const [name, cadence] = _CP_NAMES[p.id] ?? [p.title || p.id, p.cadence || ''];
   const [tone, label] = _cpState(p);
-  const paused = _cpIsPaused(p);
+  const paused = p.paused === true;
   const busy = Boolean(ui.busyId && ui.busyId === p.id);
   const er = p.errorRate7d ?? { failed: 0, total: 0, rate: 0 };
   const last = p.lastRun;
@@ -96,7 +100,7 @@ function _cpCard(p, jpyPerUsd, now, ui = {}) {
       <div><dt>費用 7日 / 30日</dt><dd>${p.spend7d?.tracked === false ? '<small>未計測</small>' : `${spend(p.spend7d)}<small> / ${spend(p.spend30d)}</small>`}</dd></div>
     </dl>
     ${failedLast && last.error ? `<div class="cp-err">${esc(last.error)}</div>` : ''}
-    ${p.id ? `<div class="cp-acts">
+    ${_cpCanPause(p) ? `<div class="cp-acts">
       <button type="button" class="ws-btn${paused ? ' is-pri' : ''}" data-pipeline-id="${esc(p.id)}" onclick="_cpPause(this.dataset.pipelineId,${!paused})"${busy ? ' disabled' : ''}>${paused ? '再開' : '一時停止'}</button>
     </div>` : ''}
     ${_cpDrawer(p, jpyPerUsd, now)}

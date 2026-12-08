@@ -751,10 +751,12 @@ let _cpPauseFlowTest = null;
     const h = cp._cpRender(data, now);
     if ((h.match(/class="cp-card /g) || []).length !== 4) throw new Error('expected 4 cards');
     for (const want of ['note 記事', '動作中', '要確認', '停止中', '未計測', '¥1,234', '1/40', 'Brand New', 'pr-agent', '&lt;b&gt;boom',
-      'class="ws-btn"', 'class="ws-btn is-pri"', '>一時停止</button>', '>再開</button>', 'data-pipeline-id="note-publishing"',
-      'onclick="_cpPause(this.dataset.pipelineId,true)"', 'onclick="_cpPause(this.dataset.pipelineId,false)"']) {
+      'class="ws-btn"', '>一時停止</button>', 'data-pipeline-id="note-publishing"',
+      'onclick="_cpPause(this.dataset.pipelineId,true)"']) {
       if (!h.includes(want)) throw new Error(`missing ${want}`);
     }
+    if (h.includes('data-pipeline-id="x-affiliate"')) throw new Error('X is switched in its own settings: no pause button');
+    if (h.includes('>再開</button>')) throw new Error('nothing is paused: 再開 must not show');
     if (h.includes('<b>boom</b>')) throw new Error('an error message was not escaped');
     return h;
   });
@@ -765,6 +767,8 @@ let _cpPauseFlowTest = null;
     if (!h.includes('data-pipeline-id="note-publishing" onclick="_cpPause(this.dataset.pipelineId,false)" disabled')) throw new Error('busy card button must be disabled');
     if (h.includes('data-pipeline-id="audits-health" onclick="_cpPause(this.dataset.pipelineId,true)" disabled')) throw new Error('non-busy card button must stay enabled');
     if (!h.includes('&lt;img onerror=1&gt;') || h.includes('<img onerror=1>')) throw new Error('error notice was not escaped');
+    const off = cp._cpRender({ ...data, pipelines: [{ ...data.pipelines[0], enabled: false }] }, now);
+    if (!off.includes('停止中') || !off.includes('>一時停止</button>')) throw new Error('off but not paused must offer 一時停止, not 再開');
     return h;
   });
   run('_cpState thresholds', () => {
