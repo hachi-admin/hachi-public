@@ -1,5 +1,5 @@
 /* Bumped with every change to a cached asset — see scripts/check-asset-version.js. */
-const DASH_BUILD = '168';
+const DASH_BUILD = '176';
 
 /* ═══════════════════════════════════════════════════════════
    app.js — hachi Dashboard (static GitHub Pages edition)
@@ -393,7 +393,8 @@ const DESTINATIONS = {
   today:     { label: '今日', pages: [ ['tasks','タスク'], ['calendar','カレンダー'], ['inbox','受信箱'] ] },
   articles:  { label: '記事', pages: [ ['articles','マガジン'], ['held','確認待ち'], ['note-import','noteインポート'], ['hero-presets','文字スタイル'], ['image-prompts','画風'] ] },
   knowledge: { label: '知識', pages: [ ['knowledge','情報源'], ['wiki','Wiki'] ] },
-  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['dev','開発'], ['analytics','分析'] ] },
+  // X BOT is a page of 運用 (outline P4); x-affiliate.js owns its #xentry route and sign-in.
+  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['dev','開発'], ['analytics','分析'], ['x-affiliate','X BOT'] ] },
   system:    { label: '設定', pages: [ ['settings','設定'], ['budget','月間予算'], ['docs','ドキュメント'] ] },
 };
 
@@ -431,6 +432,7 @@ function navTo(target, asPage = false) {
   }
   _activeDest = dest;
   _lastPage[dest] = pageId;
+  if (pageId === 'x-affiliate') { window.HachiXAffiliate?.open(); return; }
   _activePage = pageId;
   _xRouteActive = false;
   const navGeneration = ++_navGeneration;
@@ -467,7 +469,27 @@ function _renderDestSub(dest, pageId) {
   bar.innerHTML = pages.map(([id, label]) =>
     `<button class="dest-sub-btn${id === pageId ? ' active' : ''}" role="tab" aria-selected="${id === pageId}" onclick="navTo('${id}',true)">${label}</button>`
   ).join('');
+  _markScrollEdges(bar);
+  bar.querySelector('.dest-sub-btn.active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
+
+/* A strip of tabs wider than the phone scrolls; the fade on the side with more says so (P4: tabs
+   fit or scroll visibly). Used by the section strip here and X BOT's tabs in x-affiliate.js. */
+function _markScrollEdges(strip) {
+  if (!strip) return;
+  const mark = () => {
+    const more = strip.scrollWidth - strip.clientWidth;
+    strip.classList.toggle('more-l', more > 2 && strip.scrollLeft > 2);
+    strip.classList.toggle('more-r', more > 2 && strip.scrollLeft < more - 2);
+  };
+  if (!strip._edgeWatch) {
+    strip._edgeWatch = true;
+    strip.addEventListener('scroll', mark, { passive: true });
+    window.addEventListener('resize', mark, { passive: true });
+  }
+  requestAnimationFrame(mark);
+}
+window._markScrollEdges = _markScrollEdges;
 
 // Per-page lazy initialisation, unchanged in behaviour — just moved out of navTo so the
 // destination logic above stays readable.

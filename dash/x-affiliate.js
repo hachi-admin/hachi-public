@@ -172,20 +172,16 @@
       try { target.setSelectionRange(saved.start, saved.end, saved.direction || 'none'); } catch {}
     }
   }
+  // X BOT is a page of 運用 (outline P4): while it is open, 運用 is the chosen tab and the section
+  // strip shows 運用's pages with X BOT selected. Leaving is app.js navTo, which resets both.
   function syncNavigation(active) {
-    const desktop = document.getElementById('x-affiliate-entry');
-    const mobile = document.getElementById('x-affiliate-mobile-entry');
-    [desktop, mobile].forEach(button => {
-      if (!button) return;
-      button.classList.toggle('active', active);
-      button.setAttribute('aria-selected', String(active));
+    if (!active) return;
+    document.querySelectorAll('.nav-pill[data-dest], .mob-tab[data-dest]').forEach(button => {
+      const on = button.dataset.dest === 'ops';
+      button.classList.toggle('active', on);
+      button.setAttribute('aria-selected', String(on));
     });
-    // The section tabs belong to the dashboard page that was open before; X BOT has none of its own.
-    const sub = document.getElementById('dest-sub'); if (sub) sub.style.display = active ? 'none' : '';
-    if (active) document.querySelectorAll('.nav-pill[data-dest], .mob-tab[data-dest]').forEach(button => {
-      button.classList.remove('active');
-      button.setAttribute('aria-selected', 'false');
-    });
+    window._renderDestSub?.('ops', 'x-affiliate');
   }
   function isAdmin() { return state.context?.member?.role === 'admin'; }
   function enforceMemberUI() {
@@ -254,7 +250,9 @@
       });
       return tab;
     });
-    return el('div', { className: 'x-section-tabs', role: 'tablist', 'aria-label': 'X BOT管理メニュー' }, tabs);
+    const strip = el('div', { className: 'x-section-tabs', role: 'tablist', 'aria-label': 'X BOT管理メニュー' }, tabs);
+    window._markScrollEdges?.(strip);
+    return strip;
   }
   function sectionPanel(panelId, children) {
     const panel = el('section', {
@@ -2570,7 +2568,7 @@
   async function login() { if (!FEATURE_ENABLED) return; location.assign(`${API_ORIGIN}/auth/login?return=${encodeURIComponent(location.origin + location.pathname + '#xentry')}`); }
   async function callback() { const code = pendingCode; if (!code || !FEATURE_ENABLED) return; const verifier = sessionStorage.getItem(VERIFIER_KEY); sessionStorage.removeItem(VERIFIER_KEY); if (!verifier) return; const r = await fetch(`${API_ORIGIN}/api/x-auth/exchange`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, verifier }) }); if (!r.ok) throw new Error('X認証コードを交換できませんでした'); const d = await r.json(); installSession(d.token || d.jwt || '', verifier); }
   async function authenticate() { if (pendingCode) await callback(); else await exchangeDashboardSession(); }
-  function boot() { const root = document.getElementById('page-x-affiliate'); if (!root) return; const entry = document.getElementById('x-affiliate-entry'); const mobile = document.getElementById('x-affiliate-mobile-entry'); const open = () => { window._dashInvalidate?.(); location.hash = 'xentry'; render(root); exchangeDashboardSession().then(() => { if (location.hash.startsWith('#xentry')) render(root); }).catch(e => { sharedAuthError = e.message; if (location.hash.startsWith('#xentry')) render(root); }); root.scrollIntoView?.({ block: 'start' }); }; entry?.addEventListener('click', open); mobile?.addEventListener('click', open); if (location.hash.startsWith('#xentry')) render(root); authenticate().then(() => { if (location.hash.startsWith('#xentry')) render(root); }).catch(e => { sharedAuthError = e.message; if (location.hash.startsWith('#xentry')) render(root); }); }
+  function boot() { const root = document.getElementById('page-x-affiliate'); if (!root) return; const open = () => { window._dashInvalidate?.(); location.hash = 'xentry'; render(root); exchangeDashboardSession().then(() => { if (location.hash.startsWith('#xentry')) render(root); }).catch(e => { sharedAuthError = e.message; if (location.hash.startsWith('#xentry')) render(root); }); root.scrollIntoView?.({ block: 'start' }); }; window.HachiXAffiliate.open = open; if (location.hash.startsWith('#xentry')) render(root); authenticate().then(() => { if (location.hash.startsWith('#xentry')) render(root); }).catch(e => { sharedAuthError = e.message; if (location.hash.startsWith('#xentry')) render(root); }); }
   window.HachiXAffiliate = { api, login, logout, challenge, cleanFragment, isActive: () => location.hash.startsWith('#xentry'), setActive: syncNavigation, refresh: () => { const r = document.getElementById('page-x-affiliate'); if (r) render(r); }, signOut: logout };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 }());

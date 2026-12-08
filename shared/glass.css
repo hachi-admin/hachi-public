@@ -1120,7 +1120,9 @@ html.dg .x-budget-kpi-val{font-size:20px;font-weight:800;color:var(--dg-ink);fon
 html.dg .x-budget-kpi-sub{font-size:11px;color:var(--dg-ink-3);line-height:1.45;font-variant-numeric:tabular-nums}
 @media (max-width:640px){
   html.dg .x-card{padding:14px;border-radius:20px}
-  html.dg .x-section-tabs{display:flex;margin-inline:0}
+  html.dg .x-section-tabs{display:flex;margin-inline:0;overflow-x:auto;scrollbar-width:none}
+  html.dg .x-section-tabs::-webkit-scrollbar{display:none}
+  html.dg .x-section-tab{flex:0 0 auto;padding:0 12px}
   html.dg .x-workspace-tabs{border-radius:18px}
   html.dg .x-budget-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   html.dg .x-row{flex-direction:row;align-items:center}

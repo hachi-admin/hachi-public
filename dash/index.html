@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=175">
-<link rel="stylesheet" href="dashboard.css?v=175">
-<link rel="stylesheet" href="../shared/glass.css?v=175">
+<link rel="stylesheet" href="../shared/neu.css?v=176">
+<link rel="stylesheet" href="dashboard.css?v=176">
+<link rel="stylesheet" href="../shared/glass.css?v=176">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -35,7 +35,6 @@
     <button class="nav-pill" data-dest="knowledge" role="tab">知識</button>
     <button class="nav-pill" data-dest="ops" role="tab">運用</button>
     <button class="nav-pill" data-dest="system" role="tab">設定</button>
-    <button class="nav-pill" id="x-affiliate-entry" type="button" aria-label="X投稿BOT管理">X BOT</button>
   </nav>
 
   <div class="header-controls">
@@ -75,7 +74,7 @@
 
 <main class="page-area">
 
-  <section class="page" id="page-x-affiliate" data-dest="x-affiliate" hidden></section>
+  <section class="page" id="page-x-affiliate" data-dest="ops" hidden></section>
 
   <!-- ── OVERVIEW ─────────────────────────────── -->
   <section class="page" id="page-overview" data-dest="ops">
@@ -1078,7 +1077,6 @@
      MOBILE BOTTOM TAB BAR
 ════════════════════════════════════════════════ -->
 <nav class="mob-tab-bar" role="tablist">
-  <button class="mob-tab" id="x-affiliate-mobile-entry" type="button" role="tab" aria-label="X投稿BOT管理" aria-selected="false"><i class="ni ni-x" aria-hidden="true"></i><span>X BOT</span></button>
   <button class="mob-tab active" data-dest="today" onclick="navTo('today')">
     <i class="ni ni-today" aria-hidden="true"></i>
     <span>今日</span>
@@ -1137,14 +1135,14 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=175"></script>
-<script src="x-affiliate.js?v=175"></script>
+<script src="../shared/ui.js?v=176"></script>
+<script src="x-affiliate.js?v=176"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=175"></script>
-<script src="control-plane.js?v=175"></script>
-<script src="held.js?v=175"></script>
-<script src="dev-board.js?v=175"></script>
-<script src="app.js?v=175"></script>
-<script src="office.js?v=175"></script>
+<script src="budget.js?v=176"></script>
+<script src="control-plane.js?v=176"></script>
+<script src="held.js?v=176"></script>
+<script src="dev-board.js?v=176"></script>
+<script src="app.js?v=176"></script>
+<script src="office.js?v=176"></script>
 </body>
 </html>
