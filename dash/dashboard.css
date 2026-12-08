@@ -3943,6 +3943,7 @@ body.sheet-open{overflow:hidden}
 .cp-stats dd small{font-size:11px;font-weight:600;color:var(--m)}
 .cp-stats dd.is-bad{color:var(--red)}
 .cp-err{font-size:11px;line-height:1.5;color:var(--red);background:var(--bg);box-shadow:var(--sh-in);border-radius:12px;padding:8px 10px;overflow-wrap:anywhere;max-height:4.5em;overflow:hidden}
+.cp-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
 .cp-more summary{font-size:12px;color:var(--acc);cursor:pointer;padding:2px 0}
 .cp-sub{font-size:10px;color:var(--m);margin:8px 0 4px}
 .cp-list{list-style:none;margin:0;padding:0}

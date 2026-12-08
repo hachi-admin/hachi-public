@@ -725,9 +725,11 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
 /* control-plane.js — the パイプライン cards. Its render is pure, so it runs against the shapes
  * GET /api/pipelines actually returns: a healthy card, a failing one, an untracked (X) one, a
  * switched-off one, and the empty and missing-field cases. */
+let _cpPauseFlowTest = null;
+let _cpRunNowFlowTest = null;
 {
   const cpSrc = fs.readFileSync(path.join(root, 'dash/control-plane.js'), 'utf8');
-  const cp = new Function('esc', 'localStorage', 'document', `${cpSrc}\nreturn { _cpRender, _cpState };`)(
+  const cp = new Function('esc', 'localStorage', 'document', `${cpSrc}\nreturn { _cpRender, _cpState, _cpRunNowReasonJa };`)(
     esc, { getItem: () => null, setItem() {} }, { getElementById: () => null, querySelectorAll: () => [] });
   const now = Date.parse('2026-12-07T00:00:00Z');
   const money = (jpy, tracked = true) => ({ usd: jpy / 150, jpy, calls: 3, tracked });
@@ -749,11 +751,64 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
   run('_cpRender mixed',   () => {
     const h = cp._cpRender(data, now);
     if ((h.match(/class="cp-card /g) || []).length !== 4) throw new Error('expected 4 cards');
-    for (const want of ['note 記事', '動作中', '要確認', '停止中', '未計測', '¥1,234', '1/40', 'Brand New', 'pr-agent', '&lt;b&gt;boom']) {
+    for (const want of ['note 記事', '動作中', '要確認', '停止中', '未計測', '¥1,234', '1/40', 'Brand New', 'pr-agent', '&lt;b&gt;boom',
+      'class="ws-btn"', '>一時停止</button>', '>今すぐ実行</button>', 'data-pipeline-id="note-publishing"',
+      'onclick="_cpPause(this.dataset.pipelineId,true)"', 'onclick="_cpRunNow(this.dataset.pipelineId)"']) {
       if (!h.includes(want)) throw new Error(`missing ${want}`);
     }
+    if (h.includes('data-pipeline-id="x-affiliate"')) throw new Error('X is switched in its own settings: no pause button');
+    if (h.includes('>再開</button>')) throw new Error('nothing is paused: 再開 must not show');
     if (h.includes('<b>boom</b>')) throw new Error('an error message was not escaped');
     return h;
+  });
+  run('_cpRender paused, busy & error', () => {
+    const pausedData = { ...data, pipelines: [{ ...data.pipelines[0], enabled: true, paused: true }, data.pipelines[1]] };
+    const h = cp._cpRender(pausedData, now, { busyId: 'note-publishing', error: '<img onerror=1>' });
+    if (!h.includes('cp-card is-off') || !h.includes('停止中') || !h.includes('>再開</button>')) throw new Error('paused card must show 停止中 and 再開');
+    if (!h.includes('data-pipeline-id="note-publishing" onclick="_cpPause(this.dataset.pipelineId,false)" disabled')) throw new Error('busy card button must be disabled');
+    if (h.includes('data-pipeline-id="audits-health" onclick="_cpPause(this.dataset.pipelineId,true)" disabled')) throw new Error('non-busy card button must stay enabled');
+    if (!h.includes('&lt;img onerror=1&gt;') || h.includes('<img onerror=1>')) throw new Error('error notice was not escaped');
+    const off = cp._cpRender({ ...data, pipelines: [{ ...data.pipelines[0], enabled: false }] }, now);
+    if (!off.includes('停止中') || !off.includes('>一時停止</button>')) throw new Error('off but not paused must offer 一時停止, not 再開');
+    if (!off.includes('onclick="_cpRunNow(this.dataset.pipelineId)" disabled>今すぐ実行</button>')) throw new Error('off card must disable 今すぐ実行');
+    if (!h.includes('data-pipeline-id="note-publishing" onclick="_cpRunNow(this.dataset.pipelineId)" disabled>今すぐ実行</button>')) {
+      throw new Error('paused/busy card must disable 今すぐ実行');
+    }
+    if (h.includes('data-pipeline-id="audits-health" onclick="_cpRunNow(this.dataset.pipelineId)" disabled')) {
+      throw new Error('idle non-busy card must keep 今すぐ実行 enabled');
+    }
+    return h;
+  });
+  run('_cpRender running & card error', () => {
+    const runningFlag = cp._cpRender({ ...data, pipelines: [{ ...data.pipelines[0], running: true }] }, now);
+    if (!runningFlag.includes('onclick="_cpRunNow(this.dataset.pipelineId)" disabled>今すぐ実行</button>')) {
+      throw new Error('running:true card must disable 今すぐ実行');
+    }
+    const runningLast = cp._cpRender({ ...data, pipelines: [{ ...data.pipelines[0], lastRun: { ...data.pipelines[0].lastRun, status: 'running' } }] }, now);
+    if (!runningLast.includes('onclick="_cpRunNow(this.dataset.pipelineId)" disabled>今すぐ実行</button>')) {
+      throw new Error('lastRun.status=running card must disable 今すぐ実行');
+    }
+    const pendingLast = cp._cpRender({ ...data, pipelines: [{ ...data.pipelines[0], lastRun: { ...data.pipelines[0].lastRun, status: 'pending' } }] }, now);
+    if (!pendingLast.includes('onclick="_cpRunNow(this.dataset.pipelineId)" disabled>今すぐ実行</button>')) {
+      throw new Error('lastRun.status=pending card must disable 今すぐ実行');
+    }
+    const cardErr = cp._cpRender(data, now, { errorId: 'note-publishing', error: '<b>一時停止中</b>' });
+    if (!cardErr.includes('role="alert">&lt;b&gt;一時停止中&lt;/b&gt;</div>') || cardErr.includes('bud-notice is-bad')) {
+      throw new Error('card-scoped error must render escaped inside the card');
+    }
+    return cardErr;
+  });
+  run('_cpRunNowReasonJa', () => {
+    const r = cp._cpRunNowReasonJa;
+    if (r({ reason: 'paused' }) !== '一時停止中です') throw new Error('paused reason mismatch');
+    if (r({ reason: 'already_running' }) !== 'すでに実行中です') throw new Error('already_running reason mismatch');
+    if (r({ reason: 'spend_cap' }) !== '今月の予算上限に達しています') throw new Error('spend_cap reason mismatch');
+    if (r({ error: 'Pipeline is paused' }) !== '一時停止中です') throw new Error('english paused mismatch');
+    if (r({ error: 'Pipeline already has a running task' }) !== 'すでに実行中です') throw new Error('english running mismatch');
+    if (r({ error: '[token-budget] monthly cap reached' }) !== '今月の予算上限に達しています') throw new Error('english cap mismatch');
+    if (r({ error: '今月の予算上限（¥5,000）に達しています' }) !== '今月の予算上限（¥5,000）に達しています') throw new Error('ja message must be kept');
+    if (r({}) !== '現在は実行できません') throw new Error('empty 409 fallback mismatch');
+    return 'ok';
   });
   run('_cpState thresholds', () => {
     const s = (p) => cp._cpState({ enabled: true, lastRun: { status: 'completed' }, ...p })[0];
@@ -761,8 +816,202 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
     if (s({ errorRate7d: { total: 5, rate: 0.2 } }) !== 'bad') throw new Error('20% of 5 should flag');
     if (s({ lastRun: { status: 'abandoned' } }) !== 'bad') throw new Error('a failed last run should flag');
     if (s({ lastRun: null }) !== 'idle') throw new Error('no runs should read as idle');
+    const pausedState = cp._cpState({ enabled: true, paused: true, lastRun: { status: 'failed' } });
+    if (pausedState[0] !== 'off' || pausedState[1] !== '停止中') throw new Error('paused pipeline must report off / 停止中');
     return 'ok';
   });
+
+  // Interactive pause/resume flow: POST /api/pipelines/:id/pause -> reload GET /api/pipelines.
+  _cpPauseFlowTest = async () => {
+    const cpBody = { innerHTML: '' };
+    const todayHealth = { innerHTML: '' };
+    const dom = { 'cp-body': cpBody, 'today-health': todayHealth };
+    const calls = [];
+    let paused = false;
+    let nextPauseRes = null;
+    let unauthorizedCount = 0;
+    const samplePipelines = () => ({
+      generatedAt: '2026-12-06T23:58:00Z',
+      jpyPerUsd: 150,
+      pipelines: [{
+        id: 'note-publishing',
+        title: 'Note Publishing',
+        enabled: !paused,
+        paused,
+        jobs: [],
+        lastRun: { at: '2026-12-06T21:00:00Z', status: 'completed', taskType: 'article_generate', error: null },
+        errorRate7d: { failed: 0, total: 10, rate: 0 },
+        spend7d: money(500),
+        spend30d: money(2000),
+        agents: [],
+      }],
+    });
+    const fakeFetch = async (url, opts = {}) => {
+      calls.push({ url, method: opts.method || 'GET', body: opts.body ? JSON.parse(opts.body) : null });
+      if (url === 'https://api.test/api/pipelines/note-publishing/pause' && opts.method === 'POST') {
+        if (!cpBody.innerHTML.includes('disabled>')) throw new Error('button should be disabled while pause request is in flight');
+        if (nextPauseRes) { const r = nextPauseRes; nextPauseRes = null; return r; }
+        paused = Boolean(JSON.parse(opts.body).paused);
+        return { ok: true, status: 200, json: async () => ({ ok: true, paused }) };
+      }
+      if (url === 'https://api.test/api/pipelines') {
+        return { ok: true, status: 200, json: async () => samplePipelines() };
+      }
+      throw new Error(`unexpected fetch: ${opts.method || 'GET'} ${url}`);
+    };
+    const rt = new Function(
+      'esc', 'localStorage', 'document', 'fetch', 'apiUrl', '_authHeaders', '_handleUnauthorized',
+      `${cpSrc}\nreturn { _fetchPipelines, _cpPause };`
+    )(
+      esc,
+      { getItem: () => null, setItem() {} },
+      { getElementById: (id) => dom[id] ?? null, querySelectorAll: () => [] },
+      fakeFetch,
+      (p) => `https://api.test${p}`,
+      () => ({ Authorization: 'Bearer test' }),
+      () => { unauthorizedCount++; }
+    );
+
+    await rt._fetchPipelines();
+    if (!cpBody.innerHTML.includes('動作中') || !cpBody.innerHTML.includes('>一時停止</button>')) {
+      throw new Error('initial load should show 動作中 and 一時停止');
+    }
+
+    await rt._cpPause('note-publishing', true);
+    if (calls[1].url !== 'https://api.test/api/pipelines/note-publishing/pause' || calls[1].method !== 'POST' || calls[1].body.paused !== true) {
+      throw new Error('pause call did not POST { paused: true }');
+    }
+    if (calls[2].url !== 'https://api.test/api/pipelines' || calls[2].method !== 'GET') {
+      throw new Error('pause did not reload GET /api/pipelines');
+    }
+    if (!cpBody.innerHTML.includes('停止中') || !cpBody.innerHTML.includes('>再開</button>')) {
+      throw new Error('after pause card must show 停止中 and 再開');
+    }
+    if (!todayHealth.innerHTML.includes('note 記事 · 停止中')) {
+      throw new Error('today health card should reflect paused pipeline');
+    }
+
+    await rt._cpPause('note-publishing', false);
+    if (calls[3].body.paused !== false || calls[4].url !== 'https://api.test/api/pipelines') {
+      throw new Error('resume did not POST { paused: false } and reload');
+    }
+    if (!cpBody.innerHTML.includes('動作中') || !cpBody.innerHTML.includes('>一時停止</button>')) {
+      throw new Error('after resume card must show 動作中 and 一時停止');
+    }
+
+    nextPauseRes = { ok: false, status: 500, json: async () => ({ error: 'db down' }) };
+    await rt._cpPause('note-publishing', true);
+    if (!cpBody.innerHTML.includes('一時停止できませんでした（db down）') || cpBody.innerHTML.includes('disabled>')) {
+      throw new Error('failed pause must show error notice and re-enable button');
+    }
+
+    nextPauseRes = { ok: false, status: 401, json: async () => ({}) };
+    await rt._cpPause('note-publishing', true);
+    if (unauthorizedCount !== 1 || cpBody.innerHTML.includes('一時停止できませんでした')) {
+      throw new Error('401 pause must invoke _handleUnauthorized without error banner');
+    }
+  };
+
+  // Interactive run-now flow: POST /api/pipelines/:id/run-now -> reload GET /api/pipelines, and 409 JA reasons.
+  _cpRunNowFlowTest = async () => {
+    const cpBody = { innerHTML: '' };
+    const todayHealth = { innerHTML: '' };
+    const dom = { 'cp-body': cpBody, 'today-health': todayHealth };
+    const calls = [];
+    let lastStatus = 'completed';
+    let nextRunRes = null;
+    let unauthorizedCount = 0;
+    const samplePipelines = () => ({
+      generatedAt: '2026-12-06T23:58:00Z',
+      jpyPerUsd: 150,
+      pipelines: [{
+        id: 'note-publishing',
+        title: 'Note Publishing',
+        enabled: true,
+        paused: false,
+        jobs: [],
+        lastRun: { at: '2026-12-06T21:00:00Z', status: lastStatus, taskType: 'article_generate', error: null },
+        errorRate7d: { failed: 0, total: 10, rate: 0 },
+        spend7d: money(500),
+        spend30d: money(2000),
+        agents: [],
+      }],
+    });
+    const fakeFetch = async (url, opts = {}) => {
+      calls.push({ url, method: opts.method || 'GET', body: opts.body ? JSON.parse(opts.body) : null });
+      if (url === 'https://api.test/api/pipelines/note-publishing/run-now' && opts.method === 'POST') {
+        if (!cpBody.innerHTML.includes('onclick="_cpRunNow(this.dataset.pipelineId)" disabled>今すぐ実行</button>')) {
+          throw new Error('run-now button should be disabled while request is in flight');
+        }
+        if (nextRunRes) { const r = nextRunRes; nextRunRes = null; return r; }
+        lastStatus = 'running';
+        return { ok: true, status: 202, json: async () => ({ ok: true, taskId: 't-1' }) };
+      }
+      if (url === 'https://api.test/api/pipelines') {
+        return { ok: true, status: 200, json: async () => samplePipelines() };
+      }
+      throw new Error(`unexpected fetch: ${opts.method || 'GET'} ${url}`);
+    };
+    const rt = new Function(
+      'esc', 'localStorage', 'document', 'fetch', 'apiUrl', '_authHeaders', '_handleUnauthorized',
+      `${cpSrc}\nreturn { _fetchPipelines, _cpRunNow };`
+    )(
+      esc,
+      { getItem: () => null, setItem() {} },
+      { getElementById: (id) => dom[id] ?? null, querySelectorAll: () => [] },
+      fakeFetch,
+      (p) => `https://api.test${p}`,
+      () => ({ Authorization: 'Bearer test' }),
+      () => { unauthorizedCount++; }
+    );
+
+    await rt._fetchPipelines();
+    if (!cpBody.innerHTML.includes('onclick="_cpRunNow(this.dataset.pipelineId)">今すぐ実行</button>')) {
+      throw new Error('initial load should enable 今すぐ実行');
+    }
+
+    await rt._cpRunNow('note-publishing');
+    if (calls[1].url !== 'https://api.test/api/pipelines/note-publishing/run-now' || calls[1].method !== 'POST') {
+      throw new Error('run-now did not POST /api/pipelines/:id/run-now');
+    }
+    if (calls[2].url !== 'https://api.test/api/pipelines' || calls[2].method !== 'GET') {
+      throw new Error('run-now did not reload GET /api/pipelines');
+    }
+    if (!cpBody.innerHTML.includes('onclick="_cpRunNow(this.dataset.pipelineId)" disabled>今すぐ実行</button>')) {
+      throw new Error('running pipeline must disable 今すぐ実行 after reload');
+    }
+
+    lastStatus = 'completed';
+    nextRunRes = { ok: false, status: 409, json: async () => ({ reason: 'budget_cap', error: 'monthly spend cap reached' }) };
+    await rt._cpRunNow('note-publishing');
+    if (!cpBody.innerHTML.includes('実行できませんでした（今月の予算上限に達しています）')) {
+      throw new Error('409 budget_cap must display Japanese reason');
+    }
+
+    nextRunRes = { ok: false, status: 409, json: async () => ({ reason: 'paused' }) };
+    await rt._cpRunNow('note-publishing');
+    if (!cpBody.innerHTML.includes('実行できませんでした（一時停止中です）')) {
+      throw new Error('409 paused must display Japanese reason');
+    }
+
+    nextRunRes = { ok: false, status: 409, json: async () => ({ error: 'already running' }) };
+    await rt._cpRunNow('note-publishing');
+    if (!cpBody.innerHTML.includes('実行できませんでした（すでに実行中です）')) {
+      throw new Error('409 already running must display Japanese reason');
+    }
+
+    nextRunRes = { ok: false, status: 500, json: async () => ({ error: '<boom>' }) };
+    await rt._cpRunNow('note-publishing');
+    if (!cpBody.innerHTML.includes('実行できませんでした（&lt;boom&gt;）') || cpBody.innerHTML.includes('<boom>')) {
+      throw new Error('500 run-now must display escaped error');
+    }
+
+    nextRunRes = { ok: false, status: 401, json: async () => ({}) };
+    await rt._cpRunNow('note-publishing');
+    if (unauthorizedCount !== 1 || cpBody.innerHTML.includes('実行できませんでした')) {
+      throw new Error('401 run-now must invoke _handleUnauthorized without error notice');
+    }
+  };
 }
 
 /* control-plane.js, second half — the ワークステーション compact card (_wsRender) and tap sheet
@@ -1456,6 +1705,26 @@ let _nbFlowTest = null;
     }
     return 'ok';
   });
+}
+
+if (typeof _cpPauseFlowTest === 'function') {
+  try {
+    await _cpPauseFlowTest();
+    console.log('\u2713 control-plane async pause/resume assertions');
+  } catch (err) {
+    console.log(`\u2717 control-plane async pause/resume assertions: ${err.message}`);
+    fail++;
+  }
+}
+
+if (typeof _cpRunNowFlowTest === 'function') {
+  try {
+    await _cpRunNowFlowTest();
+    console.log('\u2713 control-plane async run-now assertions');
+  } catch (err) {
+    console.log(`\u2717 control-plane async run-now assertions: ${err.message}`);
+    fail++;
+  }
 }
 
 if (typeof _nbFlowTest === 'function') {
