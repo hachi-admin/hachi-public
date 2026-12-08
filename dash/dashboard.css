@@ -166,10 +166,17 @@ header{margin:12px;padding:10px 16px}
 .dest-sub-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 
 @media(max-width:760px){
-  /* Full width on a phone so the touch targets are reachable one-handed. */
-  .dest-sub.show{width:auto;justify-content:center;border-radius:16px;margin:0 var(--page-pad) 12px}
-  .dest-sub-btn{flex:1;padding:0 8px;font-size:.75rem;height:34px;min-height:34px}
+  /* Full width on a phone so the touch targets are reachable one-handed. One row that scrolls
+     when the names do not fit (運用 has five), with a fade on the side that has more, instead of
+     wrapping into a second row or cutting a name off. */
+  .dest-sub.show{width:auto;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border-radius:16px;margin:0 var(--page-pad) 12px}
+  .dest-sub.show::-webkit-scrollbar{display:none}
+  .dest-sub-btn{flex:1 0 auto;padding:0 12px;font-size:.75rem;height:34px;min-height:34px}
 }
+/* Set by _markScrollEdges when a strip of tabs is wider than its box. */
+.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.more-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px);mask-image:linear-gradient(90deg,transparent,#000 28px)}
+.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
 
 /* Header right controls */
 .header-controls{display:flex;align-items:center;gap:8px;flex-shrink:0}
@@ -231,10 +238,9 @@ header{margin:12px;padding:10px 16px}
 .mob-tab .ni{width:34px;height:34px;border-radius:12px;box-shadow:none;background:transparent;transition:box-shadow .18s,color .18s}
 .mob-tab.active{color:var(--txt)}
 .mob-tab.active .ni{box-shadow:var(--sh-press);color:var(--acc);background:var(--bg)}
-/* Only the selected tab says its name. Five labels at once is five things asking to be read; the
-   icon plus the press is enough for the four you are not on. */
-.mob-tab span{max-height:0;opacity:0;transition:max-height .18s,opacity .18s}
-.mob-tab.active span{max-height:1.4em;opacity:1}
+/* Every tab says its name (outline P4, 2026-12-08): an icon alone made the user guess which of
+   five glyphs was 知識 and which was 運用. The label stays small so five still fit at 390px. */
+.mob-tab span{line-height:1.2;white-space:nowrap}
 .mob-tab:active .ni{box-shadow:var(--sh-press)}
 .mob-tab-badge{
   position:absolute;top:4px;right:50%;

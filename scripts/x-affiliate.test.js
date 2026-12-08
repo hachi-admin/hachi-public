@@ -265,15 +265,19 @@ test('expired JWT is rejected before request', async () => {
   assert.equal(calls, 0);
 });
 
-test('X entry activates its page and mobile entry uses the same route', async () => {
+test('X entry activates its page under 運用', async () => {
   const dom = page('', false);
   await new Promise(resolve => setTimeout(resolve, 0));
-  const root = dom.window.document.getElementById('page-x-affiliate');
-  dom.window.document.getElementById('x-affiliate-entry').click();
+  const doc = dom.window.document;
+  const root = doc.getElementById('page-x-affiliate');
+  assert.equal(doc.getElementById('x-affiliate-entry'), null);
+  assert.equal(doc.getElementById('x-affiliate-mobile-entry'), null);
+  dom.window.HachiXAffiliate.open();
   assert.equal(dom.window.location.hash, '#xentry');
   assert.equal(root.classList.contains('active'), true);
-  dom.window.document.getElementById('x-affiliate-mobile-entry').click();
-  assert.equal(dom.window.location.hash, '#xentry');
+  for (const tab of doc.querySelectorAll('.mob-tab[data-dest], .nav-pill[data-dest]')) {
+    assert.equal(tab.classList.contains('active'), tab.dataset.dest === 'ops');
+  }
 });
 
 test('authenticated X entry groups management cards into X-only category tabs', async () => {
@@ -1662,7 +1666,7 @@ test('legacy deferred auth/data responses cannot overwrite X entry', async () =>
     }, { jwt: legacyToken, search: '?api=https://legacy.example' });
     await flush();
     const dashboardBeforeX = requests.filter(path => path.endsWith('/api/dashboard-data')).length;
-    dom.window.document.getElementById('x-affiliate-entry').click();
+    dom.window.navTo('x-affiliate', true);
     if (outcome === 'reject') gate.reject(new Error('offline'));
     else gate.resolve(json(outcome === 403 ? { error: 'denied' } : {}, outcome));
     await flush();
