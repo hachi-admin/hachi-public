@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=181">
-<link rel="stylesheet" href="dashboard.css?v=181">
-<link rel="stylesheet" href="../shared/glass.css?v=181">
+<link rel="stylesheet" href="../shared/neu.css?v=182">
+<link rel="stylesheet" href="dashboard.css?v=182">
+<link rel="stylesheet" href="../shared/glass.css?v=182">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -188,11 +188,14 @@
     <div id="held-body"></div>
   </section>
 
-  <!-- バッチ — bulk article generation batches and per-batch WXR export (dash/note-batches.js). -->
+  <!-- バッチ — bulk article generation batches, launcher, and per-batch WXR export (dash/note-batches.js). -->
   <section class="page" id="page-note-batches" data-dest="articles">
     <div class="page-hd">
       <div class="page-title">バッチ</div>
-      <button type="button" class="ws-btn" onclick="_loadNoteBatches()">更新</button>
+      <div class="nb-hd-acts">
+        <button type="button" class="ws-btn is-pri" id="nb-launch-btn" onclick="openNoteBatchForm()">新しいバッチ</button>
+        <button type="button" class="ws-btn" onclick="_loadNoteBatches()">更新</button>
+      </div>
     </div>
     <div id="note-batches-body"></div>
   </section>
@@ -1148,15 +1151,15 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=181"></script>
-<script src="x-affiliate.js?v=181"></script>
+<script src="../shared/ui.js?v=182"></script>
+<script src="x-affiliate.js?v=182"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=181"></script>
-<script src="control-plane.js?v=181"></script>
-<script src="held.js?v=181"></script>
-<script src="note-batches.js?v=181"></script>
-<script src="dev-board.js?v=181"></script>
-<script src="app.js?v=181"></script>
-<script src="office.js?v=181"></script>
+<script src="budget.js?v=182"></script>
+<script src="control-plane.js?v=182"></script>
+<script src="held.js?v=182"></script>
+<script src="note-batches.js?v=182"></script>
+<script src="dev-board.js?v=182"></script>
+<script src="app.js?v=182"></script>
+<script src="office.js?v=182"></script>
 </body>
 </html>

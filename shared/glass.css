@@ -443,7 +443,7 @@ html.dg #page-articles .cat-toolbar-actions{align-items:start;align-content:star
 html.dg #page-articles .cat-toolbar{flex-wrap:nowrap;background:transparent!important;box-shadow:none!important;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 html.dg #page-articles .act-card,html.dg #page-articles .acard,
 html.dg .held-row,html.dg .held-bar,
-html.dg .nb-summary-card,html.dg .nb-card,html.dg .nb-detail-hd,
+html.dg .nb-summary-card,html.dg .nb-card,html.dg .nb-detail-hd,html.dg .nb-launch-card,
 html.dg #page-note-import .bud-kpi,html.dg #page-note-import .bud-card{
   -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
 }
@@ -522,11 +522,32 @@ html.dg .held-bar span{color:var(--dg-ink)}
 }
 
 /* ── 記事: バッチ ──────────────────────────────────────── */
-html.dg .nb-summary-card,html.dg .nb-card,html.dg .nb-detail-hd{
+html.dg .nb-summary-card,html.dg .nb-card,html.dg .nb-detail-hd,html.dg .nb-launch-card{
   border-radius:22px;padding:16px 18px;background:var(--dg-glass-bg);box-shadow:var(--sh)
 }
-html.dg .nb-summary-lead,html.dg .nb-card-title,html.dg .nb-detail-title,html.dg .nb-detail-progress{color:var(--dg-ink)}
-html.dg .nb-summary-sub,html.dg .nb-card-sub,html.dg .nb-card-meta,html.dg .nb-card-note{color:var(--dg-ink-2)}
+html.dg .nb-summary-lead,html.dg .nb-card-title,html.dg .nb-detail-title,html.dg .nb-detail-progress,html.dg .nb-cap-lead,html.dg .nb-cap-rem{color:var(--dg-ink)}
+html.dg .nb-cap-rem.is-bad{color:var(--dg-err)}
+html.dg .nb-summary-sub,html.dg .nb-card-sub,html.dg .nb-card-meta,html.dg .nb-card-note,html.dg .nb-cap-sub,html.dg .nb-field-lbl,html.dg .nb-field-count,html.dg .nb-field-hint,html.dg .nb-adv summary{color:var(--dg-ink-2)}
+html.dg .nb-field-hint.is-bad{color:var(--dg-err)}
+html.dg .nb-cap-box{background:rgba(255,255,255,.52);box-shadow:var(--sh-in);border-radius:16px}
+html.dg .nb-mode-tabs,html.dg .nb-sub-toggle{border-radius:999px;background:rgba(60,60,67,.06);box-shadow:none;padding:3px}
+html.dg .nb-mode-tabs button,html.dg .nb-sub-toggle button{border-radius:999px;padding:6px 12px;color:var(--dg-ink-2)}
+html.dg .nb-cat-chip,html.dg .nb-preset{
+  background:var(--dg-glass-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2);
+  transition:transform .5s var(--dg-spring),background .15s,box-shadow .18s
+}
+html.dg .nb-cat-chip:active,html.dg .nb-preset:active{transform:scale(.95);transition-duration:.14s}
+html.dg .nb-cat-chip input{accent-color:var(--dg-ink)}
+html.dg .nb-cat-chip.is-sel,html.dg .nb-preset.is-sel{
+  background:var(--dg-glass2-bg);color:var(--dg-ink);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1.5px rgba(255,255,255,.92),0 0 0 1px rgba(60,60,67,.22),0 6px 16px rgba(0,0,0,.08)
+}
+html.dg .nb-cat-chip:has(input:focus-visible),html.dg .nb-preset:focus-visible,html.dg .nb-adv summary:focus-visible{
+  outline:2px solid var(--focus);outline-offset:2px
+}
+html.dg .nb-launch-notices .bud-notice{border-radius:16px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink)}
+html.dg .nb-launch-notices .bud-notice::before{background:var(--dg-warn)}
+html.dg .nb-launch-notices .bud-notice.is-bad::before{background:var(--dg-err)}
 html.dg .nb-progress{background:rgba(60,60,67,.12)}
 html.dg .nb-progress i{background:var(--dg-off)}
 html.dg .nb-progress i.is-ok{background:var(--dg-live)}

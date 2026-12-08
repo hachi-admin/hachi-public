@@ -1,24 +1,37 @@
 /* global apiUrl, _authHeaders, _handleUnauthorized, showToast */
-/* exported openNoteBatch, closeNoteBatch, toggleNoteBatchArticle, toggleAllNoteBatchArticles, exportNoteBatchWxr, cancelNoteBatch */
+/* exported openNoteBatch, closeNoteBatch, toggleNoteBatchArticle, toggleAllNoteBatchArticles, exportNoteBatchWxr, cancelNoteBatch, openNoteBatchForm, closeNoteBatchForm, setNoteBatchMode, toggleNoteBatchCategory, toggleAllNoteBatchCategories, setNoteBatchCount, setNoteBatchDelivery, setNoteBatchConcurrency, updateNoteBatchField, submitNoteBatch */
 /* ═══════════════════════════════════════════════════════════
-   note-batches.js — 記事 › バッチ (Note bulk v2 R3.1).
+   note-batches.js — 記事 › バッチ (Note bulk v2 R3.1 + R3.2).
 
-   Lists recent bulk generation runs from GET /api/note-batches, opens one batch
-   (GET /api/note-batches/:id) to review its articles (title, hero thumbnail when
-   present, quality/censor flags), lets the operator untick articles to exclude,
-   and downloads one note.com WXR .xml file via POST /api/note-batches/:id/export.
-   Active batches can be cancelled via POST /api/note-batches/:id/cancel.
+   Lists recent bulk generation runs from GET /api/note-batches, launches new
+   batches via POST /api/note-batches (categories + count, or pasted source URLs,
+   enforcing the R2.1 spend guard caps), opens one batch (GET /api/note-batches/:id)
+   to review its articles (title, hero thumbnail when present, quality/censor flags),
+   lets the operator untick articles to exclude, and downloads one note.com WXR .xml
+   file via POST /api/note-batches/:id/export. Active batches can be cancelled via
+   POST /api/note-batches/:id/cancel.
 
-   No launch form in this module (deferred to R3.2).
    Loaded before app.js (app.js opens #note-batches while loading); uses app.js's
    apiUrl, _authHeaders, _handleUnauthorized, showToast and shared/ui.js esc only
-   when called. Pure render helpers (_nbRenderList, _nbRenderDetail, _nbResolveItems,
-   _nbFlags, _nbCounts, _nbFileNameFromHeader) are exercised by scripts/smoke-render.js.
+   when called. Pure render/validation helpers (_nbRenderList, _nbRenderDetail,
+   _nbRenderLaunchForm, _nbResolveSpendGuard, _nbParseUrls, _nbValidateForm,
+   _nbResolveItems, _nbFlags, _nbCounts, _nbFileNameFromHeader) are exercised by
+   scripts/smoke-render.js.
    ═══════════════════════════════════════════════════════════ */
 
 const _NB_ACTIVE_STATUSES = new Set(['queued', 'planning', 'running']);
 const _NB_NON_EXPORT_STATUSES = new Set(['pending', 'queued', 'running', 'failed', 'cancelled']);
 const _NB_POLL_MS = 10_000;
+const _NB_MIN_COUNT = 1;
+const _NB_MAX_COUNT = 30;
+const _NB_COUNT_PRESETS = [3, 5, 10, 20];
+const _NB_CONCURRENCY_OPTIONS = [1, 2, 3, 4];
+const _NB_DEFAULT_SPEND_CAP = Object.freeze({
+  dailyCapYen: 1500,
+  defaultBatchCapYen: 500,
+  maxBatchCapYen: 2000,
+  estimatedArticleCostYen: 60,
+});
 
 const _NB_STATUS = {
   queued:         { label: '待機中',         tone: 'run' },
@@ -57,12 +70,35 @@ const _NB_DELIVERY_LABEL = {
 
 let _nbBatches = [];
 let _nbCats = new Map();
+let _nbCategoryList = [];
 let _nbArticles = new Map();
 let _nbOpenId = null;
 let _nbOpenBatch = null;
 const _nbDropped = new Map();
 let _nbPollTimer = null;
 let _nbExporting = false;
+let _nbSpendRaw = null;
+let _nbFormOpen = false;
+let _nbForm = _nbDefaultFormState();
+let _nbListSeq = 0;
+
+function _nbDefaultFormState(guard = _NB_DEFAULT_SPEND_CAP) {
+  const def = Number(guard?.defaultBatchCapYen) || _NB_DEFAULT_SPEND_CAP.defaultBatchCapYen;
+  const rem = Number(guard?.dailyRemainingYen);
+  const initialCap = Number.isFinite(rem) && rem > 0 ? Math.min(def, rem) : def;
+  return {
+    mode: 'categories',
+    categoryIds: [],
+    count: 5,
+    urlsText: '',
+    budgetYen: String(Math.round(initialCap)),
+    budgetTouched: false,
+    delivery: 'hold',
+    concurrency: 2,
+    submitting: false,
+    submitError: '',
+  };
+}
 
 function _nbSafeUrl(u) {
   const s = typeof u === 'string' ? u.trim() : '';
@@ -578,6 +614,403 @@ function _nbRenderDetail(batch, articlesMap, catsMap, droppedSet, now = Date.now
   ${items.length ? exportBar : ''}`;
 }
 
+/* ── Launch form & R2.1 spend guard (R3.2) ──────────────── */
+
+function _nbJstDateKey(ms = Date.now()) {
+  const n = Number(ms);
+  if (!Number.isFinite(n)) return '';
+  return new Date(n + 9 * 3600_000).toISOString().slice(0, 10);
+}
+
+function _nbPickNum(objs, keys, minVal = 0) {
+  for (const obj of objs) {
+    if (!obj || typeof obj !== 'object') continue;
+    for (const k of keys) {
+      const v = obj[k];
+      if (v === null || v === undefined || v === '' || typeof v === 'boolean') continue;
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= minVal) return n;
+    }
+  }
+  return null;
+}
+
+function _nbResolveSpendGuard(raw, batches = [], now = Date.now()) {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const capObjs = [
+    r.spendGuard,
+    r.spendCap,
+    r.spend,
+    r.caps,
+    r.budget,
+    r.config?.note?.spendCap,
+    r.config?.spendCap,
+    r.config,
+    r,
+  ];
+  const dailyObjs = [
+    r.daily,
+    r.dailySpend,
+    r.spendGuard?.daily,
+    r.spend?.daily,
+    r.spendCap?.daily,
+    r.today,
+    r.ledger,
+    r.spendGuard,
+    r.spend,
+    r,
+  ];
+
+  const dailyCapYen = _nbPickNum(capObjs, ['dailyCapYen', 'dailyCap', 'dailyLimitYen'], 1)
+    ?? _NB_DEFAULT_SPEND_CAP.dailyCapYen;
+  const maxBatchCapYen = _nbPickNum(capObjs, ['maxBatchCapYen', 'maxBatchCap', 'batchMaxYen'], 1)
+    ?? _NB_DEFAULT_SPEND_CAP.maxBatchCapYen;
+  const rawDefaultBatchCap = _nbPickNum(capObjs, ['defaultBatchCapYen', 'defaultBatchCap', 'batchCapYen'], 1)
+    ?? _NB_DEFAULT_SPEND_CAP.defaultBatchCapYen;
+  const defaultBatchCapYen = Math.min(rawDefaultBatchCap, maxBatchCapYen);
+  const estimatedArticleCostYen = _nbPickNum(capObjs, ['estimatedArticleCostYen', 'articleCostYen', 'unitCostYen'], 1)
+    ?? _NB_DEFAULT_SPEND_CAP.estimatedArticleCostYen;
+
+  let dailySpentYen = _nbPickNum(dailyObjs, ['dailySpentYen', 'todaySpentYen', 'spentTodayYen'], 0);
+  if (dailySpentYen === null) {
+    dailySpentYen = _nbPickNum(
+      [r.daily, r.dailySpend, r.spendGuard?.daily, r.spend?.daily, r.today, r.ledger, r.spendGuard, r.spend],
+      ['spentYen', 'spent'],
+      0
+    );
+  }
+  let dailySource = 'server';
+  if (dailySpentYen === null) {
+    dailySource = 'batches';
+    const todayKey = _nbJstDateKey(now);
+    const list = Array.isArray(batches) ? batches : [];
+    dailySpentYen = list.reduce((sum, b) => {
+      const ms = _nbMs(b?.createdAt);
+      if (!Number.isFinite(ms) || _nbJstDateKey(ms) !== todayKey) return sum;
+      return sum + Math.max(0, Number(b?.budget?.spentYen) || 0);
+    }, 0);
+  }
+
+  const explicitRemaining = _nbPickNum(dailyObjs, ['dailyRemainingYen', 'remainingDailyYen', 'remainingYen'], 0);
+  const dailyRemainingYen = explicitRemaining !== null
+    ? Math.min(dailyCapYen, Math.max(0, explicitRemaining))
+    : Math.max(0, dailyCapYen - dailySpentYen);
+  const effectiveMaxBatchCapYen = Math.min(maxBatchCapYen, dailyRemainingYen);
+
+  return {
+    dailyCapYen: Math.round(dailyCapYen),
+    defaultBatchCapYen: Math.round(defaultBatchCapYen),
+    maxBatchCapYen: Math.round(maxBatchCapYen),
+    estimatedArticleCostYen: Math.round(estimatedArticleCostYen),
+    dailySpentYen: Math.round(dailySpentYen),
+    dailyRemainingYen: Math.round(dailyRemainingYen),
+    effectiveMaxBatchCapYen: Math.round(effectiveMaxBatchCapYen),
+    dailySource,
+  };
+}
+
+function _nbParseUrls(text) {
+  const lines = String(text || '').split(/[\r\n]+/).map((s) => s.trim()).filter(Boolean);
+  const seen = new Set();
+  const urls = [];
+  const invalid = [];
+  let duplicateCount = 0;
+
+  for (const line of lines) {
+    if (!/^https?:\/\//i.test(line)) {
+      invalid.push(line);
+      continue;
+    }
+    let parsed = null;
+    try { parsed = new URL(line); } catch { parsed = null; }
+    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname) {
+      invalid.push(line);
+      continue;
+    }
+    if (seen.has(line)) {
+      duplicateCount += 1;
+      continue;
+    }
+    seen.add(line);
+    urls.push(line);
+  }
+
+  return { urls, invalid, duplicateCount };
+}
+
+function _nbPickableCategories(categoryList) {
+  const list = Array.isArray(categoryList) ? categoryList : [];
+  const clean = list
+    .filter((c) => c && typeof c === 'object' && String(c.id || '').trim() && String(c.name || '').trim())
+    .filter((c) => !['blocked', 'suggested'].includes(String(c.status || '').trim()));
+  const rank = (c) => (c.status === 'active' ? 0 : c.status === 'paused' ? 1 : 2);
+  return clean
+    .map((c, idx) => ({ c, idx }))
+    .sort((a, b) => rank(a.c) - rank(b.c) || a.idx - b.idx)
+    .map((x) => x.c);
+}
+
+function _nbValidateForm(form, guard, categoryList = []) {
+  const f = form && typeof form === 'object' ? form : _nbDefaultFormState(guard);
+  const g = guard && typeof guard === 'object' ? guard : _nbResolveSpendGuard(null);
+  const mode = f.mode === 'urls' ? 'urls' : 'categories';
+  const errors = [];
+  const warnings = [];
+  let overCap = false;
+
+  const pickable = _nbPickableCategories(categoryList);
+  const pickableIds = new Set(pickable.map((c) => String(c.id)));
+  const rawCatIds = Array.isArray(f.categoryIds) ? f.categoryIds : [];
+  const categoryIds = [...new Set(rawCatIds.map((id) => String(id || '').trim()).filter(Boolean))]
+    .filter((id) => !pickableIds.size || pickableIds.has(id));
+
+  const parsedUrls = _nbParseUrls(f.urlsText);
+  let itemCount = 0;
+
+  if (mode === 'categories') {
+    if (!categoryIds.length) {
+      errors.push('マガジンを1つ以上選んでください。');
+    }
+    const rawCount = f.count === '' || f.count === null || f.count === undefined ? NaN : Number(f.count);
+    if (!Number.isInteger(rawCount) || rawCount < _NB_MIN_COUNT || rawCount > _NB_MAX_COUNT) {
+      errors.push(`記事数は${_NB_MIN_COUNT}〜${_NB_MAX_COUNT}の整数で入力してください。`);
+    } else {
+      itemCount = rawCount;
+    }
+  } else {
+    if (parsedUrls.invalid.length > 0) {
+      errors.push(`形式が正しくないURLが${parsedUrls.invalid.length}件あります（http:// または https:// で始まるURLを1行ずつ入力してください）。`);
+    }
+    if (!parsedUrls.urls.length) {
+      errors.push('参考URLを1件以上入力してください。');
+    } else if (parsedUrls.urls.length > _NB_MAX_COUNT) {
+      errors.push(`URLは最大${_NB_MAX_COUNT}件までです（現在${parsedUrls.urls.length}件）。`);
+    }
+    itemCount = parsedUrls.urls.length;
+  }
+
+  const rawBudget = f.budgetYen === '' || f.budgetYen === null || f.budgetYen === undefined ? NaN : Number(f.budgetYen);
+  const budgetYen = Number.isFinite(rawBudget) ? Math.round(rawBudget) : NaN;
+  const estimatedCostYen = itemCount * g.estimatedArticleCostYen;
+  let budgetHasError = false;
+
+  if (g.dailySpentYen >= g.dailyCapYen || g.dailyRemainingYen <= 0) {
+    overCap = true;
+    budgetHasError = true;
+    errors.push(`今日の予算上限（${_nbYen(g.dailyCapYen)}）に達しているため、新しいバッチは開始できません。`);
+  } else if (g.dailyRemainingYen < g.estimatedArticleCostYen) {
+    overCap = true;
+    budgetHasError = true;
+    errors.push(`今日の残り予算（${_nbYen(g.dailyRemainingYen)}）が1記事の目安（${_nbYen(g.estimatedArticleCostYen)}）を下回っているため、開始できません。`);
+  }
+
+  if (!Number.isFinite(budgetYen) || budgetYen <= 0) {
+    budgetHasError = true;
+    errors.push('予算上限は1円以上で入力してください。');
+  } else {
+    if (budgetYen > g.maxBatchCapYen) {
+      overCap = true;
+      budgetHasError = true;
+      errors.push(`1バッチの予算上限（${_nbYen(g.maxBatchCapYen)}）を超えています。`);
+    }
+    if (g.dailyRemainingYen > 0 && budgetYen > g.dailyRemainingYen) {
+      overCap = true;
+      budgetHasError = true;
+      errors.push(`今日の残り予算（${_nbYen(g.dailyRemainingYen)}）を超えています。予算上限を下げてください。`);
+    }
+    if (budgetYen < g.estimatedArticleCostYen) {
+      budgetHasError = true;
+      errors.push(`予算上限は1記事の目安（${_nbYen(g.estimatedArticleCostYen)}）以上にしてください。`);
+    }
+  }
+
+  if (!budgetHasError && itemCount > 0 && estimatedCostYen > budgetYen) {
+    warnings.push(`見込み費用（約${_nbYen(estimatedCostYen)}）が予算上限（${_nbYen(budgetYen)}）を超えています。上限に達した時点で自動停止します。`);
+  }
+
+  const rawConc = Number(f.concurrency);
+  const concurrency = Number.isInteger(rawConc) && rawConc >= 1 && rawConc <= 4 ? rawConc : 2;
+  const delivery = f.delivery === 'auto' ? 'auto' : 'hold';
+
+  const valid = errors.length === 0;
+  let payload = null;
+  if (valid) {
+    payload = mode === 'categories'
+      ? { mode: 'categories', categoryIds, count: itemCount, budgetYen, concurrency, delivery }
+      : { mode: 'urls', urls: parsedUrls.urls, count: itemCount, budgetYen, concurrency, delivery };
+  }
+
+  return {
+    valid,
+    overCap,
+    itemCount,
+    estimatedCostYen,
+    budgetYen: Number.isFinite(budgetYen) ? budgetYen : 0,
+    parsedUrls,
+    errors,
+    warnings,
+    payload,
+  };
+}
+
+function _nbCapTone(guard) {
+  if (guard.dailyRemainingYen <= 0 || guard.dailyRemainingYen < guard.estimatedArticleCostYen) return 'bad';
+  if (guard.dailyCapYen > 0 && guard.dailySpentYen / guard.dailyCapYen >= 0.75) return 'warn';
+  return 'ok';
+}
+
+function _nbRenderCapBox(guard) {
+  const tone = _nbCapTone(guard);
+  const dotCls = tone === 'bad' ? 'is-bad' : tone === 'warn' ? 'is-warn' : 'is-ok';
+  return `<div class="nb-cap-box" id="nb-cap-wrap">
+    <div class="nb-cap-top">
+      <div class="nb-cap-lead"><span class="dg-dot ${dotCls}" aria-hidden="true"></span><b>今日の利用 ${_nbYen(guard.dailySpentYen)} / ${_nbYen(guard.dailyCapYen)}</b></div>
+      <div class="nb-cap-rem${tone === 'bad' ? ' is-bad' : ''}">残り ${_nbYen(guard.dailyRemainingYen)}</div>
+    </div>
+    ${_nbProgressBar(guard.dailySpentYen, guard.dailyCapYen, tone)}
+    <div class="nb-cap-sub">1バッチ上限 ${_nbYen(guard.maxBatchCapYen)} · 標準 ${_nbYen(guard.defaultBatchCapYen)} · 1記事目安 ${_nbYen(guard.estimatedArticleCostYen)}</div>
+  </div>`;
+}
+
+function _nbLaunchUrlsMetaText(parsed) {
+  const parts = [];
+  if (parsed.urls.length) parts.push(`有効なURL ${parsed.urls.length}件`);
+  else parts.push('http:// または https:// で始まるURLを1行ずつ貼り付け');
+  if (parsed.duplicateCount > 0) parts.push(`重複 ${parsed.duplicateCount}件を除外`);
+  if (parsed.invalid.length > 0) parts.push(`形式エラー ${parsed.invalid.length}件`);
+  return parts.join(' · ');
+}
+
+function _nbLaunchEstimateText(v, guard) {
+  const maxAllowed = guard.effectiveMaxBatchCapYen > 0 ? guard.effectiveMaxBatchCapYen : guard.maxBatchCapYen;
+  const parts = [];
+  if (v.itemCount > 0) {
+    parts.push(`見込み 約${_nbYen(v.estimatedCostYen)}（${v.itemCount}件 × ${_nbYen(guard.estimatedArticleCostYen)}）`);
+  }
+  parts.push(`指定可能な上限 ${_nbYen(maxAllowed)}`);
+  return parts.join(' · ');
+}
+
+function _nbRenderLaunchNotices(v, submitError = '') {
+  const out = [];
+  if (submitError) {
+    out.push(`<div class="bud-notice is-bad">${esc(submitError)}</div>`);
+  }
+  for (const msg of v.errors) {
+    out.push(`<div class="bud-notice is-bad">${esc(msg)}</div>`);
+  }
+  for (const msg of v.warnings) {
+    out.push(`<div class="bud-notice is-warn">${esc(msg)}</div>`);
+  }
+  return out.join('');
+}
+
+function _nbRenderLaunchForm(form, categoryList, guard) {
+  const g = guard && typeof guard === 'object' ? guard : _nbResolveSpendGuard(null);
+  const f = form && typeof form === 'object' ? form : _nbDefaultFormState(g);
+  const cats = _nbPickableCategories(categoryList);
+  const v = _nbValidateForm(f, g, cats);
+  const isCats = f.mode !== 'urls';
+  const selSet = new Set(Array.isArray(f.categoryIds) ? f.categoryIds : []);
+  const selectedCount = cats.filter((c) => selSet.has(c.id)).length;
+  const maxAllowed = g.effectiveMaxBatchCapYen > 0 ? g.effectiveMaxBatchCapYen : g.maxBatchCapYen;
+  const deliveryLabel = _NB_DELIVERY_LABEL[f.delivery] || _NB_DELIVERY_LABEL.hold;
+
+  const modeBody = isCats
+    ? `<div class="nb-field">
+        <div class="nb-field-hd">
+          <span class="nb-field-lbl">マガジン</span>
+          <div class="nb-field-act">
+            <span class="nb-field-count">${selectedCount}件選択中</span>
+            ${cats.length > 1 ? `<button type="button" class="held-link" onclick="toggleAllNoteBatchCategories()">${selectedCount === cats.length ? '選択を外す' : 'すべて選択'}</button>` : ''}
+          </div>
+        </div>
+        ${cats.length
+          ? `<div class="nb-cat-chips">${cats.map((c) => {
+              const checked = selSet.has(c.id);
+              return `<label class="nb-cat-chip${checked ? ' is-sel' : ''}">
+                <input type="checkbox" value="${esc(c.id)}" ${checked ? 'checked' : ''} onchange="toggleNoteBatchCategory(this.value, this.checked)">
+                <span>${esc(c.name)}</span>${c.status === 'paused' ? '<em>停止中</em>' : ''}
+              </label>`;
+            }).join('')}</div>`
+          : '<div class="nb-field-hint">選べるマガジンがありません。先に「マガジン」画面で確認してください。</div>'}
+      </div>
+      <div class="nb-field">
+        <label class="nb-field-lbl" for="nb-count">記事数</label>
+        <div class="nb-inline-row">
+          <span class="bud-input">
+            <input id="nb-count" class="ws-input nb-num-input" type="number" inputmode="numeric" min="${_NB_MIN_COUNT}" max="${_NB_MAX_COUNT}" step="1" value="${esc(String(f.count ?? ''))}" oninput="updateNoteBatchField('count', this.value)">
+            <em>件</em>
+          </span>
+          <div class="nb-presets">${_NB_COUNT_PRESETS.map((n) => `<button type="button" class="nb-preset${Number(f.count) === n ? ' is-sel' : ''}" onclick="setNoteBatchCount(${n})">${n}件</button>`).join('')}</div>
+        </div>
+      </div>`
+    : `<div class="nb-field">
+        <label class="nb-field-lbl" for="nb-urls">参考URL（1行に1件・最大${_NB_MAX_COUNT}件）</label>
+        <textarea id="nb-urls" class="ws-input nb-urls-input" rows="5" placeholder="https://example.com/article-1&#10;https://example.com/article-2" oninput="updateNoteBatchField('urlsText', this.value)">${esc(f.urlsText || '')}</textarea>
+        <div id="nb-launch-urls-meta" class="nb-field-hint${v.parsedUrls.invalid.length ? ' is-bad' : ''}">${esc(_nbLaunchUrlsMetaText(v.parsedUrls))}</div>
+      </div>`;
+
+  return `<form class="nb-launch-card" id="nb-launch-form" onsubmit="submitNoteBatch(event)" novalidate>
+    <div class="nb-launch-hd">
+      <div class="nb-detail-title">新しいバッチ</div>
+      <button type="button" class="ws-more" onclick="closeNoteBatchForm()">閉じる</button>
+    </div>
+    ${_nbRenderCapBox(g)}
+    <div class="cp-toggle nb-mode-tabs" role="tablist" aria-label="作成方法">
+      <button type="button" role="tab" aria-selected="${isCats ? 'true' : 'false'}" class="${isCats ? 'on' : ''}" onclick="setNoteBatchMode('categories')">マガジンから選ぶ</button>
+      <button type="button" role="tab" aria-selected="${!isCats ? 'true' : 'false'}" class="${!isCats ? 'on' : ''}" onclick="setNoteBatchMode('urls')">URLを貼る</button>
+    </div>
+    ${modeBody}
+    <div class="nb-field">
+      <label class="nb-field-lbl" for="nb-budget">このバッチの予算上限</label>
+      <div class="nb-inline-row">
+        <span class="bud-input">
+          <input id="nb-budget" class="ws-input nb-num-input" type="number" inputmode="numeric" min="1" max="${maxAllowed}" step="50" value="${esc(String(f.budgetYen ?? ''))}" oninput="updateNoteBatchField('budgetYen', this.value)">
+          <em>円</em>
+        </span>
+        <div id="nb-launch-estimate" class="nb-field-hint">${esc(_nbLaunchEstimateText(v, g))}</div>
+      </div>
+    </div>
+    <details class="nb-adv" id="nb-launch-adv">
+      <summary>詳細設定（${esc(deliveryLabel)} · 同時実行 ${Number(f.concurrency) || 2}）</summary>
+      <div class="nb-adv-body">
+        <div class="nb-adv-row">
+          <span class="nb-field-lbl">完了後の扱い</span>
+          <div class="cp-toggle nb-sub-toggle">
+            <button type="button" class="${f.delivery !== 'auto' ? 'on' : ''}" onclick="setNoteBatchDelivery('hold')">下書きで止める</button>
+            <button type="button" class="${f.delivery === 'auto' ? 'on' : ''}" onclick="setNoteBatchDelivery('auto')">自動公開</button>
+          </div>
+        </div>
+        <div class="nb-adv-row">
+          <span class="nb-field-lbl">同時実行数</span>
+          <div class="cp-toggle nb-sub-toggle">${_NB_CONCURRENCY_OPTIONS.map((n) => `<button type="button" class="${(Number(f.concurrency) || 2) === n ? 'on' : ''}" onclick="setNoteBatchConcurrency(${n})">${n}</button>`).join('')}</div>
+        </div>
+      </div>
+    </details>
+    <div id="nb-launch-notices" class="nb-launch-notices">${_nbRenderLaunchNotices(v, f.submitError)}</div>
+    <div class="nb-launch-foot">
+      <button type="submit" id="nb-launch-submit" class="ws-btn is-pri"${v.valid && !f.submitting ? '' : ' disabled'}>${f.submitting ? '作成中…' : 'バッチを開始'}</button>
+      <button type="button" class="ws-more" onclick="closeNoteBatchForm()">キャンセル</button>
+    </div>
+  </form>`;
+}
+
+function _nbLaunchError(err) {
+  const status = Number(err?.status) || 0;
+  const msg = String(err?.message || err || '').trim();
+  if (status === 429 || /daily.*cap|daily.*limit|spend.*cap/i.test(msg)) {
+    return '今日の予算上限に達しているため作成できませんでした。';
+  }
+  if (status === 400 && /budget|cap/i.test(msg)) {
+    return '予算上限が許容範囲を超えています。上限を見直してください。';
+  }
+  if (/url.*not.*support|unsupported.*mode|mode.*urls/i.test(msg)) {
+    return 'URL指定のバッチ作成は現在のサーバーでは未対応です。';
+  }
+  return msg || 'バッチを作成できませんでした。';
+}
+
 /* ── API & lifecycle ────────────────────────────────────── */
 
 async function _nbFetch(path, opts = {}) {
@@ -587,7 +1020,12 @@ async function _nbFetch(path, opts = {}) {
   });
   if (res.status === 401) { _handleUnauthorized(); throw new Error('ログインが必要です'); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(data.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
   return data;
 }
 
@@ -614,14 +1052,61 @@ function _nbSchedulePoll() {
   }, _NB_POLL_MS);
 }
 
-function _paintNoteBatches() {
+function _nbCurrentGuard() {
+  return _nbResolveSpendGuard(_nbSpendRaw, _nbBatches, Date.now());
+}
+
+function _nbPaintLaunchWrap(preserveAdvOpen = false) {
+  const wrap = document.getElementById('nb-launch-wrap');
+  if (!wrap) { _paintNoteBatches(); return; }
+  const wasOpen = preserveAdvOpen && Boolean(document.getElementById('nb-launch-adv')?.open);
+  wrap.innerHTML = _nbFormOpen ? _nbRenderLaunchForm(_nbForm, _nbCategoryList, _nbCurrentGuard()) : '';
+  if (wasOpen) {
+    const adv = document.getElementById('nb-launch-adv');
+    if (adv) adv.open = true;
+  }
+}
+
+function _nbSyncLaunchFeedback() {
+  if (!_nbFormOpen) return;
+  const g = _nbCurrentGuard();
+  const v = _nbValidateForm(_nbForm, g, _nbCategoryList);
+  const est = document.getElementById('nb-launch-estimate');
+  if (est) est.textContent = _nbLaunchEstimateText(v, g);
+  const urlsMeta = document.getElementById('nb-launch-urls-meta');
+  if (urlsMeta) {
+    urlsMeta.textContent = _nbLaunchUrlsMetaText(v.parsedUrls);
+    urlsMeta.classList.toggle('is-bad', v.parsedUrls.invalid.length > 0);
+  }
+  const notices = document.getElementById('nb-launch-notices');
+  if (notices) notices.innerHTML = _nbRenderLaunchNotices(v, _nbForm.submitError);
+  const btn = document.getElementById('nb-launch-submit');
+  if (btn) {
+    btn.disabled = !v.valid || _nbForm.submitting;
+    btn.textContent = _nbForm.submitting ? '作成中…' : 'バッチを開始';
+  }
+}
+
+function _paintNoteBatches(opts = {}) {
   const el = document.getElementById('note-batches-body');
   if (!el) return;
   if (_nbOpenId && _nbOpenBatch) {
     el.innerHTML = _nbRenderDetail(_nbOpenBatch, _nbArticles, _nbCats, _nbDroppedSet(_nbOpenId), Date.now(), _nbExporting);
-  } else {
-    el.innerHTML = _nbRenderList(_nbBatches, _nbCats, Date.now());
+    return;
   }
+  const listWrap = opts.preserveForm ? document.getElementById('nb-list-wrap') : null;
+  if (listWrap && _nbFormOpen) {
+    listWrap.innerHTML = _nbRenderList(_nbBatches, _nbCats, Date.now());
+    const capWrap = document.getElementById('nb-cap-wrap');
+    if (capWrap && typeof capWrap.outerHTML === 'string') {
+      capWrap.outerHTML = _nbRenderCapBox(_nbCurrentGuard());
+    }
+    _nbSyncLaunchFeedback();
+    return;
+  }
+  const launchHtml = _nbFormOpen ? _nbRenderLaunchForm(_nbForm, _nbCategoryList, _nbCurrentGuard()) : '';
+  const listHtml = _nbRenderList(_nbBatches, _nbCats, Date.now());
+  el.innerHTML = `<div id="nb-launch-wrap">${launchHtml}</div><div id="nb-list-wrap">${listHtml}</div>`;
 }
 
 async function _loadNoteBatches(opts = {}) {
@@ -630,7 +1115,8 @@ async function _loadNoteBatches(opts = {}) {
   if (_nbOpenId && !opts.forceList) {
     return _refreshNoteBatch(_nbOpenId, opts);
   }
-  if (!opts.quiet && !_nbBatches.length) {
+  const seq = ++_nbListSeq;
+  if (!opts.quiet && !_nbBatches.length && !_nbFormOpen) {
     el.innerHTML = '<div class="bud-empty">読み込み中…</div>';
   }
   try {
@@ -638,13 +1124,23 @@ async function _loadNoteBatches(opts = {}) {
       _nbFetch('/api/note-batches?limit=20'),
       _nbFetch('/api/article-categories').catch(() => ({ categories: [] })),
     ]);
+    if (seq !== _nbListSeq) return;
     const list = Array.isArray(batchRes) ? batchRes : (batchRes?.batches ?? batchRes?.items ?? []);
     _nbBatches = Array.isArray(list) ? list : [];
+    if (batchRes && typeof batchRes === 'object' && !Array.isArray(batchRes)) {
+      _nbSpendRaw = batchRes;
+    }
     const cats = Array.isArray(catRes?.categories) ? catRes.categories : [];
     if (cats.length || !_nbCats.size) {
+      _nbCategoryList = cats;
       _nbCats = new Map(cats.map((c) => [c.id, c.name]));
     }
-    _paintNoteBatches();
+    if (_nbFormOpen && !_nbForm.budgetTouched) {
+      const g = _nbCurrentGuard();
+      const def = g.dailyRemainingYen > 0 ? Math.min(g.defaultBatchCapYen, g.dailyRemainingYen) : g.defaultBatchCapYen;
+      _nbForm.budgetYen = String(def);
+    }
+    _paintNoteBatches({ preserveForm: Boolean(opts.quiet && _nbFormOpen) });
     _nbSchedulePoll();
   } catch (e) {
     if (!opts.quiet) {
@@ -653,9 +1149,150 @@ async function _loadNoteBatches(opts = {}) {
   }
 }
 
+function openNoteBatchForm() {
+  _nbOpenId = null;
+  _nbOpenBatch = null;
+  if (!_nbFormOpen) {
+    _nbFormOpen = true;
+    const g = _nbCurrentGuard();
+    if (!_nbForm.budgetTouched) {
+      const def = g.dailyRemainingYen > 0 ? Math.min(g.defaultBatchCapYen, g.dailyRemainingYen) : g.defaultBatchCapYen;
+      _nbForm.budgetYen = String(def);
+    }
+    _nbForm.submitError = '';
+    _paintNoteBatches();
+    if (!_nbCategoryList.length) {
+      _loadNoteBatches({ quiet: true, forceList: true });
+    }
+  } else {
+    const existing = document.getElementById('nb-launch-form');
+    if (existing && typeof existing.scrollIntoView === 'function') existing.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    else _paintNoteBatches();
+  }
+}
+
+function closeNoteBatchForm() {
+  _nbFormOpen = false;
+  _nbForm.submitError = '';
+  _paintNoteBatches();
+}
+
+function setNoteBatchMode(mode) {
+  _nbForm.mode = mode === 'urls' ? 'urls' : 'categories';
+  _nbForm.submitError = '';
+  _nbPaintLaunchWrap(true);
+}
+
+function toggleNoteBatchCategory(id, on) {
+  const cid = String(id || '').trim();
+  if (!cid) return;
+  const set = new Set(_nbForm.categoryIds);
+  if (on) set.add(cid);
+  else set.delete(cid);
+  _nbForm.categoryIds = [...set];
+  _nbForm.submitError = '';
+  _nbPaintLaunchWrap(true);
+}
+
+function toggleAllNoteBatchCategories() {
+  const cats = _nbPickableCategories(_nbCategoryList);
+  const allSelected = cats.length > 0 && cats.every((c) => _nbForm.categoryIds.includes(c.id));
+  _nbForm.categoryIds = allSelected ? [] : cats.map((c) => c.id);
+  _nbForm.submitError = '';
+  _nbPaintLaunchWrap(true);
+}
+
+function setNoteBatchCount(n) {
+  const v = Number(n);
+  if (!Number.isInteger(v) || v < _NB_MIN_COUNT || v > _NB_MAX_COUNT) return;
+  _nbForm.count = v;
+  _nbForm.submitError = '';
+  _nbPaintLaunchWrap(true);
+}
+
+function setNoteBatchDelivery(delivery) {
+  _nbForm.delivery = delivery === 'auto' ? 'auto' : 'hold';
+  _nbForm.submitError = '';
+  _nbPaintLaunchWrap(true);
+}
+
+function setNoteBatchConcurrency(n) {
+  const v = Number(n);
+  _nbForm.concurrency = Number.isInteger(v) && v >= 1 && v <= 4 ? v : 2;
+  _nbForm.submitError = '';
+  _nbPaintLaunchWrap(true);
+}
+
+function updateNoteBatchField(field, value) {
+  if (field === 'count') _nbForm.count = value;
+  else if (field === 'urlsText') _nbForm.urlsText = String(value ?? '');
+  else if (field === 'budgetYen') {
+    _nbForm.budgetYen = String(value ?? '');
+    _nbForm.budgetTouched = true;
+  } else {
+    return;
+  }
+  _nbForm.submitError = '';
+  _nbSyncLaunchFeedback();
+}
+
+async function submitNoteBatch(ev) {
+  if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+  if (_nbForm.submitting) return false;
+  const g = _nbCurrentGuard();
+  const v = _nbValidateForm(_nbForm, g, _nbCategoryList);
+  if (!v.valid || !v.payload) {
+    _nbForm.submitError = '';
+    _nbSyncLaunchFeedback();
+    return false;
+  }
+
+  _nbForm.submitting = true;
+  _nbForm.submitError = '';
+  _nbSyncLaunchFeedback();
+  try {
+    const res = await _nbFetch('/api/note-batches', {
+      method: 'POST',
+      body: JSON.stringify(v.payload),
+    });
+    const createdId = String(res?.batch?.id || res?.batchId || res?.id || '').trim();
+    const createdBatch = res?.batch && typeof res.batch === 'object'
+      ? res.batch
+      : {
+        id: createdId || `nb_${Date.now()}`,
+        status: res?.status || 'queued',
+        createdAt: new Date().toISOString(),
+        input: v.payload,
+        budget: { batchCapYen: v.payload.budgetYen, spentYen: 0, currency: 'JPY' },
+        counts: { total: v.itemCount, done: 0, failed: 0, running: 0, queued: v.itemCount, cancelled: 0 },
+      };
+    const cid = _nbBatchId(createdBatch);
+    _nbListSeq += 1;
+    _nbBatches = [createdBatch, ..._nbBatches.filter((b) => _nbBatchId(b) !== cid)];
+    _nbFormOpen = false;
+    _nbForm = _nbDefaultFormState(_nbCurrentGuard());
+    _paintNoteBatches();
+    showToast('バッチを開始しました', 'success');
+    _nbSchedulePoll();
+    await _loadNoteBatches({ quiet: true, forceList: true });
+    return true;
+  } catch (e) {
+    _nbForm.submitting = false;
+    if (e?.data && typeof e.data === 'object') {
+      _nbSpendRaw = { ...(_nbSpendRaw && typeof _nbSpendRaw === 'object' ? _nbSpendRaw : {}), ...e.data };
+    }
+    const msg = _nbLaunchError(e);
+    _nbForm.submitError = msg;
+    showToast(msg, 'error');
+    _nbPaintLaunchWrap(true);
+    return false;
+  }
+}
+
 async function openNoteBatch(id) {
   const batchId = String(id || '').trim();
   if (!batchId) return;
+  _nbFormOpen = false;
   _nbOpenId = batchId;
   _nbOpenBatch = _nbBatches.find((b) => _nbBatchId(b) === batchId) || null;
   if (_nbOpenBatch) _paintNoteBatches();
@@ -690,6 +1327,7 @@ async function _refreshNoteBatch(id, opts = {}) {
       _nbArticles = new Map(artsRes.articles.map((a) => [a.id, a]));
     }
     if (catRes && Array.isArray(catRes.categories)) {
+      _nbCategoryList = catRes.categories;
       _nbCats = new Map(catRes.categories.map((c) => [c.id, c.name]));
     }
     if (_nbOpenId !== batchId) return;
