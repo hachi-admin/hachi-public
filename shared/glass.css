@@ -650,7 +650,7 @@ html.dg .ch-hint{font-size:12px;color:var(--dg-ink-3);line-height:1.5}
 html.dg .ch-tree{gap:12px}
 html.dg .ch-tree-cat{
   border-radius:16px;background:rgba(60,60,67,.05);box-shadow:none;
-  font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--dg-ink-2)
+  font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--dg-ink-2);text-transform:none
 }
 html.dg .ch-tree-children{border-left-color:rgba(60,60,67,.14);gap:8px}
 html.dg .ch-tree-item{
