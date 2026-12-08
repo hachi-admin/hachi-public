@@ -78,7 +78,7 @@
     { id: 'operations', label: '運用状況' },
     { id: 'account', label: 'アカウント設定' },
   ];
-  let state = { context: null, accountId: '', activePanel: 'products', generation: 0, loadGeneration: 0, productLoadGeneration: new Map(), productGenreLoadGeneration: new Map(), productGenreRequests: new Map(), productGenresByWorkspace: new Map(), productGenreErrors: new Set(), productGenreLoading: new Set(), draftLoadGeneration: new Map(), linkGeneration: 0, previewGeneration: 0, skillDrafts: new Map(), generationJobs: new Map(), draftJobs: new Map(), generationNotice: null, productCatalog: [], productCatalogByAccount: new Map(), workspaceSelections: new Map(), workspaceViews: new Map(), productEditDrafts: new Map(), draftEditDrafts: new Map(), generationFormState: new Map(), productFilters: new Map(), reviewFilters: new Map(), draftSnapshots: new Map(), settings: null, budget: null, notifications: null, importResult: null, skillPreview: null, link: null, linkStartPending: false, linkStatusPending: false, linkFinalizePending: false };
+  let state = { context: null, accountId: '', activePanel: 'products', generation: 0, loadGeneration: 0, productLoadGeneration: new Map(), productGenreLoadGeneration: new Map(), productGenreRequests: new Map(), productGenresByWorkspace: new Map(), productGenreErrors: new Set(), productGenreLoading: new Set(), draftLoadGeneration: new Map(), linkGeneration: 0, previewGeneration: 0, skillDrafts: new Map(), generationJobs: new Map(), draftJobs: new Map(), generationNotice: null, productCatalog: [], productCatalogByAccount: new Map(), workspaceSelections: new Map(), workspaceViews: new Map(), productEditDrafts: new Map(), draftEditDrafts: new Map(), generationFormState: new Map(), productFilters: new Map(), reviewFilters: new Map(), draftSnapshots: new Map(), settings: null, budget: null, notifications: null, scheduledRuns: null, importResult: null, skillPreview: null, link: null, linkStartPending: false, linkStatusPending: false, linkFinalizePending: false };
   let retryState = new WeakMap();
   let pendingWrites = new WeakSet();
   async function keyFor(form, payload) {
@@ -136,6 +136,7 @@
     state.settings = null;
     state.budget = null;
     state.notifications = null;
+    state.scheduledRuns = null;
     state.importResult = null;
     state.skillPreview = null;
     state.productCatalog = [];
@@ -153,7 +154,7 @@
     ['#x-accounts', '#x-members', '#x-tags', '#x-products', '#x-skills', '#x-drafts', '#x-link', '#x-settings'].forEach(selector => {
       document.querySelector(selector)?.replaceChildren();
     });
-    ['#x-budget', '#x-notifications'].forEach(selector => document.querySelector(selector)?.replaceChildren());
+    ['#x-ops-summary', '#x-budget', '#x-notifications'].forEach(selector => document.querySelector(selector)?.replaceChildren());
     const root = document.getElementById('page-x-affiliate');
     if (root?.classList.contains('active')) render(root);
   }
@@ -309,9 +310,10 @@
       card('テンプレート・Skill', el('div', { id: 'x-skills' }, [el('p', { className: 'x-muted', text: 'アカウントを選択してください' })])),
     ]));
     root.append(sectionPanel('operations', [
+      card('運用サマリー', el('div', { id: 'x-ops-summary' }, [el('p', { className: 'x-muted', text: 'アカウントを選択してください' })])),
       card('予算・予約状況', el('div', { id: 'x-budget' }, [el('p', { className: 'x-muted', text: 'アカウントを選択してください' })])),
-      card('直近の生成リクエスト', el('div', { id: 'x-generation-status' }, [el('p', { className: 'x-muted', text: 'この画面を開いてからの生成結果を表示します' })])),
       card('通知状況', el('div', { id: 'x-notifications' }, [el('p', { className: 'x-muted', text: 'アカウントを選択してください' })])),
+      card('直近の生成リクエスト', el('div', { id: 'x-generation-status' }, [el('p', { className: 'x-muted', text: 'この画面を開いてからの生成結果を表示します' })])),
     ]));
     activatePanel(state.activePanel);
     renderLinkCard();
@@ -2299,6 +2301,7 @@
     f.addEventListener('input', () => { f.dataset.dirty = 'true'; });
     box.append(f);
     enforceMemberUI();
+    renderOpsSummary(accountId);
   }
   async function loadTags(accountId, generation) {
     if (!isCurrentScope(accountId, generation)) return;
@@ -2320,7 +2323,10 @@
     box.replaceChildren();
     const notice = state.generationNotice;
     if (notice?.accountId !== accountId) {
-      if (box.id === 'x-generation-status') box.append(el('p', { className: 'x-muted', text: 'この画面を開いてからの生成結果はありません' }));
+      if (box.id === 'x-generation-status') {
+        box.append(el('p', { className: 'x-muted', text: 'この画面を開いてからの生成結果はありません' }));
+        renderOpsSummary(accountId);
+      }
       return;
     }
     const job = notice.job || {};
@@ -2330,6 +2336,116 @@
     const status = el('p', { className: 'x-status', text: details });
     status.dataset.kind = job.status === 'completed' ? 'success' : job.status === 'failed' ? 'error' : 'warn';
     box.append(status);
+    if (box.id === 'x-generation-status') renderOpsSummary(accountId);
+  }
+  function renderOpsSummary(accountId) {
+    const box = document.getElementById('x-ops-summary');
+    if (!box) return;
+    if (!accountId || state.accountId !== accountId) return;
+    box.replaceChildren();
+    const budget = state.budget;
+    const notifications = state.notifications;
+    const runsData = state.scheduledRuns?.accountId === accountId ? state.scheduledRuns.data : null;
+    const settings = state.settings;
+    const genNotice = state.generationNotice?.accountId === accountId ? state.generationNotice : null;
+    const monthly = budget?.monthly || budget?.month || {};
+    const daily = budget?.daily || budget?.day || {};
+    const operation = budget?.operation || {};
+    const notifItems = notifications?.notifications || notifications?.jobs || [];
+    const runs = runsData?.runs || runsData?.results || [];
+    const issues = [];
+    const failedNotifs = notifItems.filter(item => item.status === 'failed');
+    if (failedNotifs.length) issues.push({ tone: 'bad', text: `通知の失敗 ${failedNotifs.length}件（下の通知状況から再試行できます）` });
+    if (genNotice?.job?.status === 'failed') issues.push({ tone: 'bad', text: '直近の生成リクエストが失敗しました' });
+    const failedRuns = runs.filter(item => item.status === 'failed');
+    if (runs[0]?.status === 'failed') issues.push({ tone: 'bad', text: `直近の定期生成が失敗しました（${runs[0].day || runs[0].date || '最新'}）` });
+    else if (failedRuns.length) issues.push({ tone: 'warn', text: `過去の定期生成に失敗 ${failedRuns.length}件` });
+    const unknownRes = (budget?.reservations || []).filter(item => item.status === 'unknown' || item.state === 'unknown').concat(budget?.unknownJobs || []);
+    if (unknownRes.length) issues.push({ tone: 'warn', text: `応答不明の予約 ${unknownRes.length}件（照合が必要です）` });
+    if (Number(daily.unknownMicroJPY || 0) > 0 || Number(monthly.unknownMicroJPY || 0) > 0) issues.push({ tone: 'warn', text: '応答不明の費用があります' });
+    if (budget?.alertState?.capacity) {
+      const capLabels = { day: '日次', month: '月次', operation: '1操作' };
+      const blocked = Object.entries(budget.alertState.capacity).filter(([, value]) => value === true).map(([key]) => capLabels[key] || key);
+      if (blocked.length) issues.push({ tone: 'warn', text: `予算枠が上限に達しています（${blocked.join('・')}）` });
+    }
+    if ((budget?.alerts || []).length) issues.push({ tone: 'warn', text: `予算アラート ${budget.alerts.length}件` });
+    if (genNotice?.job?.status === 'unknown') issues.push({ tone: 'warn', text: '直近の生成結果を確認できません' });
+    const unknownNotifs = notifItems.filter(item => item.status === 'unknown');
+    if (unknownNotifs.length) issues.push({ tone: 'warn', text: `結果未確認の通知 ${unknownNotifs.length}件` });
+
+    const hasBad = issues.some(item => item.tone === 'bad');
+    const hasWarn = issues.some(item => item.tone === 'warn');
+    let tone = '';
+    let headline = '読み込み中…';
+    if (hasBad) {
+      tone = 'bad';
+      headline = issues.length === 1 ? issues[0].text : `対応が必要な項目 ${issues.length}件`;
+    } else if (hasWarn) {
+      tone = 'warn';
+      headline = issues.length === 1 ? issues[0].text : `確認が必要な項目 ${issues.length}件`;
+    } else if (budget || notifications || settings) {
+      tone = 'ok';
+      headline = '異常なし';
+    }
+    box.append(el('div', { className: 'x-ops-head' }, [statusDot(tone), el('strong', { text: headline })]));
+    const subParts = [];
+    if (settings) subParts.push(`定期生成: ${settings.schedule?.enabled === true ? '有効' : '停止中'}`);
+    if (runs[0]) subParts.push(`直近の定期生成: ${[runs[0].day || runs[0].date || '', jobStatusLabel(runs[0].status)].filter(Boolean).join(' ')}`);
+    if (subParts.length) box.append(el('p', { className: 'x-ops-sub', text: subParts.join(' · ') }));
+    if (issues.length > 1) {
+      box.append(el('div', { className: 'x-ops-issues' }, issues.map(item => el('div', { className: 'x-ops-issue' }, [statusDot(item.tone), document.createTextNode(item.text)]))));
+    }
+    const stats = [];
+    if (Object.keys(monthly).length) {
+      stats.push({
+        label: '今月',
+        value: microJPY(monthly.spentMicroJPY),
+        sub: monthly.limitMicroJPY != null && Number.isFinite(Number(monthly.limitMicroJPY)) ? `上限 ${microJPY(monthly.limitMicroJPY)}` : '',
+        warn: Number(monthly.unknownMicroJPY || 0) > 0,
+      });
+    }
+    if (Object.keys(daily).length) {
+      stats.push({
+        label: '今日',
+        value: microJPY(daily.spentMicroJPY),
+        sub: daily.limitMicroJPY != null && Number.isFinite(Number(daily.limitMicroJPY)) ? `上限 ${microJPY(daily.limitMicroJPY)}` : '',
+        warn: Number(daily.unknownMicroJPY || 0) > 0,
+      });
+    }
+    if (budget?.unreviewed) {
+      const u = budget.unreviewed;
+      stats.push({
+        label: '未レビュー枠',
+        value: `${u.used ?? 0} / ${u.limit ?? '—'}`,
+        sub: u.reserved ? `予約 ${u.reserved}件` : '使用中 / 上限',
+        warn: Number(u.limit) > 0 && Number(u.used ?? 0) >= Number(u.limit),
+      });
+    } else if (!stats.length && Object.keys(operation).length) {
+      stats.push({ label: '1操作上限', value: microJPY(operation.limitMicroJPY), sub: '', warn: false });
+    }
+    if (stats.length) {
+      box.append(el('div', { className: 'x-ops-strip', 'data-cols': String(stats.length) }, stats.map(item => el('div', { className: 'x-ops-stat' }, [
+        el('span', { className: 'x-ops-stat-lbl' }, [...(item.warn ? [statusDot('warn')] : []), document.createTextNode(item.label)]),
+        el('strong', { className: 'x-ops-stat-val', text: item.value }),
+        ...(item.sub ? [el('span', { className: 'x-ops-stat-sub', text: item.sub })] : []),
+      ]))));
+    }
+  }
+  function renderScheduledRunsInto(box, accountId, generation) {
+    if (!box) return;
+    box.querySelector('.x-scheduled-runs')?.remove();
+    const entry = state.scheduledRuns;
+    if (!entry || entry.accountId !== accountId || entry.generation !== generation) return;
+    const runs = entry.data?.runs || entry.data?.results || [];
+    if (!runs.length) return;
+    const buildRunRow = run => el('div', { className: 'x-row' }, [el('span', { className: 'x-status-inline' }, [statusDot(jobTone(run.status)), document.createTextNode(`${run.day || run.date || '日次'} · ${run.status || '不明'} · 商品 ${run.productId || '未選択'} · job ${run.jobId || '不明'} · reservation ${run.reservationId || '不明'}`)])]);
+    const recent = runs.slice(0, 20);
+    const prioritized = [...recent.filter(run => run.status === 'failed'), ...recent.filter(run => run.status !== 'failed')];
+    const shown = prioritized.slice(0, 3).map(buildRunRow);
+    const rest = prioritized.slice(3).map(buildRunRow);
+    const wrap = el('div', { className: 'x-scheduled-runs' }, [el('h4', { text: '定期生成の運用結果' }), ...shown]);
+    if (rest.length) wrap.append(rowDetails(`過去の履歴（残り${rest.length}件） ›`, rest, 'x-runs-more'));
+    box.append(wrap);
   }
   function renderBudget(data, accountId, generation) {
     if (!isCurrentScope(accountId, generation)) return;
@@ -2346,41 +2462,26 @@
     const monthly = data.monthly || data.month || {};
     const daily = data.daily || data.day || {};
     const operation = data.operation || {};
-    [['月次', monthly], ['日次', daily]].forEach(([label, item]) => {
-      if (!item || Object.keys(item).length === 0) return;
-      const warn = Number(item.unknownMicroJPY || 0) > 0;
-      kpis.push(el('div', { className: 'x-budget-kpi' }, [
-        el('strong', { className: 'x-budget-kpi-lbl' }, [...(warn ? [statusDot('warn')] : []), document.createTextNode(label)]),
-        el('span', { className: 'x-budget-kpi-val', text: microJPY(item.spentMicroJPY) }),
-        el('span', { className: 'x-budget-kpi-sub', text: `実績 ${microJPY(item.spentMicroJPY)} · 予約 ${microJPY(item.reservedMicroJPY)} · 不明 ${microJPY(item.unknownMicroJPY)} · 上限 ${microJPY(item.limitMicroJPY)}` }),
-      ]));
-    });
-    if (operation && Object.keys(operation).length) {
-      kpis.push(el('div', { className: 'x-budget-kpi' }, [
-        el('strong', { className: 'x-budget-kpi-lbl', text: '1操作' }),
-        el('span', { className: 'x-budget-kpi-val', text: microJPY(operation.limitMicroJPY) }),
-        el('span', { className: 'x-budget-kpi-sub', text: `上限 ${microJPY(operation.limitMicroJPY)}` }),
-      ]));
-    }
-    if (data.unreviewed) {
-      const u = data.unreviewed;
-      kpis.push(el('div', { className: 'x-budget-kpi' }, [
-        el('strong', { className: 'x-budget-kpi-lbl', text: '未レビュー枠' }),
-        el('span', { className: 'x-budget-kpi-val', text: `${u.used ?? 0} / ${u.limit ?? '不明'}` }),
-        el('span', { className: 'x-budget-kpi-sub', text: `${u.used ?? 0}件使用 · ${u.reserved ?? 0}件予約 · 上限 ${u.limit ?? '不明'}件` }),
-      ]));
-    }
-    if (kpis.length) rows.push(el('div', { className: 'x-budget-kpis' }, kpis));
     const alertState = data.alertState;
-    if (daily.unknownMicroJPY > 0 || monthly.unknownMicroJPY > 0) rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: `応答不明の費用: 日次 ${microJPY(daily.unknownMicroJPY)} · 月次 ${microJPY(monthly.unknownMicroJPY)}` }));
+    let hasWarn = false;
+    if (daily.unknownMicroJPY > 0 || monthly.unknownMicroJPY > 0) {
+      hasWarn = true;
+      rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: `応答不明の費用: 日次 ${microJPY(daily.unknownMicroJPY)} · 月次 ${microJPY(monthly.unknownMicroJPY)}` }));
+    }
     if (alertState?.capacity) {
       const labels = { day: '日次', month: '月次', operation: '1操作' };
       const blocked = Object.entries(alertState.capacity).filter(([, value]) => value === true).map(([key]) => labels[key] || key);
-      if (blocked.length) rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: `予算枠不足: ${blocked.join(', ')}` }));
+      if (blocked.length) {
+        hasWarn = true;
+        rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: `予算枠不足: ${blocked.join(', ')}` }));
+      }
     }
     const reservations = data.reservations || [];
     const unknown = reservations.filter(item => item.status === 'unknown' || item.state === 'unknown').concat(data.unknownJobs || []);
-    if (unknown.length) rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: `応答不明の予約 ${unknown.length}件。照合まで保持されています。` }));
+    if (unknown.length) {
+      hasWarn = true;
+      rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: `応答不明の予約 ${unknown.length}件。照合まで保持されています。` }));
+    }
     unknown.forEach(item => {
       const id = item.jobId || item.reservationId; if (!id) return;
       const row = el('div', { className: 'x-row' }, [el('span', { className: 'x-muted x-status-inline' }, [statusDot('warn'), document.createTextNode(`照合ID: ${id}${item.reservationId && item.jobId ? ` · job ${item.jobId} · reservation ${item.reservationId}` : ''}`)])]);
@@ -2410,9 +2511,46 @@
       rows.push(row);
     });
     const alerts = data.alerts || [];
+    if (alerts.length) hasWarn = true;
     alerts.forEach(alert => rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: typeof alert === 'string' ? alert : (alert.message || alert.code || '予算アラート') })));
+    const leadParts = [];
+    [['月次', monthly], ['日次', daily]].forEach(([label, item]) => {
+      if (!item || Object.keys(item).length === 0) return;
+      const warn = Number(item.unknownMicroJPY || 0) > 0;
+      leadParts.push(`${label} ${microJPY(item.spentMicroJPY)} / ${microJPY(item.limitMicroJPY)}`);
+      kpis.push(el('div', { className: 'x-budget-kpi' }, [
+        el('strong', { className: 'x-budget-kpi-lbl' }, [...(warn ? [statusDot('warn')] : []), document.createTextNode(label)]),
+        el('span', { className: 'x-budget-kpi-val', text: microJPY(item.spentMicroJPY) }),
+        el('span', { className: 'x-budget-kpi-sub', text: `実績 ${microJPY(item.spentMicroJPY)} · 予約 ${microJPY(item.reservedMicroJPY)} · 不明 ${microJPY(item.unknownMicroJPY)} · 上限 ${microJPY(item.limitMicroJPY)}` }),
+      ]));
+    });
+    if (operation && Object.keys(operation).length) {
+      if (!leadParts.length) leadParts.push(`1操作 上限 ${microJPY(operation.limitMicroJPY)}`);
+      kpis.push(el('div', { className: 'x-budget-kpi' }, [
+        el('strong', { className: 'x-budget-kpi-lbl', text: '1操作' }),
+        el('span', { className: 'x-budget-kpi-val', text: microJPY(operation.limitMicroJPY) }),
+        el('span', { className: 'x-budget-kpi-sub', text: `上限 ${microJPY(operation.limitMicroJPY)}` }),
+      ]));
+    }
+    if (data.unreviewed) {
+      const u = data.unreviewed;
+      leadParts.push(`未レビュー枠 ${u.used ?? 0} / ${u.limit ?? '不明'}`);
+      kpis.push(el('div', { className: 'x-budget-kpi' }, [
+        el('strong', { className: 'x-budget-kpi-lbl', text: '未レビュー枠' }),
+        el('span', { className: 'x-budget-kpi-val', text: `${u.used ?? 0} / ${u.limit ?? '不明'}` }),
+        el('span', { className: 'x-budget-kpi-sub', text: `${u.used ?? 0}件使用 · ${u.reserved ?? 0}件予約 · 上限 ${u.limit ?? '不明'}件` }),
+      ]));
+    }
+    if (kpis.length) {
+      rows.push(el('div', { className: 'x-row x-budget-lead' }, [
+        el('span', { className: 'x-status-inline' }, [statusDot(hasWarn ? 'warn' : 'ok'), document.createTextNode(leadParts.join(' · '))]),
+      ]));
+      rows.push(rowDetails('内訳・上限の詳細 ›', [el('div', { className: 'x-budget-kpis' }, kpis)], 'x-budget-details'));
+    }
     if (!rows.length) rows.push(el('p', { className: 'x-muted', text: '予算情報はありません' }));
     box.append(...rows);
+    renderScheduledRunsInto(box, accountId, generation);
+    renderOpsSummary(accountId);
   }
   async function loadBudget(accountId, generation) {
     if (!isCurrentScope(accountId, generation)) return;
@@ -2425,8 +2563,12 @@
     const box = document.getElementById('x-notifications'); if (!box) return;
     state.notifications = data; box.replaceChildren();
     const items = data.notifications || data.jobs || [];
-    if (!items.length) { box.append(el('p', { className: 'x-muted', text: '通知履歴はありません' })); return; }
-    items.forEach(item => {
+    if (!items.length) {
+      box.append(el('p', { className: 'x-muted', text: '通知履歴はありません' }));
+      renderOpsSummary(accountId);
+      return;
+    }
+    const buildNotifRow = item => {
       const id = item.notificationId || item.id || item.jobId;
       const row = el('div', { className: 'x-row' }, [
         el('span', { className: 'x-status-inline' }, [statusDot(jobTone(item.status)), document.createTextNode(`${item.event || item.type || '通知'} · ${item.status || '不明'} · 試行 ${item.attempts ?? 0}`)]),
@@ -2442,9 +2584,16 @@
         });
         row.append(retry);
       }
-      box.append(row);
-    });
+      return row;
+    };
+    const urgent = items.filter(item => item.status === 'failed' || item.status === 'unknown');
+    const normal = items.filter(item => item.status !== 'failed' && item.status !== 'unknown');
+    const visible = urgent.concat(normal.slice(0, 3)).map(buildNotifRow);
+    const rest = normal.slice(3).map(buildNotifRow);
+    box.append(...visible);
+    if (rest.length) box.append(rowDetails(`過去の通知（残り${rest.length}件） ›`, rest, 'x-notif-more'));
     if (data.nextCursor) box.append(button('次の通知を表示', async () => loadNotifications(accountId, generation, data.nextCursor)));
+    renderOpsSummary(accountId);
   }
   async function loadNotifications(accountId, generation, cursor = '') {
     if (!isCurrentScope(accountId, generation)) return;
@@ -2454,11 +2603,9 @@
   }
   function renderScheduledRuns(data, accountId, generation) {
     if (!isCurrentScope(accountId, generation)) return;
-    const box = document.getElementById('x-budget'); if (!box) return;
-    const runs = data.runs || data.results || [];
-    if (!runs.length) return;
-    box.append(el('h4', { text: '定期生成の運用結果' }));
-    runs.slice(0, 20).forEach(run => box.append(el('div', { className: 'x-row' }, [el('span', { className: 'x-status-inline' }, [statusDot(jobTone(run.status)), document.createTextNode(`${run.day || run.date || '日次'} · ${run.status || '不明'} · 商品 ${run.productId || '未選択'} · job ${run.jobId || '不明'} · reservation ${run.reservationId || '不明'}`)])])));
+    state.scheduledRuns = { accountId, generation, data };
+    renderScheduledRunsInto(document.getElementById('x-budget'), accountId, generation);
+    renderOpsSummary(accountId);
   }
   async function loadScheduledRuns(accountId, generation) {
     if (!isCurrentScope(accountId, generation)) return;
@@ -2503,11 +2650,16 @@
     const generation = ++state.generation;
     state.productCatalog = [];
     invalidateSkillPreview();
+    state.budget = null;
+    state.notifications = null;
+    state.scheduledRuns = null;
+    state.settings = null;
     document.getElementById('x-settings')?.replaceChildren();
     document.getElementById('x-tags')?.replaceChildren();
     document.getElementById('x-products')?.replaceChildren();
     document.getElementById('x-skills')?.replaceChildren();
     document.getElementById('x-drafts')?.replaceChildren();
+    document.getElementById('x-ops-summary')?.replaceChildren(el('p', { className: 'x-muted', text: '読み込み中…' }));
     document.getElementById('x-budget')?.replaceChildren();
     document.getElementById('x-notifications')?.replaceChildren();
     try {
