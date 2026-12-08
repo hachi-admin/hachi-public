@@ -91,7 +91,7 @@ const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_T
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
-const fns  = ['_categoryTile','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_taskSummary','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
+const fns  = ['_categoryTile','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayNeedsHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
   // Helpers the editor renderers call, listed for the same reason as the consts above.
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
@@ -143,24 +143,39 @@ const T = (over={}) => ({ id:'t1', type:'cost_report', status:'completed', goal:
 let fail = 0;
 const run = (name, fn) => { try { const out = fn(); if (/undefined|\[object Object\]|NaN/.test(String(out))) { console.log(`✗ ${name}: leaked -> ${String(out).match(/.{0,80}(undefined|NaN|\[object Object\]).{0,40}/)?.[0]}`); fail++; } else console.log(`✓ ${name}`); } catch (e) { console.log(`✗ ${name}: ${e.message}`); fail++; } };
 
-run('_taskSummary all clear',  () => api._taskSummary([], [T(), T()]));
-run('_taskSummary failures',   () => api._taskSummary([T({status:'failed', type:'content'})], [T()]));
-run('_taskSummary running',    () => api._taskSummary([T({status:'running'})], []));
 run('_todayStatsHtml zero fail', () => {
-  const h = api._todayStatsHtml([{ id:'a1' }, { id:'a2' }], { a1:{ enabled:true }, a2:{ enabled:true } }, { pending:[T()], running:[], completed:[T(), T()], failed:[] }, 'JP');
+  const h = api._todayStatsHtml({ pending:[T()], running:[], completed:[T(), T()], failed:[] }, 1240, 'JP');
   if (!h.includes("navTo('analytics',true)")) throw new Error('stats strip tap must open analytics');
   if (!h.includes('dg-stat-val is-zero')) throw new Error('0 failures must render muted');
   if (h.includes('is-fail')) throw new Error('0 failures must not render red');
+  if ((h.match(/class="dg-stat"/g) || []).length !== 3) throw new Error('今日 strip must have exactly 3 numbers (P1)');
+  if (!h.includes('¥1,240') || !h.includes('今月') || !h.includes('進行中')) throw new Error('missing 進行中 or 今月 spend');
+  if (h.includes('エージェント')) throw new Error('agent count belongs in 分析, not 今日');
   return h;
 });
-run('_todayStatsHtml with fail + disabled', () => {
-  const h = api._todayStatsHtml([{ id:'a1' }, { id:'a2' }], { a1:{ enabled:true }, a2:{ enabled:false } }, { pending:[], running:[T()], completed:[], failed:[T()] }, 'JP');
+run('_todayStatsHtml with fail + running', () => {
+  const h = api._todayStatsHtml({ pending:[T()], running:[T()], completed:[], failed:[T()] }, null, 'JP');
   if (!h.includes('dg-stat-val is-fail')) throw new Error('failed > 0 must render red');
-  if (!h.includes('1停止')) throw new Error('disabled agent count missing');
   if (!h.includes('dg-dot is-run')) throw new Error('running indicator dot missing');
+  if (!h.includes('data-count="2"')) throw new Error('進行中 must count running + pending');
+  if (!h.includes('>—<')) throw new Error('spend must read — before /api/spend answers');
   return h;
 });
-run('_todayStatsHtml empty', () => api._todayStatsHtml(null, null, null, 'JP'));
+run('_todayStatsHtml empty', () => api._todayStatsHtml(null, null, 'JP'));
+run('_todayNeedsHtml all clear', () => {
+  const h = api._todayNeedsHtml(0, 0, []);
+  if (!h.includes('対応が必要なものはありません') || !h.includes('dg-dot is-ok')) throw new Error('all-clear line missing');
+  if (h.includes('ws-btn')) throw new Error('all-clear must have no button');
+  return h;
+});
+run('_todayNeedsHtml before load', () => api._todayNeedsHtml(null, 0, null));
+run('_todayNeedsHtml needs me', () => {
+  const h = api._todayNeedsHtml(3, 2, [T({ status:'failed', goal:'記事作成の失敗' })]);
+  for (const s of ['記事の確認待ち 3件', "navTo('held',true)", '受信箱の未対応 2件', "navTo('inbox',true)", '失敗したタスク 1件', '_todayShowFailed()', '記事作成の失敗'])
+    if (!h.includes(s)) throw new Error(`missing ${s}`);
+  if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 3) throw new Error('one main button per row (P2)');
+  return h;
+});
 run('_taskCard failed', () => {
   const h = api._taskCard(T({ id:'t-fail', status:'failed', type:'content', goal:'記事作成の失敗' }));
   if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 1) throw new Error('failed task card must have one primary button');
@@ -744,7 +759,7 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
  * the daily limit, Firestore {_seconds} timestamps, and a 403 for a non-requester. */
 {
   const cpSrc = fs.readFileSync(path.join(root, 'dash/control-plane.js'), 'utf8');
-  const ws = new Function('esc', 'localStorage', 'document', `${cpSrc}\nreturn { _wsRender, _wsSheet, _wsState };`)(
+  const ws = new Function('esc', 'localStorage', 'document', `${cpSrc}\nreturn { _wsRender, _wsSheet, _wsState, _todayHealthHtml };`)(
     esc, { getItem: () => null, setItem() {} }, { getElementById: () => null, querySelectorAll: () => [] });
   const now = Date.parse('2026-12-07T03:00:00Z');
   const iso = (agoMs) => new Date(now - agoMs).toISOString();
@@ -787,6 +802,25 @@ run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords enti
   run('_wsRender firestore time',   () => has(ws._wsRender(d({ workstations: [{ ...mac, lastSeenAt: { _seconds: (now - 30_000) / 1000, _nanoseconds: 0 } }] }), me, now), 'オンライン'));
   run('_wsRender offline > 2m',     () => has(ws._wsRender(d({ workstations: [{ ...mac, lastSeenAt: iso(5 * 60_000) }] }), me, now), 'オフライン', '5分前'));
   run('_wsRender never seen',       () => has(ws._wsRender(d({ workstations: [{ ...mac, status: 'offline', lastSeenAt: null, version: null }] }), me, now), 'オフライン'));
+  // 今日's health card (P1): broken pipelines first, then the Mac in one row; healthy is one line.
+  const pipe = (id, o) => ({ id, enabled: true, errorRate7d: { failed: 0, total: 5, rate: 0 }, lastRun: { status: 'completed', at: iso(3_600_000) }, ...o });
+  run('_todayHealthHtml empty',      () => { if (ws._todayHealthHtml(null, null, me, now) !== '') throw new Error('no data must render nothing'); return 'ok'; });
+  run('_todayHealthHtml all fine',   () => {
+    const h = has(ws._todayHealthHtml({ pipelines: [pipe('note-publishing'), pipe('x-affiliate')] }, { forbidden: true }, me, now), 'パイプライン 2件すべて正常', '運用 ›');
+    if (h.includes('依頼権限') || h.includes('不明')) throw new Error('403 must leave the Mac out quietly (P5)');
+    return h;
+  });
+  run('_todayHealthHtml broken + paused Mac', () => {
+    const h = has(ws._todayHealthHtml({ pipelines: [pipe('note-publishing', { lastRun: { status: 'failed', at: iso(7_200_000) } }), pipe('x-affiliate', { enabled: false }), pipe('core-chat')] },
+      d({ paused: true }), me, now), 'note 記事 · 要確認', 'X 自動投稿 · 停止中', '他のパイプライン 1件は正常', 'mac-main · 一時停止中', '再開', '_wsOpen()');
+    if (h.includes('すべて正常')) throw new Error('all-fine line shown next to broken pipelines');
+    return h;
+  });
+  run('_todayHealthHtml no Mac',     () => {
+    const h = ws._todayHealthHtml({ pipelines: [pipe('core-chat')] }, d({ workstations: [] }), me, now);
+    if (h.includes('未登録') || h.includes('ws-name')) throw new Error('no registered Mac must be left out of 今日');
+    return h;
+  });
   run('_wsSheet online',            () => {
     const h = has(ws._wsSheet(d({ jobs: [done] }), me, now), 'オンライン', 'たった今', '1<small> / 20', '0.1.0', '200', '1.8秒', '390×844', 'j-done.png', 'エラーの詳細（3）', '一時停止', 'トークン失効', 'トークン再発行', 'lucasmasuno');
     if (h.includes('<b>404</b>')) throw new Error('a console error was not escaped');

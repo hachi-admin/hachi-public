@@ -345,6 +345,7 @@ function _renderAll(d) {
   if (d.routing) _renderRoutingTable(d.routing.rows || [], d.channels || []);
   _renderCostStrip();
   _renderTaskFeed();
+  if (_activePage === 'tasks') _loadTodaySummary();
   _renderKnowledge();
   _renderInbox();
   _renderAnalytics();
@@ -487,6 +488,7 @@ function _initPage(pageId) {
   if (pageId === 'note-import') _loadNoteImport();   // dash/budget.js
   if (pageId === 'overview') _loadPipelines();       // dash/control-plane.js
   if (pageId === 'held') _loadHeld();                // dash/held.js
+  if (pageId === 'tasks') _loadTodaySummary();
   if (pageId === 'dev') _loadDevBoard();             // dash/dev-board.js
   // 概要 is the section the page opens on, so it has to be populated here too — setSettingsSection
   // only fires when a nav button is clicked.
@@ -801,35 +803,85 @@ const isRoutine = (t) => ('source' in t) ? t.source !== 'user'
 /* ═══════════════════════════════════════════════════════════
    TODAY & OVERVIEW — STATS STRIP
 ══════════════════════════════════════════════════════════════ */
-function _todayStatsHtml(registry, detailData, byStatus, lang) {
-  const total = (registry || []).length;
-  const vals = Object.values(detailData || {});
-  const disabled = vals.filter((d) => d && d.enabled === false).length;
-  const enabled = Math.max(0, total - disabled);
+/* 今日's strip: three numbers that fit a phone without cutting a label. Failures, work in progress
+   (running + waiting) and this month's spend; agents, waiting and done live in 分析. monthJpy is
+   null until /api/spend answers. */
+function _todayStatsHtml(byStatus, monthJpy, lang) {
   const t = (_I18N && (_I18N[lang || PROJECT_LANG] || _I18N.JP)) || {};
   const bs = byStatus || {};
   const n = (k) => (bs[k] || []).length;
-  const pending = n('pending');
   const running = n('running');
-  const completed = n('completed');
+  const active = running + n('pending');
   const failed = n('failed');
-  const agentLbl = disabled > 0 ? `${t['stat-agents'] || 'エージェント'}（${disabled}停止）` : (t['stat-agents'] || 'エージェント');
-  const failCls = failed > 0 ? ' is-fail' : ' is-zero';
+  const yen = Number.isFinite(monthJpy) ? `¥${Math.round(monthJpy).toLocaleString('ja-JP')}` : '—';
   return `<button type="button" class="dg-stats-strip" onclick="navTo('analytics',true)" aria-label="稼働状況・分析を開く">
-    <span class="dg-stats-row">
-      <span class="dg-stat" title="${enabled} / ${total} 有効"><b class="dg-stat-val" data-count="${enabled}">${enabled}</b><i class="dg-stat-lbl">${esc(agentLbl)}</i></span>
-      <span class="dg-stat"><b class="dg-stat-val" data-count="${pending}">${pending}</b><i class="dg-stat-lbl">待機</i></span>
-      <span class="dg-stat"><b class="dg-stat-val">${running > 0 ? '<span class="dg-dot is-run" aria-hidden="true"></span>' : ''}<span data-count="${running}">${running}</span></b><i class="dg-stat-lbl">${esc(t['kpi-running'] || '実行中')}</i></span>
-      <span class="dg-stat"><b class="dg-stat-val" data-count="${completed}">${completed}</b><i class="dg-stat-lbl">${esc(t['kpi-completed'] || '完了')}</i></span>
-      <span class="dg-stat"><b class="dg-stat-val${failCls}" data-count="${failed}">${failed}</b><i class="dg-stat-lbl">${esc(t['kpi-failed'] || '失敗')}</i></span>
+    <span class="dg-stats-row is-3">
+      <span class="dg-stat"><b class="dg-stat-val${failed > 0 ? ' is-fail' : ' is-zero'}" data-count="${failed}">${failed}</b><i class="dg-stat-lbl">${esc(t['kpi-failed'] || '失敗')}</i></span>
+      <span class="dg-stat"><b class="dg-stat-val${active ? '' : ' is-zero'}">${running > 0 ? '<span class="dg-dot is-run" aria-hidden="true"></span>' : ''}<span data-count="${active}">${active}</span></b><i class="dg-stat-lbl">進行中</i></span>
+      <span class="dg-stat"><b class="dg-stat-val">${yen}</b><i class="dg-stat-lbl">今月</i></span>
     </span>
     <span class="dg-stats-go" aria-hidden="true">分析 ›</span>
   </button>`;
 }
 
+/* 今日's first card: does anything need me? One row per kind of waiting item, each with one button;
+   nothing waiting is one green line. held is null until /api/articles answers, and is left out. */
+function _todayNeedsHtml(held, inboxPending, failedTasks) {
+  const row = (title, sub, btn) => `<article class="dg-sum-row is-warn">
+      <div class="dg-card-main"><div class="dg-card-title"><span class="dg-dot is-warn" aria-hidden="true"></span><span class="feed-text">${esc(title)}</span></div>
+        <div class="dg-card-sub" title="${esc(sub)}">${esc(sub)}</div></div>
+      <div class="dg-card-foot">${btn}</div></article>`;
+  const failed = failedTasks || [];
+  const rows = [
+    held > 0 && row(`記事の確認待ち ${held}件`, '公開または外すを選択',
+      '<button type="button" class="ws-btn is-pri" onclick="navTo(\'held\',true)">確認する</button>'),
+    inboxPending > 0 && row(`受信箱の未対応 ${inboxPending}件`, '手元での対応が必要',
+      '<button type="button" class="ws-btn is-pri" onclick="navTo(\'inbox\',true)">開く</button>'),
+    failed.length > 0 && row(`失敗したタスク ${failed.length}件`, `最新: ${taskTitle(failed[0])}`,
+      '<button type="button" class="ws-btn is-pri" onclick="_todayShowFailed()">確認</button>'),
+  ].filter(Boolean);
+  return `<section class="dg-sum-card" aria-label="対応が必要なもの">${rows.length ? rows.join('')
+    : `<article class="dg-sum-row is-ok"><div class="dg-card-main"><div class="dg-card-title"><span class="dg-dot is-ok" aria-hidden="true"></span><span class="feed-text">対応が必要なものはありません</span></div></div></article>`}</section>`;
+}
+
+let _todayHeld = null;
+let _todayMonthJpy = null;
+let _todayLoadedAt = 0;
+
+function _renderTodaySummary() {
+  const stats = document.getElementById('today-stats');
+  if (stats) stats.innerHTML = _todayStatsHtml(ALL_BY_STATUS, _todayMonthJpy, PROJECT_LANG);
+  const needs = document.getElementById('today-needs');
+  if (needs) needs.innerHTML = _todayNeedsHtml(_todayHeld, (window._inboxData?.pending || []).length, ALL_BY_STATUS.failed);
+}
+
+/* Held drafts and the month's spend come from their own routes, so 今日 asks for them at most once
+   a minute while it is open; the pipelines and the Mac are control-plane.js's. A route that fails
+   leaves its part out. */
+/* global _loadTodayHealth */ // dash/control-plane.js, loaded before this file
+async function _loadTodaySummary(force = false) {
+  if (!force && Date.now() - _todayLoadedAt < 60_000) return;
+  _todayLoadedAt = Date.now();
+  const get = async (path) => {
+    const res = await fetch(apiUrl(path), { headers: _authHeaders() });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  };
+  const [arts, spend] = await Promise.allSettled([get('/api/articles?limit=200'), get('/api/spend'), _loadTodayHealth(force)]);
+  if (arts.status === 'fulfilled' && Array.isArray(arts.value?.articles)) _todayHeld = arts.value.articles.filter((a) => a.status === 'held').length;
+  const jpy = spend.status === 'fulfilled' ? Number(spend.value?.current?.spentJpy) : NaN;
+  if (Number.isFinite(jpy)) _todayMonthJpy = jpy;
+  _renderTodaySummary();
+}
+
+function _todayShowFailed() {
+  const chip = document.querySelector('#page-tasks .qcat[data-status="failed"]');
+  setTaskFilter(chip, 'failed');
+  document.getElementById('task-feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function _renderAgentStatsBox() {
-  const todayEl = document.getElementById('today-stats');
-  if (todayEl) todayEl.innerHTML = _todayStatsHtml(REGISTRY, DETAIL_DATA, ALL_BY_STATUS, PROJECT_LANG);
+  _renderTodaySummary();
   const box = document.getElementById('agent-stats-box');
   if (!box) return;
   const enabled = Object.values(DETAIL_DATA).filter((d) => d.enabled !== false).length;
@@ -1111,6 +1163,8 @@ function _renderTaskFeed() {
   let tasks;
   if (_taskStatusFilter === 'all') {
     tasks = [...(TASK_STATS.upcoming || []), ...(TASK_STATS.recent || [])];
+  } else if (_taskStatusFilter === 'active') {
+    tasks = [...(ALL_BY_STATUS.running || []), ...(ALL_BY_STATUS.pending || [])];
   } else {
     tasks = ALL_BY_STATUS[_taskStatusFilter] || [];
   }
@@ -1139,50 +1193,14 @@ function _renderTaskFeed() {
   const failedRows = [...oneOff.filter((t) => t.status === 'failed'), ...brokenRoutine];
   const activeRows = oneOff.filter((t) => t.status === 'running' || t.status === 'pending');
   const doneRows = oneOff.filter((t) => !['failed', 'running', 'pending'].includes(t.status));
-  const needsAction = [...failedRows, ...activeRows, ...doneRows];
   el.innerHTML =
-    _taskSummary(needsAction, quietRoutine)
-    + group('失敗したもの', failedRows, '開くと理由と再実行ボタンがあります')
+    group('失敗したもの', failedRows, '開くと理由と再実行ボタンがあります')
     + group('実行中・順番待ち', activeRows, '')
     + (doneRows.length ? `<details class="feed-group feed-fold">
         <summary class="feed-group-hd"><span>最近終わった依頼</span><span class="feed-group-n">${doneRows.length}</span></summary>
         ${doneRows.map(row).join('')}
       </details>` : '')
     + _routineGrid(quietRoutine);
-}
-
-/* The summary answers the one question the feed never did: is there anything for me to do?
-   Reading that off a list meant counting rows and checking each dot. It is stated instead. */
-function _taskSummary(needsAction, quietRoutine) {
-  const failed = needsAction.filter((t) => t.status === 'failed').length;
-  const running = needsAction.filter((t) => t.status === 'running').length;
-  const pending = needsAction.filter((t) => t.status === 'pending').length;
-  const done = needsAction.filter((t) => t.status === 'completed').length;
-
-  // Tone follows the worst thing present, not the total: one failure outranks twenty successes.
-  const tone = failed ? 'bad' : (running || pending) ? 'busy' : 'ok';
-  const headline = failed
-    ? `${failed}件が失敗しています`
-    : running ? `${running}件を実行中`
-    : pending ? `${pending}件が順番待ち`
-    : '対応が必要なものはありません';
-
-  const parts = [
-    failed && `<span class="ts-part bad">失敗 ${failed}</span>`,
-    running && `<span class="ts-part busy">実行中 ${running}</span>`,
-    pending && `<span class="ts-part">待機 ${pending}</span>`,
-    done && `<span class="ts-part ok">完了 ${done}</span>`,
-    quietRoutine.length && `<span class="ts-part quiet">定常 ${quietRoutine.length}（正常）</span>`,
-  ].filter(Boolean).join('');
-
-  const note = failed
-    ? '' : tone === 'ok' ? '定常タスクは正常に動いています。' : '';
-
-  return `<div class="task-summary ${tone}">
-    <div class="ts-head"><span class="ts-pip"></span>${esc(headline)}</div>
-    <div class="ts-parts">${parts}</div>
-    ${note ? `<div class="ts-note">${note}</div>` : ''}
-  </div>`;
 }
 
 /* Routine work as a grid of one tile per job, not a list of every run.
