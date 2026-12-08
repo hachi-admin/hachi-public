@@ -1,5 +1,5 @@
 /* Bumped with every change to a cached asset — see scripts/check-asset-version.js. */
-const DASH_BUILD = '178';
+const DASH_BUILD = '179';
 
 /* ═══════════════════════════════════════════════════════════
    app.js — hachi Dashboard (static GitHub Pages edition)
@@ -7314,12 +7314,20 @@ function _buildSourceRows(sources) {
   }).join('');
 }
 
+// P5: the API stores the reason in English ('manually blocked'); show plain Japanese, and the
+// user's own words as they are.
+function _blockedReasonJa(reason) {
+  const r = String(reason || '').trim();
+  const known = { 'manually blocked': '手動でブロック', 'blocked': 'ブロック中', 'manual': '手動でブロック' };
+  return known[r.toLowerCase()] || r || 'ブロック中';
+}
+
 function _buildBlockedSourceRows(blocked) {
   const t=_I18N[PROJECT_LANG]||_I18N.JP; if (!blocked || !blocked.length) return `<div style="color:var(--m);font-size:11px;padding:8px 0">${t['empty-blocked']}</div>`;
   return blocked.map(s => `<div class="src-row is-blocked" data-id="${s.id}">
     <div class="src-body">
       <div class="src-name">${esc(s.name)}</div>
-      <div class="src-meta"><span class="st-dot is-bad" aria-hidden="true"></span>${esc(s.blockedReason || 'blocked')}</div>
+      <div class="src-meta"><span class="st-dot is-bad" aria-hidden="true"></span>${esc(_blockedReasonJa(s.blockedReason))}</div>
     </div>
     <button class="ws-btn" onclick="unblockSource('${s.id}')" title="ブロックを解除">解除</button>
   </div>`).join('');
@@ -10319,7 +10327,7 @@ function _renderLiveChannels(guild) {
   // Populate category dropdown for new channel creation
   const cats = guild.channels.filter(c => c.type === 4).sort((a,b) => (a.position||0)-(b.position||0));
   if (parentSel) {
-    parentSel.innerHTML = '<option value="">— no category —</option>'
+    parentSel.innerHTML = '<option value="">— フォルダなし —</option>'
       + cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   }
 
@@ -10454,7 +10462,7 @@ function _renderLiveChannels(guild) {
           <span class="ch-cat-name">📁 ${esc(cat.name)}</span>
           ${catDesc ? `<span class="ch-cat-desc">${esc(catDesc)}</span>` : ''}
         </div>
-        <div class="ch-tree-children">${children.map(chItem).join('') || '<div style="font-size:10px;color:var(--m2);padding:4px 8px">Empty</div>'}</div>
+        <div class="ch-tree-children">${children.map(chItem).join('') || '<div style="font-size:10px;color:var(--m2);padding:4px 8px">チャンネルなし</div>'}</div>
       </div>`);
   }
 

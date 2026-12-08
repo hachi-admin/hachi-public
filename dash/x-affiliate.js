@@ -38,7 +38,7 @@
   const validationMessage = code => VALIDATION_GUIDANCE[code] || '投稿ルールに沿っていない箇所があります。本文と選択したテンプレートを確認してください。';
   const validationMessages = codes => [...new Set((codes || []).filter(code => typeof code === 'string').map(validationMessage))];
   const draftStateLabel = state => ({ needs_review: 'レビュー待ち', approved: '採用済み', rejected: '見送り', archived: '保管' })[state] || '状態確認中';
-  const productWorkspaceLabel = product => `${product?.name || '商品名未入力'}（ジャンル: ${product?.category || '未設定'}） · ASIN ${product?.asin || '不明'}`;
+  const productWorkspaceLabel = product => [`${product?.name || '商品名未入力'}（ジャンル: ${product?.category || '未設定'}）`, product?.asin ? `ASIN ${product.asin}` : ''].filter(Boolean).join(' · ');
   const angleLabels = { feature: '確認済みの特徴', size: 'サイズ・省スペース', comparison: '比較', classification: '分類', placement: '配置場所', object: '片付け対象' };
   const ACTION_GUIDANCE = {
     generation_allocation_blocked: '選択した商品で使えるテンプレートがありません。商品の情報を補うか、別の商品を選んでください。',
@@ -198,6 +198,14 @@
     if (['queued', 'running', 'unknown', 'pending', 'paused', 'needs_completion', 'input_pending'].includes(s)) return 'warn';
     return '';
   }
+  const STATUS_JA = { completed: '完了', sent: '送信済み', delivered: '送信済み', active: '有効', ready: '準備完了', ok: '正常', available: '利用中', failed: '失敗', error: 'エラー', invalid: '要確認', revoked: '取り消し', queued: '待機中', running: '実行中', unknown: '結果未確認', pending: '保留中', paused: '停止中', needs_completion: '入力待ち', input_pending: '情報入力待ち', skipped: 'スキップ', cancelled: '取り消し', canceled: '取り消し', archived: 'アーカイブ' };
+  function statusJa(s) { return STATUS_JA[s] || ''; }
+  const asinText = asin => (asin ? `ASIN ${asin}` : '');
+  function productNameFor(accountId, productId) {
+    if (!productId) return '';
+    const hit = (state.productCatalogByAccount.get(accountId) || []).map(item => item.product || item).find(product => product.productId === productId);
+    return hit?.name || '';
+  }
   function field(label, type, name, value, placeholder) { const input = el(type === 'textarea' ? 'textarea' : 'input', { name, className: 'form-input', type: type === 'textarea' ? undefined : type, placeholder: placeholder || '' }); if (value != null) input.value = value; return el('label', { className: 'x-field' }, [el('span', { text: label }), input]); }
   function checkbox(label, name, checked) { const input = el('input', { name, className: 'form-input', type: 'checkbox' }); input.checked = checked === true; return el('label', { className: 'x-field x-check' }, [input, el('span', { text: label })]); }
   function selectField(label, name, value, options) { const select = el('select', { name, className: 'form-select' }, options.map(option => el('option', { text: option, value: option }))); select.value = value; return el('label', { className: 'x-field' }, [el('span', { text: label }), select]); }
@@ -271,9 +279,9 @@
     document.querySelectorAll('.page.active').forEach(p => p.classList.remove('active'));
     root.classList.add('active'); root.hidden = false;
     root.replaceChildren();
-    const header = el('div', { className: 'page-hd' }, [el('div', {}, [el('div', { className: 'page-title', text: 'X投稿BOT 管理' }), el('div', { className: 'page-sub', text: 'アカウント・商品・Skill・メンバー・タグ・投稿設定' })])]);
+    const header = el('div', { className: 'page-hd' }, [el('div', {}, [el('div', { className: 'page-title', text: 'X投稿BOT 管理' }), el('div', { className: 'page-sub', text: 'アカウント・商品・テンプレート・メンバー・タグ・投稿設定' })])]);
     root.append(header);
-    if (!FEATURE_ENABLED) { root.append(card('利用停止中', el('p', { className: 'x-muted', text: 'X投稿BOT管理APIは現在無効です。商品登録はローカル検証段階で、実商品取得、Skill、生成、レビュー、通知送信は有効化されていません。' }))); return; }
+    if (!FEATURE_ENABLED) { root.append(card('利用停止中', el('p', { className: 'x-muted', text: 'X投稿BOT管理APIは現在無効です。商品登録はローカル検証段階で、実商品取得、テンプレート、生成、レビュー、通知送信は有効化されていません。' }))); return; }
     if (!xJwt) {
       const text = sharedAuthPending ? 'サイトのログイン情報を引き継いでいます…' : (sharedAuthError || 'サイトへの再ログインが必要です。');
       const children = [el('p', { className: 'x-muted', text })];
@@ -307,7 +315,7 @@
     ]));
     root.append(sectionPanel('templates', [
       card('プロフィール・テンプレート・通知先・定期', el('div', { id: 'x-settings' }, [el('p', { className: 'x-muted', text: 'アカウントを選択してください' })])),
-      card('テンプレート・Skill', el('div', { id: 'x-skills' }, [el('p', { className: 'x-muted', text: 'アカウントを選択してください' })])),
+      card('テンプレート', el('div', { id: 'x-skills' }, [el('p', { className: 'x-muted', text: 'アカウントを選択してください' })])),
     ]));
     root.append(sectionPanel('operations', [
       card('運用サマリー', el('div', { id: 'x-ops-summary' }, [el('p', { className: 'x-muted', text: 'アカウントを選択してください' })])),
@@ -694,7 +702,7 @@
       progressEl.dataset.tone = waiting ? 'warn' : approved ? 'ok' : 'off';
       row.append(el('strong', { text: product.name || '商品名未入力' }),
         el('span', { className: 'x-product-category', text: `ジャンル: ${product.category || '未設定'}` }),
-        el('span', { className: 'x-muted', text: `ASIN ${product.asin || '不明'}` }),
+        el('span', { className: 'x-muted', text: asinText(product.asin) }),
         progressEl,
         el('span', { className: 'x-muted x-status-inline' }, [statusDot(item.readiness?.ready ? 'ok' : 'warn'), document.createTextNode(`${info} · レビュー待ち ${waiting} · 採用済み ${approved}`)]));
       items.append(row);
@@ -736,7 +744,7 @@
       el('small', { className: 'x-muted', text: genreError ? 'ジャンル一覧を取得できません。現在の値と他の入力は保持されます。再読み込み後に変更してください。' : '商品そのものの分類です。管理用タグとは別です。' }),
     ]);
     const form = el('form', { className: 'x-form x-product-editor' }, [
-      el('p', { className: 'x-muted', text: `ASIN ${product.asin || '不明'} · ${{available:'利用中',input_pending:'情報入力待ち',paused:'停止中',archived:'アーカイブ',invalid:'要確認'}[product.catalogStatus] || '状態確認中'} · 不足: ${missing.map(value => missingLabels[value] || value).join('、') || 'なし'}` }),
+      el('p', { className: 'x-muted', text: `${product.asin ? `ASIN ${product.asin} · ` : ''}${{available:'利用中',input_pending:'情報入力待ち',paused:'停止中',archived:'アーカイブ',invalid:'要確認'}[product.catalogStatus] || '状態確認中'} · 不足: ${missing.map(value => missingLabels[value] || value).join('、') || 'なし'}` }),
       field('商品名', 'text', 'name', values.name),
       categoryField,
       field('確認済み特徴（1行1件）', 'textarea', 'features', values.features),
@@ -821,7 +829,7 @@
       actionRow.append(archiveBtn);
     }
     optionalDetails.append(actionRow);
-    const title = el('div', { className: 'x-selected-product-title' }, [el('strong', { text: product.name || '商品名未入力' }), el('span', { className: 'x-product-category', text: `ジャンル: ${product.category || '未設定'}` }), el('span', { className: 'x-muted', text: `ASIN ${product.asin || '不明'}` })]);
+    const title = el('div', { className: 'x-selected-product-title' }, [el('strong', { text: product.name || '商品名未入力' }), el('span', { className: 'x-product-category', text: `ジャンル: ${product.category || '未設定'}` }), el('span', { className: 'x-muted', text: asinText(product.asin) })]);
     if (product.canonicalUrl) title.append(el('a', { className: 'x-product-link', href: product.canonicalUrl, target: '_blank', rel: 'noopener noreferrer', text: '商品ページを開く' }));
     box.replaceChildren(title, form);
     form.querySelectorAll('[name]').forEach(control => { control.dataset.workspaceFocusKey = `product:${product.productId}:${control.name}`; });
@@ -1069,7 +1077,7 @@
       ])));
       box.append(el('p', { className: 'x-muted', text: 'productionReady=false。下書き生成・費用予約・外部送信は行っていません。' }));
     } else {
-      const reasons = (result.blockingReasons || []).map(item => item.code).join(', ') || '適合するSkillと切り口が不足しています';
+      const reasons = (result.blockingReasons || []).map(item => item.code).join(', ') || '合うテンプレートと切り口が足りません';
       box.append(el('p', { className: 'x-status', text: reasons }));
     }
     root.append(box);
@@ -1090,7 +1098,7 @@
     ])));
     box.append(decisions);
     if (!data.imported) {
-      box.append(el('p', { className: 'x-status', text: 'Skillはまだcoreへ取り込まれていません。アカウント割当は初期OFFで作成されます。' }));
+      box.append(el('p', { className: 'x-status', text: 'テンプレートはまだ取り込まれていません。アカウントへの割り当ては最初はオフです。' }));
       if (isAdmin()) {
         const importButton = primaryButton('採用候補5件を取り込む', async () => {
           if (!isCurrentScope(accountId, generation) || importButton.disabled) return;
@@ -1151,7 +1159,7 @@
       ]);
       article.append(details);
       if (isAdmin()) {
-        const impactNote = el('p', { className: 'x-status', text: `共通本文・状態の変更は、このSkillを利用中の${skill.usage?.enabledAccountCount ?? 0} accountの次回割当に影響します。既存の版は保持されます。` });
+        const impactNote = el('p', { className: 'x-status', text: `共通本文・状態の変更は、このテンプレートを使っている${skill.usage?.enabledAccountCount ?? 0}アカウントの次回割り当てに影響します。既存の版は保持されます。` });
         const metaForm = el('form', { className: 'x-inline-form', 'data-admin-only': 'true' }, [
           selectField('共通状態', 'status', skill.status, ['active', 'paused', 'retired']),
           field('共通優先度', 'number', 'priority', String(skill.priority)),
@@ -1174,7 +1182,7 @@
         ]);
         const versionForm = el('form', { className: 'x-form', 'data-admin-only': 'true' }, [
           field('新しい版（必須）', 'text', 'version', null, `現在 ${skill.version}（例: 1.1.0）`),
-          field('Skill本文', 'textarea', 'body', skill.body),
+          field('テンプレート本文', 'textarea', 'body', skill.body),
           field('合成構成見本（JSON）', 'textarea', 'example', JSON.stringify(skill.example, null, 2)),
           primaryButton('新しい版として保存', async event => {
             event.preventDefault();
@@ -1226,7 +1234,7 @@
           if (isCurrentScope(accountId, generation) && state.previewGeneration === previewGeneration) { state.skillPreview = { accountId, result }; renderSkillPreview(result, previewForm); }
         } catch (error) {
           endWrite(previewForm);
-          if (previewForm.isConnected && isCurrentScope(accountId, generation)) message(previewForm, error.message + (error.code === 409 ? ' Skillまたは割当設定が変わりました。再確認してください。' : ''), 'error');
+          if (previewForm.isConnected && isCurrentScope(accountId, generation)) message(previewForm, error.message + (error.code === 409 ? ' テンプレートまたは割り当てが変わりました。再確認してください。' : ''), 'error');
         }
       }),
     ]);
@@ -1345,8 +1353,8 @@
       const catalog = state.productCatalogByAccount.get(accountId) || state.productCatalog;
       const products = (draft.productIds || []).map(productId => catalog.find(item => item.product?.productId === productId)?.product).filter(Boolean);
       const productRows = products.length
-        ? products.map(product => el('div', { className: 'x-product-review-post-head' }, [el('strong', { text: product.name || '商品名未入力' }), el('span', { className: 'x-product-category', text: `ジャンル: ${product.category || '未設定'}` }), el('span', { className: 'x-muted', text: `ASIN ${product.asin || '不明'}` })]))
-        : [el('div', { className: 'x-product-review-post-head' }, [el('strong', { text: '商品情報を取得できません' }), el('span', { className: 'x-product-category', text: 'ジャンル: 未設定' }), el('span', { className: 'x-muted', text: 'ASIN 不明' })])];
+        ? products.map(product => el('div', { className: 'x-product-review-post-head' }, [el('strong', { text: product.name || '商品名未入力' }), el('span', { className: 'x-product-category', text: `ジャンル: ${product.category || '未設定'}` }), el('span', { className: 'x-muted', text: asinText(product.asin) })]))
+        : [el('div', { className: 'x-product-review-post-head' }, [el('strong', { text: '商品情報を取得できません' }), el('span', { className: 'x-product-category', text: 'ジャンル: 未設定' })])];
       const card = el('article', { className: 'x-product-review-post x-approved-post' }, [
         el('div', { className: 'x-product-review-detail-head' }, [
           el('strong', { className: 'x-status-inline' }, [statusDot('ok'), document.createTextNode(`${draft.variantId || '候補'} · 採用済み`)]),
@@ -1384,7 +1392,7 @@
       el('p', { className: 'x-muted', text: 'Xに投稿したと記録した下書きです。間違えて記録したときは取り消すと投稿待ちに戻ります。' }),
     ]));
     postedDrafts.forEach(draft => {
-      const when = draft.postedAt ? new Date(draft.postedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) : '日時不明';
+      const when = draft.postedAt ? new Date(draft.postedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) : '';
       const card = el('article', { className: 'x-product-review-post x-approved-post' }, [
         el('div', { className: 'x-product-review-detail-head' }, [
           el('strong', { className: 'x-status-inline' }, [statusDot('ok'), document.createTextNode(`${draft.variantId || '候補'} · 投稿済み ${when}`)]),
@@ -1668,7 +1676,7 @@
     const firstDraftProductId = (data.drafts || []).find(draft => draft.state === 'needs_review')?.productIds?.[0] || (data.drafts || [])[0]?.productIds?.[0] || '';
     const selectedProductId = state.workspaceSelections.get(accountId) || firstDraftProductId;
     if (selectedProductId && !state.workspaceSelections.has(accountId)) state.workspaceSelections.set(accountId, selectedProductId);
-    const selectedProduct = productRows.find(product => product.productId === selectedProductId) || (selectedProductId ? { productId: selectedProductId, name: '商品情報を取得できません', asin: '不明' } : null);
+    const selectedProduct = productRows.find(product => product.productId === selectedProductId) || (selectedProductId ? { productId: selectedProductId, name: '商品情報を取得できません' } : null);
     const matchingGroupIds = new Set((selectedProduct ? draftRowsFor(selectedProduct) : []).map(draft => draft.generationGroupId));
     if (!matchingGroupIds.size && selectedProductId) {
       (data.drafts || []).filter(draft => (draft.productIds || []).includes(selectedProductId)).forEach(draft => matchingGroupIds.add(draft.generationGroupId));
@@ -1706,7 +1714,7 @@
         const providerDiagnostic = regeneration.providerDiagnostic || {};
         const stateLabel = draftStateLabel(draft.state);
         const draftProducts = (draft.productIds || []).map(productId => state.productCatalog.find(item => item.product?.productId === productId)?.product).filter(Boolean);
-        const draftProductLabels = draftProducts.map(productWorkspaceLabel).join('、') || '商品情報を取得できません · ASIN 不明';
+        const draftProductLabels = draftProducts.map(productWorkspaceLabel).join('、') || '商品情報を取得できません';
         const regenerationSummary = regeneration.status ? [
           draftBusy ? `再生成${jobStatusLabel(regeneration.status)}です。本文編集・レビュー操作は一時停止しています。` : `再生成: ${jobStatusLabel(regeneration.status)}`,
           jobId ? `確認ID: ${jobId}` : '',
@@ -1726,9 +1734,9 @@
           ]);
         const comparisonCard = draft.regenerationComparison?.beforeBody != null
           ? el('div', { className: 'x-regeneration-comparison' }, [
-            el('div', { className: 'x-row' }, [el('strong', { text: '再生成前（読み取り専用）' }), el('span', { className: 'x-muted', text: `内容revision ${draft.regenerationComparison.beforeContentRevision ?? '不明'}` })]),
+            el('div', { className: 'x-row' }, [el('strong', { text: '再生成前（読み取り専用）' }), el('span', { className: 'x-muted', text: draft.regenerationComparison.beforeContentRevision != null ? `版 ${draft.regenerationComparison.beforeContentRevision}` : '' })]),
             el('pre', { className: 'x-regeneration-before', text: draft.regenerationComparison.beforeBody }),
-            el('p', { className: 'x-muted', text: `現在の候補 · 内容revision ${draft.regenerationComparison.afterContentRevision ?? draft.contentRevision ?? '不明'}` }),
+            el('p', { className: 'x-muted', text: ['現在の候補', (draft.regenerationComparison.afterContentRevision ?? draft.contentRevision) != null ? `版 ${draft.regenerationComparison.afterContentRevision ?? draft.contentRevision}` : ''].filter(Boolean).join(' · ') }),
           ])
           : null;
         const regenStatusEl = regenerationSummary ? el('p', { className: 'x-status', text: regenerationSummary }) : null;
@@ -2315,7 +2323,7 @@
     }
   }
   function microJPY(value) {
-    if (!Number.isFinite(Number(value))) return '不明';
+    if (value == null || !Number.isFinite(Number(value))) return '';
     return `${(Number(value) / 1000000).toLocaleString('ja-JP')}円`;
   }
   function renderGenerationNotice(box, accountId) {
@@ -2330,7 +2338,7 @@
       return;
     }
     const job = notice.job || {};
-    const label = job.status === 'completed' ? '生成完了' : job.status === 'failed' ? '生成失敗' : job.status === 'unknown' ? '生成結果を確認できません' : `生成状態: ${job.status || '不明'}`;
+    const label = job.status === 'completed' ? '生成完了' : job.status === 'failed' ? '生成失敗' : job.status === 'unknown' ? '生成結果を確認できません' : (statusJa(job.status) ? `生成状態: ${statusJa(job.status)}` : '生成中');
     const diagnostic = job.providerDiagnostic || {};
     const details = [label, `${notice.draftCount}案`, job.jobId ? `job ${job.jobId}` : '', job.errorCode || '', diagnostic.code || '', diagnostic.message || ''].filter(Boolean).join(' · ');
     const status = el('p', { className: 'x-status', text: details });
@@ -2438,7 +2446,7 @@
     if (!entry || entry.accountId !== accountId || entry.generation !== generation) return;
     const runs = entry.data?.runs || entry.data?.results || [];
     if (!runs.length) return;
-    const buildRunRow = run => el('div', { className: 'x-row' }, [el('span', { className: 'x-status-inline' }, [statusDot(jobTone(run.status)), document.createTextNode(`${run.day || run.date || '日次'} · ${run.status || '不明'} · 商品 ${run.productId || '未選択'} · job ${run.jobId || '不明'} · reservation ${run.reservationId || '不明'}`)])]);
+    const buildRunRow = run => el('div', { className: 'x-row' }, [el('span', { className: 'x-status-inline' }, [statusDot(jobTone(run.status)), document.createTextNode([run.day || run.date || '日次', statusJa(run.status), productNameFor(accountId, run.productId)].filter(Boolean).join(' · '))])]);
     const recent = runs.slice(0, 20);
     const prioritized = [...recent.filter(run => run.status === 'failed'), ...recent.filter(run => run.status !== 'failed')];
     const shown = prioritized.slice(0, 3).map(buildRunRow);
@@ -2466,7 +2474,7 @@
     let hasWarn = false;
     if (daily.unknownMicroJPY > 0 || monthly.unknownMicroJPY > 0) {
       hasWarn = true;
-      rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: `応答不明の費用: 日次 ${microJPY(daily.unknownMicroJPY)} · 月次 ${microJPY(monthly.unknownMicroJPY)}` }));
+      rows.push(el('p', { className: 'x-status', 'data-kind': 'warn', text: `結果を確認できない生成の費用（未確定）: ${[Number(daily.unknownMicroJPY) > 0 && `日次 ${microJPY(daily.unknownMicroJPY)}`, Number(monthly.unknownMicroJPY) > 0 && `月次 ${microJPY(monthly.unknownMicroJPY)}`].filter(Boolean).join(' · ')}` }));
     }
     if (alertState?.capacity) {
       const labels = { day: '日次', month: '月次', operation: '1操作' };
@@ -2520,25 +2528,25 @@
       leadParts.push(`${label} ${microJPY(item.spentMicroJPY)} / ${microJPY(item.limitMicroJPY)}`);
       kpis.push(el('div', { className: 'x-budget-kpi' }, [
         el('strong', { className: 'x-budget-kpi-lbl' }, [...(warn ? [statusDot('warn')] : []), document.createTextNode(label)]),
-        el('span', { className: 'x-budget-kpi-val', text: microJPY(item.spentMicroJPY) }),
-        el('span', { className: 'x-budget-kpi-sub', text: `実績 ${microJPY(item.spentMicroJPY)} · 予約 ${microJPY(item.reservedMicroJPY)} · 不明 ${microJPY(item.unknownMicroJPY)} · 上限 ${microJPY(item.limitMicroJPY)}` }),
+        el('span', { className: 'x-budget-kpi-val', text: microJPY(item.spentMicroJPY) || '0円' }),
+        el('span', { className: 'x-budget-kpi-sub', text: [microJPY(item.spentMicroJPY) && `実績 ${microJPY(item.spentMicroJPY)}`, microJPY(item.reservedMicroJPY) && `予約 ${microJPY(item.reservedMicroJPY)}`, Number(item.unknownMicroJPY) > 0 && `未確定 ${microJPY(item.unknownMicroJPY)}`, microJPY(item.limitMicroJPY) && `上限 ${microJPY(item.limitMicroJPY)}`].filter(Boolean).join(' · ') }),
       ]));
     });
     if (operation && Object.keys(operation).length) {
       if (!leadParts.length) leadParts.push(`1操作 上限 ${microJPY(operation.limitMicroJPY)}`);
       kpis.push(el('div', { className: 'x-budget-kpi' }, [
         el('strong', { className: 'x-budget-kpi-lbl', text: '1操作' }),
-        el('span', { className: 'x-budget-kpi-val', text: microJPY(operation.limitMicroJPY) }),
-        el('span', { className: 'x-budget-kpi-sub', text: `上限 ${microJPY(operation.limitMicroJPY)}` }),
+        el('span', { className: 'x-budget-kpi-val', text: microJPY(operation.limitMicroJPY) || '上限なし' }),
+        el('span', { className: 'x-budget-kpi-sub', text: microJPY(operation.limitMicroJPY) ? `上限 ${microJPY(operation.limitMicroJPY)}` : '' }),
       ]));
     }
     if (data.unreviewed) {
       const u = data.unreviewed;
-      leadParts.push(`未レビュー枠 ${u.used ?? 0} / ${u.limit ?? '不明'}`);
+      leadParts.push(u.limit != null ? `未レビュー枠 ${u.used ?? 0} / ${u.limit}` : `未レビュー枠 ${u.used ?? 0}`);
       kpis.push(el('div', { className: 'x-budget-kpi' }, [
         el('strong', { className: 'x-budget-kpi-lbl', text: '未レビュー枠' }),
-        el('span', { className: 'x-budget-kpi-val', text: `${u.used ?? 0} / ${u.limit ?? '不明'}` }),
-        el('span', { className: 'x-budget-kpi-sub', text: `${u.used ?? 0}件使用 · ${u.reserved ?? 0}件予約 · 上限 ${u.limit ?? '不明'}件` }),
+        el('span', { className: 'x-budget-kpi-val', text: u.limit != null ? `${u.used ?? 0} / ${u.limit}` : `${u.used ?? 0}` }),
+        el('span', { className: 'x-budget-kpi-sub', text: [`${u.used ?? 0}件使用`, `${u.reserved ?? 0}件予約`, u.limit != null ? `上限 ${u.limit}件` : ''].filter(Boolean).join(' · ') }),
       ]));
     }
     if (kpis.length) {
@@ -2571,7 +2579,7 @@
     const buildNotifRow = item => {
       const id = item.notificationId || item.id || item.jobId;
       const row = el('div', { className: 'x-row' }, [
-        el('span', { className: 'x-status-inline' }, [statusDot(jobTone(item.status)), document.createTextNode(`${item.event || item.type || '通知'} · ${item.status || '不明'} · 試行 ${item.attempts ?? 0}`)]),
+        el('span', { className: 'x-status-inline' }, [statusDot(jobTone(item.status)), document.createTextNode([item.event || item.type || '通知', statusJa(item.status), Number(item.attempts) > 0 ? `${item.attempts}回試行` : ''].filter(Boolean).join(' · '))]),
       ]);
       if (item.status === 'failed' && id) {
         const retry = primaryButton('通知を再試行', async () => {
