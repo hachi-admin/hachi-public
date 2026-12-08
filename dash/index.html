@@ -188,11 +188,14 @@
     <div id="held-body"></div>
   </section>
 
-  <!-- バッチ — bulk article generation batches and per-batch WXR export (dash/note-batches.js). -->
+  <!-- バッチ — bulk article generation batches, launcher, and per-batch WXR export (dash/note-batches.js). -->
   <section class="page" id="page-note-batches" data-dest="articles">
     <div class="page-hd">
       <div class="page-title">バッチ</div>
-      <button type="button" class="ws-btn" onclick="_loadNoteBatches()">更新</button>
+      <div class="nb-hd-acts">
+        <button type="button" class="ws-btn is-pri" id="nb-launch-btn" onclick="openNoteBatchForm()">新しいバッチ</button>
+        <button type="button" class="ws-btn" onclick="_loadNoteBatches()">更新</button>
+      </div>
     </div>
     <div id="note-batches-body"></div>
   </section>

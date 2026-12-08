@@ -1168,7 +1168,10 @@ let _cpRunNowFlowTest = null;
 let _nbFlowTest = null;
 {
   const nbSrc = fs.readFileSync(path.join(root, 'dash/note-batches.js'), 'utf8');
-  const nb = new Function('esc', `${nbSrc}\nreturn { _nbRenderList, _nbRenderDetail, _nbResolveItems, _nbFlags, _nbCounts, _nbFileNameFromHeader };`)(esc);
+  const nb = new Function(
+    'esc',
+    `${nbSrc}\nreturn { _nbRenderList, _nbRenderDetail, _nbRenderLaunchForm, _nbResolveSpendGuard, _nbParseUrls, _nbValidateForm, _nbResolveItems, _nbFlags, _nbCounts, _nbFileNameFromHeader };`
+  )(esc);
   const now = Date.parse('2026-12-08T12:00:00Z');
   const cats = new Map([['c1', 'AI活用'], ['c2', '暮らし'], ['c3', '読書']]);
   const runningBatch = {
@@ -1268,6 +1271,75 @@ let _nbFlowTest = null;
     if (nb._nbFileNameFromHeader('', 'nb_1') !== 'note-batch-nb_1.xml') throw new Error('fallback filename failed');
     return 'ok';
   });
+  run('_nbResolveSpendGuard server values + fallback JST daily sum', () => {
+    const fromServer = nb._nbResolveSpendGuard({
+      spendCap: { dailyCapYen: 1800, defaultBatchCapYen: 600, maxBatchCapYen: 1500, estimatedArticleCostYen: 70 },
+      daily: { spentYen: 420 },
+    }, [], now);
+    if (fromServer.dailyCapYen !== 1800 || fromServer.dailySpentYen !== 420 || fromServer.dailyRemainingYen !== 1380 || fromServer.maxBatchCapYen !== 1500 || fromServer.effectiveMaxBatchCapYen !== 1380 || fromServer.dailySource !== 'server') {
+      throw new Error(`unexpected server spend guard: ${JSON.stringify(fromServer)}`);
+    }
+    const fromBatches = nb._nbResolveSpendGuard({ batches: [runningBatch, doneBatch] }, [runningBatch, doneBatch], now);
+    // runningBatch is 15m before now (same JST day, spentYen=180); doneBatch is previous day (spentYen=210, ignored)
+    if (fromBatches.dailyCapYen !== 1500 || fromBatches.dailySpentYen !== 180 || fromBatches.dailyRemainingYen !== 1320 || fromBatches.dailySource !== 'batches') {
+      throw new Error(`unexpected fallback spend guard: ${JSON.stringify(fromBatches)}`);
+    }
+    return 'ok';
+  });
+  run('_nbParseUrls dedupe and reject invalid schemes', () => {
+    const p = nb._nbParseUrls('https://example.com/a\n\nhttps://example.com/b\nhttps://example.com/a\njavascript:alert(1)\nnot-a-url');
+    if (JSON.stringify(p.urls) !== '["https://example.com/a","https://example.com/b"]') throw new Error(`unexpected parsed urls: ${JSON.stringify(p)}`);
+    if (p.duplicateCount !== 1 || p.invalid.length !== 2) throw new Error(`unexpected duplicate/invalid counts: ${JSON.stringify(p)}`);
+    return 'ok';
+  });
+  run('_nbValidateForm categories, urls, and R2.1 spend cap refusals', () => {
+    const catList = [
+      { id: 'c1', name: 'AI活用', status: 'active' },
+      { id: 'c2', name: '暮らし', status: 'paused' },
+      { id: 'c_blk', name: '却下済み', status: 'blocked' },
+    ];
+    const guard = nb._nbResolveSpendGuard({ spendCap: { dailyCapYen: 1500, defaultBatchCapYen: 500, maxBatchCapYen: 2000, estimatedArticleCostYen: 60 }, daily: { spentYen: 400 } }, [], now);
+    const okCats = nb._nbValidateForm({ mode: 'categories', categoryIds: ['c1', 'c2'], count: 5, budgetYen: '500', delivery: 'hold', concurrency: 2 }, guard, catList);
+    if (!okCats.valid || okCats.overCap || JSON.stringify(okCats.payload) !== '{"mode":"categories","categoryIds":["c1","c2"],"count":5,"budgetYen":500,"concurrency":2,"delivery":"hold"}') {
+      throw new Error(`valid categories form failed: ${JSON.stringify(okCats)}`);
+    }
+    const warnEst = nb._nbValidateForm({ mode: 'categories', categoryIds: ['c1'], count: 10, budgetYen: '500', delivery: 'hold', concurrency: 2 }, guard, catList);
+    if (!warnEst.valid || !warnEst.warnings.length) throw new Error('estimated cost over budgetYen should warn while allowing capped run');
+    const overMax = nb._nbValidateForm({ mode: 'categories', categoryIds: ['c1'], count: 5, budgetYen: '2500', delivery: 'hold', concurrency: 2 }, guard, catList);
+    if (overMax.valid || !overMax.overCap || overMax.payload !== null) throw new Error('budgetYen over maxBatchCapYen must be refused');
+    const overRem = nb._nbValidateForm({ mode: 'categories', categoryIds: ['c1'], count: 5, budgetYen: '1200', delivery: 'hold', concurrency: 2 }, guard, catList);
+    if (overRem.valid || !overRem.overCap || overRem.payload !== null) throw new Error('budgetYen over dailyRemainingYen (1100) must be refused');
+    const hitDaily = nb._nbResolveSpendGuard({ dailyCapYen: 1500, dailySpentYen: 1500 }, [], now);
+    const refusedDaily = nb._nbValidateForm({ mode: 'categories', categoryIds: ['c1'], count: 3, budgetYen: '300' }, hitDaily, catList);
+    if (refusedDaily.valid || !refusedDaily.overCap) throw new Error('daily cap reached must refuse submission');
+    const okUrls = nb._nbValidateForm({ mode: 'urls', urlsText: 'https://example.com/1\nhttps://example.com/2', budgetYen: '300', delivery: 'hold', concurrency: 2 }, guard, catList);
+    if (!okUrls.valid || JSON.stringify(okUrls.payload) !== '{"mode":"urls","urls":["https://example.com/1","https://example.com/2"],"count":2,"budgetYen":300,"concurrency":2,"delivery":"hold"}') {
+      throw new Error(`valid urls form failed: ${JSON.stringify(okUrls)}`);
+    }
+    const badUrls = nb._nbValidateForm({ mode: 'urls', urlsText: 'https://example.com/1\nftp://bad.test/x', budgetYen: '300' }, guard, catList);
+    if (badUrls.valid || badUrls.payload !== null) throw new Error('invalid URL line must refuse submission');
+    return 'ok';
+  });
+  run('_nbRenderLaunchForm spend cap banner, categories/urls modes, escaping', () => {
+    const catList = [
+      { id: 'c1', name: 'AI活用', status: 'active' },
+      { id: 'c2', name: '暮らし<script>x</script>', status: 'paused' },
+      { id: 'c3', name: 'ブロック済み', status: 'blocked' },
+    ];
+    const guard = nb._nbResolveSpendGuard({ spendCap: { dailyCapYen: 1500, defaultBatchCapYen: 500, maxBatchCapYen: 2000, estimatedArticleCostYen: 60 }, daily: { spentYen: 300 } }, [], now);
+    const hCat = nb._nbRenderLaunchForm({ mode: 'categories', categoryIds: ['c1'], count: 5, budgetYen: '500', delivery: 'hold', concurrency: 2 }, catList, guard);
+    for (const want of ['新しいバッチ', '今日の利用 ¥300 / ¥1,500', '残り ¥1,200', '1バッチ上限 ¥2,000', 'マガジンから選ぶ', 'URLを貼る', 'AI活用', '停止中', 'バッチを開始']) {
+      if (!hCat.includes(want)) throw new Error(`launch form missing ${want}`);
+    }
+    if (hCat.includes('ブロック済み')) throw new Error('blocked category must not appear in launch form');
+    if (hCat.includes('<script>x</script>')) throw new Error('raw HTML leaked into launch form');
+    if (hCat.indexOf('nb-cap-box') > hCat.indexOf('nb-mode-tabs')) throw new Error('spend cap summary must precede inputs (P1)');
+    const hOver = nb._nbRenderLaunchForm({ mode: 'urls', urlsText: 'https://example.com/a', budgetYen: '2500', delivery: 'hold', concurrency: 2 }, catList, guard);
+    if (!hOver.includes('id="nb-launch-submit" class="ws-btn is-pri" disabled') || !hOver.includes('1バッチの予算上限（¥2,000）を超えています。')) {
+      throw new Error('over-cap launch form must disable submit and explain the cap');
+    }
+    return hCat;
+  });
   run('dash/index.html + app.js + glass.css note-batches wiring', () => {
     const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
     const glassCss = fs.readFileSync(path.join(root, 'shared/glass.css'), 'utf8');
@@ -1276,23 +1348,28 @@ let _nbFlowTest = null;
     if (!html.includes('id="page-note-batches" data-dest="articles"') || !html.includes('id="note-batches-body"')) {
       throw new Error('dash/index.html missing #page-note-batches or #note-batches-body');
     }
+    if (!html.includes('onclick="openNoteBatchForm()"') || !html.includes('新しいバッチ')) {
+      throw new Error('dash/index.html missing 新しいバッチ launch trigger');
+    }
     if (nbScript < 0 || appScript < 0 || nbScript > appScript) {
       throw new Error('note-batches.js must load before app.js in dash/index.html');
     }
     if (!src.includes("['note-batches','バッチ']") || !src.includes('_loadNoteBatches()')) {
       throw new Error('dash/app.js missing 記事 › バッチ registration or _loadNoteBatches hook');
     }
-    for (const sel of ['html.dg .nb-summary-card', 'html.dg .nb-art-row']) {
+    for (const sel of ['html.dg .nb-summary-card', 'html.dg .nb-art-row', 'html.dg .nb-launch-card']) {
       if (!glassCss.includes(sel)) throw new Error(`shared/glass.css missing ${sel}`);
     }
     return 'ok';
   });
-  run('note-batches interactive export & cancel flow', () => {
+  run('note-batches interactive launch, export & cancel flow', () => {
     const calls = [];
     const downloads = [];
     const toasts = [];
     let confirmResult = false;
     let confirmCount = 0;
+    let createMode = 'ok';
+    let serverBatches = [runningBatch];
     const host = { innerHTML: '' };
     const fakeDoc = {
       hidden: false,
@@ -1313,27 +1390,100 @@ let _nbFlowTest = null;
       if (url.endsWith('/cancel')) {
         return { ok: true, status: 200, json: async () => ({ status: 'cancelled' }) };
       }
+      if (url.endsWith('/api/note-batches') && opts.method === 'POST') {
+        if (createMode === '429') {
+          return { ok: false, status: 429, json: async () => ({ error: 'Daily spend cap reached', dailyCapYen: 1500, dailySpentYen: 1500 }) };
+        }
+        const reqBody = JSON.parse(opts.body);
+        const created = {
+          id: reqBody.mode === 'urls' ? 'nb_new_url' : 'nb_new_cat',
+          status: 'queued',
+          createdAt: new Date(now).toISOString(),
+          input: reqBody,
+          budget: { batchCapYen: reqBody.budgetYen, spentYen: 0 },
+          counts: { total: reqBody.count, done: 0, queued: reqBody.count, running: 0, failed: 0, cancelled: 0 },
+        };
+        serverBatches = [created, ...serverBatches];
+        return { ok: true, status: 201, json: async () => ({ batchId: created.id, status: created.status, batch: created }) };
+      }
       if (url.includes('/api/note-batches/')) {
         return { ok: true, status: 200, json: async () => runningBatch };
       }
       if (url.includes('/api/note-batches')) {
-        return { ok: true, status: 200, json: async () => ({ batches: [runningBatch] }) };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            batches: serverBatches,
+            spendCap: { dailyCapYen: 1500, defaultBatchCapYen: 500, maxBatchCapYen: 2000, estimatedArticleCostYen: 60 },
+            daily: { spentYen: 200 },
+          }),
+        };
       }
       if (url.includes('/api/articles')) {
         return { ok: true, status: 200, json: async () => ({ articles: [...articlesMap.values()] }) };
       }
-      return { ok: true, status: 200, json: async () => ({ categories: [{ id: 'c1', name: 'AI活用' }, { id: 'c2', name: '暮らし' }] }) };
+      return { ok: true, status: 200, json: async () => ({ categories: [{ id: 'c1', name: 'AI活用', status: 'active' }, { id: 'c2', name: '暮らし', status: 'paused' }] }) };
     };
-    const fakeUrl = { createObjectURL: () => 'blob:test', revokeObjectURL: () => {} };
+    class MockURL extends URL {
+      static createObjectURL() { return 'blob:test'; }
+      static revokeObjectURL() {}
+    }
     const fakeWin = { confirm: () => { confirmCount += 1; return confirmResult; } };
     const rt = new Function(
       'esc', 'apiUrl', '_authHeaders', '_handleUnauthorized', 'showToast', 'fetch', 'document', 'window', 'URL', 'Blob', 'setTimeout', 'clearTimeout',
-      `${nbSrc}\nreturn { openNoteBatch, toggleNoteBatchArticle, toggleAllNoteBatchArticles, exportNoteBatchWxr, cancelNoteBatch };`
-    )(esc, (p) => `https://api.test${p}`, () => ({ Authorization: 'Bearer test' }), () => {}, (m, t) => toasts.push([m, t]), fakeFetch, fakeDoc, fakeWin, fakeUrl, Blob, () => 0, () => {});
-    // Run async flow synchronously via promise chain check after await inside top-level wrapper below?
-    // Keep sync check here: validate exports exist and store runner for async phase.
-    if (typeof rt.openNoteBatch !== 'function' || typeof rt.exportNoteBatchWxr !== 'function') throw new Error('missing interactive handlers');
+      `${nbSrc}\nreturn { _loadNoteBatches, openNoteBatch, closeNoteBatch, toggleNoteBatchArticle, toggleAllNoteBatchArticles, exportNoteBatchWxr, cancelNoteBatch, openNoteBatchForm, closeNoteBatchForm, setNoteBatchMode, toggleNoteBatchCategory, setNoteBatchCount, updateNoteBatchField, submitNoteBatch };`
+    )(esc, (p) => `https://api.test${p}`, () => ({ Authorization: 'Bearer test' }), () => {}, (m, t) => toasts.push([m, t]), fakeFetch, fakeDoc, fakeWin, MockURL, Blob, () => 0, () => {});
+    if (typeof rt.openNoteBatch !== 'function' || typeof rt.exportNoteBatchWxr !== 'function' || typeof rt.submitNoteBatch !== 'function') throw new Error('missing interactive handlers');
     _nbFlowTest = async () => {
+      await rt._loadNoteBatches();
+      rt.openNoteBatchForm();
+      if (!host.innerHTML.includes('新しいバッチ') || !host.innerHTML.includes('今日の利用 ¥200 / ¥1,500')) {
+        throw new Error('openNoteBatchForm did not render launch form with R2.1 spend guard');
+      }
+      // Over-cap submission must be refused client-side without calling POST
+      rt.toggleNoteBatchCategory('c1', true);
+      rt.updateNoteBatchField('budgetYen', '2500');
+      const blocked = await rt.submitNoteBatch({ preventDefault() {} });
+      if (blocked !== false || calls.some((c) => c.url.endsWith('/api/note-batches') && c.opts.method === 'POST')) {
+        throw new Error('over-cap submit must be refused before POST /api/note-batches');
+      }
+      // Valid categories batch creation
+      rt.updateNoteBatchField('budgetYen', '400');
+      rt.setNoteBatchCount(5);
+      const createdCat = await rt.submitNoteBatch({ preventDefault() {} });
+      const catPost = calls.find((c) => c.url === 'https://api.test/api/note-batches' && c.opts.method === 'POST');
+      if (!createdCat || !catPost) throw new Error('valid categories batch did not POST /api/note-batches');
+      const catBody = JSON.parse(catPost.opts.body);
+      if (catBody.mode !== 'categories' || JSON.stringify(catBody.categoryIds) !== '["c1"]' || catBody.count !== 5 || catBody.budgetYen !== 400 || catBody.delivery !== 'hold') {
+        throw new Error(`unexpected categories POST payload: ${catPost.opts.body}`);
+      }
+      if (host.innerHTML.includes('id="nb-launch-form"') || !host.innerHTML.includes('0/5件 下書き済み')) {
+        throw new Error('created categories batch did not close form and appear in list');
+      }
+      // Valid URLs batch creation
+      rt.openNoteBatchForm();
+      rt.setNoteBatchMode('urls');
+      rt.updateNoteBatchField('urlsText', 'https://example.com/one\nhttps://example.com/two');
+      rt.updateNoteBatchField('budgetYen', '300');
+      const createdUrl = await rt.submitNoteBatch({ preventDefault() {} });
+      const urlPosts = calls.filter((c) => c.url === 'https://api.test/api/note-batches' && c.opts.method === 'POST');
+      const urlBody = JSON.parse(urlPosts[1].opts.body);
+      if (!createdUrl || urlBody.mode !== 'urls' || JSON.stringify(urlBody.urls) !== '["https://example.com/one","https://example.com/two"]' || urlBody.count !== 2) {
+        throw new Error(`unexpected urls POST payload: ${urlPosts[1]?.opts?.body}`);
+      }
+      if (!host.innerHTML.includes('URL指定（2件）')) throw new Error('created URL batch did not appear in list');
+      // 429 daily cap server rejection keeps form open with clear error
+      createMode = '429';
+      rt.openNoteBatchForm();
+      rt.toggleNoteBatchCategory('c2', true);
+      rt.updateNoteBatchField('budgetYen', '300');
+      const rejected = await rt.submitNoteBatch({ preventDefault() {} });
+      if (rejected !== false || !host.innerHTML.includes('id="nb-launch-form"') || !host.innerHTML.includes('今日の予算上限に達しているため作成できませんでした')) {
+        throw new Error('429 rejection did not keep form open with Japanese error');
+      }
+      rt.closeNoteBatchForm();
+      // Existing R3.1 detail, export & cancel checks
       await rt.openNoteBatch('nb_run_1');
       if (!host.innerHTML.includes('AIメモ術（確定タイトル）')) throw new Error('openNoteBatch did not render batch detail');
       rt.toggleNoteBatchArticle('art2', false);
