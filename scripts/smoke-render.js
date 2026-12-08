@@ -399,6 +399,19 @@ run('_imagePromptCard has one main action: 承認 for a suggestion, 編集 once 
   return sug + ok;
 });
 
+// P3: only real pictures; with none the card is a plain glass tile with the style's name.
+run('_imagePromptCard shows only real pictures, or a name tile when there are none', () => {
+  const none = api._imagePromptCard({ id: 'n', name: '水彩', approval: { status: 'approved' }, samples: [] });
+  const two = api._imagePromptCard({ id: 't', name: '版画', approval: { status: 'approved' },
+    samples: [{ label: '人物', url: 'https://x/a.png' }, { label: '週次市場', url: 'https://x/b.png' }] });
+  const one = api._imagePromptCard({ id: 'o', name: '提案', approval: { status: 'pending' }, samples: [{ url: 'https://x/c.png' }] });
+  if (!/ip-shot-name"><span>水彩/.test(none)) throw new Error('no name tile for a style without pictures');
+  if (/ip-shot-wait|作成中/.test(none + two)) throw new Error('empty stand-in blocks still shown');
+  if ((two.match(/<figure class="ip-shot"/g) || []).length !== 2) throw new Error('approved card should show its 2 real pictures');
+  if (!/ip-shots is-single/.test(one)) throw new Error('a suggestion with one picture should be single');
+  return none + two + one;
+});
+
 run('_imagePromptCard survives a recipe missing sourceMode/samples/keywords entirely', () => {
   return api._imagePromptCard({ id: 'bare', kind: 'hero' });
 });
