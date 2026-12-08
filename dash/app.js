@@ -1,5 +1,5 @@
 /* Bumped with every change to a cached asset — see scripts/check-asset-version.js. */
-const DASH_BUILD = '176';
+const DASH_BUILD = '177';
 
 /* ═══════════════════════════════════════════════════════════
    app.js — hachi Dashboard (static GitHub Pages edition)
@@ -6767,23 +6767,22 @@ function _imagePromptCard(r) {
       ...(!r.isSystem ? [{ label: '削除', danger: true, swipe: leftIs === '削除' ? 'left' : undefined, hint: '使っていたマガジンは自動に戻ります', run: () => _deleteImagePrompt(r.id) }] : []),
     ],
   });
-  /* The pictures are the card. An approved 画風 shows its four standard subjects (人物・風景・もの・
-     文字), filled in automatically by the server when one is missing; one still in review shows the
-     single picture it was proposed with. Labels sit on the picture's corner, not under it. */
+  /* The pictures are the card, and only real ones (P3: colour means status, so no coloured or grey
+     stand-in blocks). An approved 画風 shows the standard subjects it has (人物・風景・もの・文字),
+     the server fills the rest in by itself; a suggestion shows the one picture it was proposed with.
+     Until a picture made under another label is replaced, it stands in for the first gap. With no
+     picture at all the card is a plain glass tile carrying the style's name. */
   const words = (r.keywords || []).filter((k) => /[^\x00-\x7F]/.test(k)).slice(0, 4);
+  const spare = samples.filter((x) => !_IP_SUBJECTS.includes(x.label));
+  const gaps = _IP_SUBJECTS.filter((l) => !samples.some((x) => x.label === l));
+  const shots = approved
+    ? _IP_SUBJECTS.map((label) => ({ label, s: samples.find((x) => x.label === label) || spare[gaps.indexOf(label)] })).filter((x) => x.s)
+    : samples.slice(0, 1).map((s) => ({ label: '', s }));
   return `<div class="hp-card sw-card${off ? ' is-off' : ''}" data-ip-gen="${esc(r.id)}" ${acts.attrs}>${acts.strip}<div class="sw-card-in">
-    <div class="ip-shots${approved ? '' : ' is-single'}">
-      ${(approved ? _IP_SUBJECTS : [null]).map((label) => {
-    // Approved: the four standard subjects (older labels like 週次市場 are not shown).
-    // A suggestion: its one picture, whatever it was drawn for, with no caption.
-    // Until the standard set is drawn, a picture made under another label stands in for the first gap.
-    const spare = samples.filter((x) => !_IP_SUBJECTS.includes(x.label));
-    const gapIdx = label ? _IP_SUBJECTS.filter((l) => !samples.some((x) => x.label === l)).indexOf(label) : -1;
-    const s = label ? (samples.find((x) => x.label === label) || (gapIdx >= 0 ? spare[gapIdx] : null)) : samples[0];
-    return s
-      ? `<figure class="ip-shot"><img src="${esc(s.url)}" alt="${esc(label || '')}" loading="lazy" onclick="_openLightbox('${esc(s.url)}','${esc(label || '')}')">${label && s.label === label ? `<figcaption>${label}</figcaption>` : ''}</figure>`
-      : `<div class="ip-shot ip-shot-wait">${label ? `<span class="ip-wait-lbl">${label}</span>作成中` : '見本なし'}</div>`;
-  }).join('')}
+    <div class="ip-shots${shots.length === 1 ? ' is-single' : ''}">
+      ${shots.length ? shots.map(({ label, s }) =>
+    `<figure class="ip-shot"><img src="${esc(s.url)}" alt="${esc(label)}" loading="lazy" onclick="_openLightbox('${esc(s.url)}','${esc(label)}')">${label && s.label === label ? `<figcaption>${label}</figcaption>` : ''}</figure>`).join('')
+    : `<div class="ip-shot ip-shot-name"><span>${_jaWrap(_nickname(r.name, r.id))}</span><small>見本はまだありません</small></div>`}
     </div>
     <div class="hp-card-body">
       <div class="hp-card-name" title="${esc(r.id)}">${_jaWrap(_nickname(r.name, r.id))}</div>
@@ -10787,10 +10786,10 @@ let _repoSearchTimer = null;
 let _reposInited = false;
 
 const PINNED_REPOS = [
-  { fullName:'hachi-admin/hachi-core',  label:'hachi-core',    desc:'Framework upstream — fork base for no-gem', icon:'⚙️',  url:'https://github.com/hachi-admin/hachi-core' },
-  { fullName:'hachi-admin/no-gem-dash', label:'no-gem-dash',   desc:'This dashboard (GitHub Pages SPA)',          icon:'📊',  url:'https://github.com/hachi-admin/no-gem-dash' },
-  { fullName:'hachi-admin/hachi-wiki',    label:'obsidian',      desc:'Knowledge management wiki repo',             icon:'📚',  url:'https://github.com/hachi-admin/hachi-wiki' },
-  { fullName:'hachi-admin/hachi-public-1', label:'hachi-public-1', desc:'Second brain knowledge base',           icon:'🧠',  url:'https://github.com/hachi-admin/hachi-public-1' },
+  { fullName:'hachi-admin/hachi-core',  label:'hachi-core',    desc:'Framework upstream — fork base for no-gem', url:'https://github.com/hachi-admin/hachi-core' },
+  { fullName:'hachi-admin/no-gem-dash', label:'no-gem-dash',   desc:'This dashboard (GitHub Pages SPA)', url:'https://github.com/hachi-admin/no-gem-dash' },
+  { fullName:'hachi-admin/hachi-wiki',    label:'obsidian',      desc:'Knowledge management wiki repo', url:'https://github.com/hachi-admin/hachi-wiki' },
+  { fullName:'hachi-admin/hachi-public-1', label:'hachi-public-1', desc:'Second brain knowledge base', url:'https://github.com/hachi-admin/hachi-public-1' },
 ];
 
 function _renderPinnedRepos() {
@@ -10799,7 +10798,6 @@ function _renderPinnedRepos() {
   el.innerHTML = `<div class="repo-pins">
     ${PINNED_REPOS.map(r => `
       <a class="repo-pin" href="${esc(r.url)}" target="_blank" rel="noopener">
-        <div class="repo-pin-icon">${r.icon}</div>
         <div class="repo-pin-name">${esc(r.label)}</div>
         <div class="repo-pin-desc">${esc(r.desc)}</div>
         <div class="repo-pin-full">${esc(r.fullName)}</div>
@@ -10855,8 +10853,8 @@ function _repoRow(repo) {
       <div class="src-name"><a href="${esc(repo.url)}" target="_blank" rel="noopener">${esc(repo.fullName)}</a>${priv}${arch}${lang}</div>
       ${repo.description ? `<div class="src-meta">${esc(repo.description)}</div>` : ''}
       <div class="src-meta">
-        ${repo.stars > 0 ? `⭐ ${repo.stars}  ` : ''}
-        ${repo.forks > 0 ? `🍴 ${repo.forks}  ` : ''}
+        ${repo.stars > 0 ? `スター ${repo.stars}  ·  ` : ''}
+        ${repo.forks > 0 ? `フォーク ${repo.forks}  ·  ` : ''}
         ${esc(repo.defaultBranch)}  ·  ${age}
       </div>
     </div>
