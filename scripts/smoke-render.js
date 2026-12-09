@@ -53,6 +53,7 @@ const sandbox = {
     querySelectorAll: () => [], querySelector: () => null,
   },
   window:{}, console, relTime:(d)=>'3分前', fmtDate:(d)=>'08-19', _catDate:(d)=>'08-19',
+  _catFlaggedOnly:false,
   _wikiSelectMode:false, _wikiSelected:new Set(),
   CAT_META:{ heroTemplates:[{id:'dark_flat',label:'黒地・白抜き'},{id:'colour_block',label:'色地・白文字'}] },
   _guildsData:[], _selectedGuildId:null,
@@ -87,11 +88,11 @@ const sandbox = {
    checks reported a missing name instead of the behaviour they were written to catch. */
 const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','hostOf','TAG_VOCAB','_SRC_USE','_WIKI_CAT_JA','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
   '_hpNum','_hpIsStopList','_IP_KIND','_IP_SOURCE','_ALIGN_H','_ALIGN_V','_CAL_KIND_JA',
-  '_CAT_STATUS','_CAT_QUICK','_CAT_DOT','_MONEY_LABEL','_CAT_FMT',
+  '_CAT_STATUS','_CAT_QUICK','_CAT_DOT','_MONEY_LABEL','_CAT_FMT','_CAT_FLAG','_CAT_MIN_SETTLED','_catNum','_opts',
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
-const fns  = ['_categoryTile','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayNeedsHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
+const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayNeedsHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
   // Helpers the editor renderers call, listed for the same reason as the consts above.
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
@@ -1142,6 +1143,86 @@ let _cpRunNowFlowTest = null;
       return h;
     });
   }
+}
+/* 読者の反応 (Note M3.3): reader results on the magazine tile and in its detail sheet. A flag adds a
+ * pill and a reason but never a second button; unmeasured numbers are left out, not shown as 0; the
+ * manual ★ stays separate from the reader score. */
+{
+  const R = (o) => ({ totalOnNote:7, settled:6, tooNew:1, totalLikes:2, meanLikes:0.3, zeroLikeCount:5, zeroLikeRate:0.83,
+    measuredViews:6, totalViews:84, meanViews:14, measuredRevenue:0, revenueYen:null, readerScore:1.5, reachBasis:'views+likes',
+    flag:'ok', flagReason:'', ...o });
+  const cases = {
+    ok:           R({ meanViews:52, meanLikes:2.8, zeroLikeRate:0.1, revenueYen:2400, measuredRevenue:2, readerScore:4.1 }),
+    weak:         R({ flag:'weak', flagReason:'反応が平均の26%（直近6本）' }),
+    zero_reach:   R({ flag:'zero_reach', flagReason:'公開7本すべてスキ0・平均閲覧6', settled:7, tooNew:0, meanViews:6, meanLikes:0, totalLikes:0, zeroLikeRate:1, readerScore:1 }),
+    insufficient: R({ flag:'insufficient', flagReason:'公開3日以上があと3本必要', totalOnNote:3, settled:2, tooNew:1, measuredViews:0, meanViews:null, totalViews:null, readerScore:null, reachBasis:null }),
+    missing:      undefined,
+  };
+  const cat = (results) => ({ id:'c1', name:'AI活用', status:'paused', frequency:'daily', visual:{}, rating:{ average:3.5, count:4 }, style:{}, results });
+  const oneButton = (h) => { if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 1) throw new Error('tile must keep one primary button'); };
+  const noInlineColour = (h) => {
+    const bare = h.replace(/<span class="acard-pal">[\s\S]*?<\/span>/g, '');
+    if (/style="[^"]*(?:color|background)\s*:/.test(bare)) throw new Error('inline colour leaked into the results');
+  };
+  for (const [name, results] of Object.entries(cases)) {
+    run(`_categoryTile results ${name}`, () => {
+      const h = api._categoryTile(cat(results));
+      oneButton(h); noInlineColour(h);
+      const pill = { weak:'ws-tag is-warn">要見直し', zero_reach:'ws-tag is-bad">反応ゼロ' }[name];
+      if (pill ? !h.includes(pill) : /ws-tag is-(warn|bad)/.test(h)) throw new Error(`flag pill wrong for ${name}`);
+      if (name === 'missing' && h.includes('acard-results')) throw new Error('no results must mean no results line');
+      if (name === 'ok' && !h.includes('閲覧 52/本 · ♡2.8/本 · 売上 ¥2,400')) throw new Error('ok line must join measured numbers');
+      if (name === 'weak' && (!h.includes('閲覧 14/本 · ♡0.3/本') || h.includes('売上') || !h.includes('反応が平均の26%'))) throw new Error('weak line must omit unmeasured sales and show the reason');
+      if (name === 'insufficient' && (!h.includes('acard-results is-muted">集計中 2/5本 · ♡0.3/本') || h.includes('閲覧'))) throw new Error('insufficient must say 集計中 and omit views');
+      if (!h.includes('★3.5')) throw new Error('manual ★ footer must stay');
+      return h;
+    });
+    run(`_catResultsBlock ${name}`, () => {
+      const h = api._catResultsBlock(cat(results));
+      if (name === 'missing') { if (h) throw new Error('no results must mean no block'); return 'ok'; }
+      noInlineColour(h);
+      if (!h.includes('読者の反応') || !h.includes('手動評価') || !h.includes('自動更新なし')) throw new Error('block must keep manual ★ apart');
+      if ((name === 'insufficient') === h.includes('読者評価')) throw new Error('reader score shows only from 5 settled posts');
+      if ((name === 'ok') !== h.includes('<span>売上</span>')) throw new Error('sales cell only when measured');
+      if (name === 'weak' && !h.includes('cat-results-why">反応が平均の26%')) throw new Error('flag reason missing');
+      if (name === 'insufficient' && !h.includes('あと3本必要')) throw new Error('insufficient must say how many more');
+      return h;
+    });
+  }
+  run('_catResultsLine too new', () => {
+    const h = api._catResultsLine(cat(R({ totalOnNote:2, settled:0, tooNew:2, meanLikes:null, meanViews:null, flag:'insufficient' })));
+    if (!h.includes('公開直後 2本（3日後に集計）')) throw new Error('too-new line missing');
+    return h;
+  });
+  run('_catResultsLine nothing on note', () => {
+    if (api._catResultsLine(cat(R({ totalOnNote:0, settled:0 })))) throw new Error('nothing on note must mean no line');
+    return 'ok';
+  });
+  run('_categoryEditor results', () => {
+    const h = api._categoryEditor(cat(cases.weak));
+    if (!h.includes('読者の反応') || h.indexOf('読者の反応') > h.indexOf('書き方')) throw new Error('読者の反応 must sit above 書き方');
+    if (!h.includes('手動 ★3.5')) throw new Error('header must label the manual ★');
+    return h;
+  });
+  run('_categoryEditor no results', () => {
+    const h = api._categoryEditor(cat(undefined));
+    if (h.includes('読者の反応')) throw new Error('no results must mean no block');
+    return h;
+  });
+  run('_catAlertStrip', () => {
+    const list = [cat(cases.weak), cat(cases.zero_reach)];
+    const h = api._catAlertStrip(list, false);
+    if (!h.includes('要見直しのマガジン 2件') || !h.includes('反応ゼロ 1件 · 伸び悩み 1件') || !h.includes('dg-dot is-bad') || !h.includes('対象だけ見る')) throw new Error('strip summary wrong');
+    if (!api._catAlertStrip(list, true).includes('すべて表示')) throw new Error('filter toggle label wrong');
+    if (api._catAlertStrip([], false)) throw new Error('no flags must mean no strip');
+    return h;
+  });
+  run('_buildCategoryCards no flags', () => {
+    Object.assign(sandbox.CATEGORIES[0], { status:'active', frequency:'daily', visual:{}, rating:{} });
+    const h = api._buildCategoryCards();
+    if (h.includes('dg-cat-alert')) throw new Error('strip must hide when nothing is flagged');
+    return h;
+  });
 }
 {
   const heldSrc = fs.readFileSync(path.join(root, 'dash/held.js'), 'utf8');

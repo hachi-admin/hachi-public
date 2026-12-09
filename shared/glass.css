@@ -192,11 +192,11 @@ html.dg .ws-card .cp-hd b{font-size:16px;font-weight:700}
 html.dg .ws-input{background:rgba(255,255,255,.68);border-radius:14px;box-shadow:var(--sh-in)}
 html.dg .ws-sheet .cp-toggle{border-radius:999px;background:rgba(60,60,67,.06);box-shadow:none;padding:3px}
 html.dg .ws-sheet .cp-toggle button{border-radius:999px;padding:6px 12px}
-html.dg .ws-tag,html.dg .ws-tag.is-ok,html.dg .ws-tag.is-bad,html.dg .ws-tag.is-run{
+html.dg .ws-tag,html.dg .ws-tag.is-ok,html.dg .ws-tag.is-bad,html.dg .ws-tag.is-run,html.dg .ws-tag.is-warn{
   background:var(--dg-glass2-bg);color:var(--dg-ink-2);box-shadow:var(--sh-sm)}
 html.dg .ws-tag::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--dg-off)}
 html.dg .ws-tag.is-ok::before{background:var(--dg-live)}
-html.dg .ws-tag.is-run::before{background:var(--dg-warn)}
+html.dg .ws-tag.is-run::before,html.dg .ws-tag.is-warn::before{background:var(--dg-warn)}
 html.dg .ws-tag.is-bad::before{background:var(--dg-err)}
 @media (max-width:768px){
   html.dg .panel,html.dg .panel.panel-wide{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 -10px 30px rgba(0,0,0,.1);border-radius:22px 22px 0 0}
@@ -494,6 +494,31 @@ html.dg .dg-cat-acts{display:flex;align-items:center;justify-content:space-betwe
 html.dg .dg-cat-acts .ws-more{margin-left:auto}
 html.dg #page-articles .acard-foot{border-top:1px solid var(--div);padding-top:8px;margin-top:2px}
 html.dg #page-articles .acard-rating,html.dg #page-articles .acard-count{font-size:12px;color:var(--dg-ink-3)}
+/* 読者の反応 (Note M3): neutral glass, numbers in tabular figures, colour only in the dots */
+html.dg .dg-cat-alert{
+  display:flex;align-items:center;gap:12px;padding:14px 16px;margin:0 0 12px;
+  border-radius:22px;background:var(--dg-glass-bg);box-shadow:var(--sh)
+}
+html.dg .dg-cat-alert-txt{flex:1;min-width:0}
+html.dg .dg-cat-alert-txt b{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--dg-ink)}
+html.dg .dg-cat-alert-txt small{display:block;margin-top:3px;font-size:12px;color:var(--dg-ink-2);font-variant-numeric:tabular-nums}
+html.dg .dg-cat-alert-btn{flex:none;margin:0;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-weight:700}
+html.dg #page-articles .acard-results{
+  padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.5);box-shadow:var(--sh-in);
+  font-size:13px;font-weight:600;color:var(--dg-ink);font-variant-numeric:tabular-nums;line-height:1.45
+}
+html.dg #page-articles .acard-results.is-muted{font-weight:500;color:var(--dg-ink-3)}
+html.dg #page-articles .acard-results-why{margin-top:2px;font-size:12px;font-weight:500;color:var(--dg-ink-2)}
+html.dg .cat-results .cat-block-hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+html.dg .cat-results-why{
+  margin:0 0 10px;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.5);box-shadow:var(--sh-in);
+  font-size:13px;color:var(--dg-ink)
+}
+html.dg .cat-results-kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+html.dg .cat-kpi{padding:10px 12px;border-radius:16px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);min-width:0}
+html.dg .cat-kpi span,html.dg .cat-kpi small{display:block;font-size:11px;color:var(--dg-ink-3)}
+html.dg .cat-kpi b{display:block;margin:2px 0;font-size:22px;font-weight:700;color:var(--dg-ink);font-variant-numeric:tabular-nums}
+html.dg .cat-kpi b i{font-style:normal;font-size:12px;font-weight:600;color:var(--dg-ink-3)}
 
 /* ── 記事: 確認待ち ────────────────────────────────────── */
 html.dg .held-count{background:var(--dg-err);color:#fff}
