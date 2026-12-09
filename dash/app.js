@@ -2317,10 +2317,95 @@ function _buildCategoryCards() {
     return `<div style="color:var(--m);font-size:11px;padding:8px 0">マガジンがありません。「マガジンを探す」で提案を生成できます。</div>`;
   }
   const order = { suggested: 0, active: 1, paused: 2, blocked: 3 };
-  const cards = [...CATEGORIES]
+  const flagged = CATEGORIES.filter((c) => _CAT_FLAG[c.results?.flag]);
+  if (!flagged.length) _catFlaggedOnly = false;
+  const cards = [...(_catFlaggedOnly ? flagged : CATEGORIES)]
     .sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9))
     .map(_categoryTile).join('');
-  return `<div class="cat-tile-grid loaded">${cards}</div>`;
+  return `${_catAlertStrip(flagged, _catFlaggedOnly)}<div class="cat-tile-grid loaded">${cards}</div>`;
+}
+
+/* 読者の反応 (Note M3): what readers did with each magazine, next to the editor's own stars.
+ *
+ * `c.results` is written by hachi-core's syncCategoryResults() from note's public stats and the
+ * manual PV/sales entries; `c.rating` stays the operator's manual ★ and is never blended in. A flag
+ * is advice only — nothing here pauses a magazine — so the strip offers a filter, not an action,
+ * and every card keeps its one main button. Unmeasured numbers are left out rather than shown as 0,
+ * and a magazine with fewer than five settled posts is never judged. */
+const _CAT_FLAG = { zero_reach: { cls: 'is-bad', label: '反応ゼロ' }, weak: { cls: 'is-warn', label: '要見直し' } };
+const _CAT_MIN_SETTLED = 5;
+let _catFlaggedOnly = false;
+function toggleCatFlagged() { _catFlaggedOnly = !_catFlaggedOnly; _renderTopics(); }
+
+const _catNum = (n, digits = 0) => Number(n).toLocaleString('ja-JP', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+function _catAlertStrip(flagged, only) {
+  if (!flagged.length) return '';
+  const zero = flagged.filter((c) => c.results.flag === 'zero_reach').length;
+  const weak = flagged.length - zero;
+  const parts = [zero ? `反応ゼロ ${zero}件` : '', weak ? `伸び悩み ${weak}件` : ''].filter(Boolean).join(' · ');
+  return `<div class="dg-cat-alert" role="status">
+    <div class="dg-cat-alert-txt">
+      <b><span class="dg-dot ${zero ? 'is-bad' : 'is-warn'}" aria-hidden="true"></span>要見直しのマガジン ${flagged.length}件</b>
+      <small>${parts}（公開3日以上・${_CAT_MIN_SETTLED}本以上）</small>
+    </div>
+    <button type="button" class="ws-more dg-cat-alert-btn" aria-pressed="${only}" onclick="toggleCatFlagged()">${only ? 'すべて表示' : '対象だけ見る'}</button>
+  </div>`;
+}
+
+// The tile's one-line answer: per-post numbers once judged, otherwise how far it is from being judged.
+function _catResultsLine(c) {
+  const x = c.results;
+  if (!x || !x.totalOnNote) return '';
+  const settled = x.settled || 0;
+  const views = x.meanViews != null ? `閲覧 ${_catNum(x.meanViews)}/本` : '';
+  const likes = x.meanLikes != null ? `♡${_catNum(x.meanLikes, 1)}/本` : '';
+  if (settled >= _CAT_MIN_SETTLED) {
+    const sales = x.revenueYen != null ? `売上 ¥${_catNum(x.revenueYen)}` : '';
+    const why = _CAT_FLAG[x.flag] && x.flagReason ? `<div class="acard-results-why">${esc(x.flagReason)}</div>` : '';
+    return `<div class="acard-results">${[views, likes, sales].filter(Boolean).join(' · ')}${why}</div>`;
+  }
+  if (settled > 0) {
+    return `<div class="acard-results is-muted">${[`集計中 ${settled}/${_CAT_MIN_SETTLED}本`, views, likes].filter(Boolean).join(' · ')}</div>`;
+  }
+  return x.tooNew ? `<div class="acard-results is-muted">公開直後 ${x.tooNew}本（3日後に集計）</div>` : '';
+}
+
+function _catFlagTag(x) {
+  const f = _CAT_FLAG[x?.flag];
+  return f ? `<span class="ws-tag ${f.cls}">${f.label}</span>` : '';
+}
+
+// The detail sheet's 読者の反応 block: reader numbers and the manual ★ side by side, labelled apart.
+function _catResultsBlock(c) {
+  const x = c.results;
+  if (!x || (!x.totalOnNote && x.revenueYen == null)) return '';
+  const r = c.rating || {};
+  const settled = x.settled || 0;
+  const kpi = (label, val, sub) => `<div class="cat-kpi"><span>${label}</span><b>${val}</b><small>${sub}</small></div>`;
+  const cells = [
+    x.meanViews != null ? kpi('平均閲覧', `${_catNum(x.meanViews)}<i>/本</i>`, `${x.measuredViews || 0}本で計測`) : '',
+    x.meanLikes != null ? kpi('平均スキ', `${_catNum(x.meanLikes, 1)}<i>/本</i>`,
+      x.zeroLikeRate != null ? `スキ0率 ${Math.round(x.zeroLikeRate * 100)}%` : `${settled}本で計測`) : '',
+    x.revenueYen != null ? kpi('売上', `¥${_catNum(x.revenueYen)}`, `${x.measuredRevenue || 0}本で記録`) : '',
+    settled >= _CAT_MIN_SETTLED && x.readerScore != null
+      ? kpi('読者評価', `${_catNum(x.readerScore, 1)}<i> / 5</i>`, x.reachBasis === 'views+likes' ? '閲覧＋スキ基準' : 'スキ基準') : '',
+    kpi('手動評価', r.count ? `★${r.average}` : '—', `${r.count ? `${r.count}本 · ` : ''}自動更新なし`),
+  ].filter(Boolean).join('');
+  const basis = [`note掲載 ${x.totalOnNote || 0}本`, `閲覧取得 ${x.measuredViews || 0}本`, x.tooNew ? `公開直後 ${x.tooNew}本` : '']
+    .filter(Boolean).join('・');
+  const notes = [
+    `公開3日以上の${settled}本で集計（${basis}）。`,
+    x.flag === 'insufficient' && x.flagReason ? `${esc(x.flagReason)}。` : '',
+    x.revenueYen == null ? '売上は未記録のため非表示。' : '',
+    'フラグは提案のみで自動停止しません。',
+  ].join('');
+  return `<div class="cat-block cat-results">
+    <div class="cat-block-hd">読者の反応 ${_catFlagTag(x)}</div>
+    ${_CAT_FLAG[x.flag] && x.flagReason ? `<div class="cat-results-why">${esc(x.flagReason)}</div>` : ''}
+    <div class="cat-results-kpis">${cells}</div>
+    <div class="cat-hint">${notes}</div>
+  </div>`;
 }
 
 // One tile answers only: what is this, is it running, is it any good, when does it fire next.
@@ -2557,7 +2642,9 @@ function _categoryTile(c) {
       <div class="acard-chips dg-cat-row" style="margin-top:4px">
         <span class="cat-status dg-cat-status"><span class="dg-dot ${_CAT_DOT[c.status] || 'is-off'}" aria-hidden="true"></span>${st.label}</span>
         <span class="cat-chip">${esc(freq)}</span>
+        ${_catFlagTag(c.results)}
       </div>
+      ${_catResultsLine(c)}
       <div class="dg-cat-acts">
         ${quick ? `<button type="button" class="ws-btn is-pri" title="${esc(quick.label)}"
           onclick="event.stopPropagation();catAction('${c.id}','${quick.action}')">${quick.label}</button>` : ''}
@@ -3205,10 +3292,12 @@ function _categoryEditor(c) {
       <i class="ni ni-xl ni-fmt-${fmt}" aria-hidden="true"></i>
       <div style="flex:1;min-width:0">
         <div class="p-title">${esc(c.name)}</div>
-        <div class="p-sub">${st.label} · ${freqLabel} · ${c.articleCount || 0}本${r.count ? ` · ★${r.average}` : ''}</div>
+        <div class="p-sub">${st.label} · ${freqLabel} · ${c.articleCount || 0}本${r.count ? ` · 手動 ★${r.average}` : ''}</div>
       </div>
       <button class="act-more is-inline" aria-label="その他の操作" onclick="_openCardSheet('cat:${c.id}')">⋯</button>
     </div>
+
+    ${_catResultsBlock(c)}
 
     ${shots.length ? `<div class="cat-sample-pair">${shots.map(([k, x]) => `<figure>
       <img src="${esc(x.url)}" class="cat-sample-img" alt="${esc(c.name)}（${k === 'center' ? '中央' : 'サイド'}）" loading="lazy"

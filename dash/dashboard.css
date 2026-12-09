@@ -3987,7 +3987,7 @@ body.sheet-open{overflow:hidden}
 .ws-who{color:var(--m);font-size:11px}
 .ws-why{flex-basis:100%;font-size:11px;color:var(--red);overflow-wrap:anywhere}
 .ws-tag{flex:none;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;box-shadow:var(--sh-in);color:var(--m)}
-.ws-tag.is-run{color:var(--acc)}.ws-tag.is-ok{color:var(--grn)}.ws-tag.is-bad{color:var(--red)}
+.ws-tag.is-run{color:var(--acc)}.ws-tag.is-ok{color:var(--grn)}.ws-tag.is-bad{color:var(--red)}.ws-tag.is-warn{color:var(--yel)}
 .ws-x{border:0;background:transparent;color:var(--m2);font-size:16px;line-height:1;padding:4px 6px;min-width:28px;min-height:28px;border-radius:999px;cursor:pointer}
 .ws-x:hover{color:var(--txt)}
 .ws-res{display:flex;gap:12px}
