@@ -88,7 +88,7 @@ const sandbox = {
    checks reported a missing name instead of the behaviour they were written to catch. */
 const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','hostOf','TAG_VOCAB','_SRC_USE','_WIKI_CAT_JA','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
   '_hpNum','_hpIsStopList','_IP_KIND','_IP_SOURCE','_ALIGN_H','_ALIGN_V','_CAL_KIND_JA',
-  '_CAT_STATUS','_CAT_QUICK','_CAT_DOT','_MONEY_LABEL','_CAT_FMT','_CAT_FLAG','_CAT_MIN_SETTLED','_catNum','_opts',
+  '_CAT_STATUS','_CAT_QUICK','_CAT_DOT','_MONEY_LABEL','_CAT_FMT','_CAT_FLAG','_CAT_MIN_SETTLED','_catFlag','_catNum','_opts',
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
@@ -1216,6 +1216,19 @@ let _cpRunNowFlowTest = null;
     if (!api._catAlertStrip(list, true).includes('すべて表示')) throw new Error('filter toggle label wrong');
     if (api._catAlertStrip([], false)) throw new Error('no flags must mean no strip');
     return h;
+  });
+  run('_buildCategoryCards blocked magazine not flagged', () => {
+    // A rejected magazine stops running, so its frozen results must not keep it up for review.
+    const keep = sandbox.CATEGORIES.slice();
+    sandbox.CATEGORIES.splice(0, sandbox.CATEGORIES.length,
+      { ...cat(cases.weak), id:'c_live', status:'active' }, { ...cat(cases.zero_reach), id:'c_blk', status:'blocked' });
+    try {
+      const h = api._buildCategoryCards();
+      if (!h.includes('要見直しのマガジン 1件') || h.includes('反応ゼロ')) throw new Error('blocked magazine still counted or tagged');
+      const d = api._catResultsBlock({ ...cat(cases.zero_reach), status:'blocked' });
+      if (/ws-tag is-(warn|bad)/.test(d) || d.includes('cat-results-why')) throw new Error('blocked magazine detail still flagged');
+      return h;
+    } finally { sandbox.CATEGORIES.splice(0, sandbox.CATEGORIES.length, ...keep); }
   });
   run('_buildCategoryCards no flags', () => {
     Object.assign(sandbox.CATEGORIES[0], { status:'active', frequency:'daily', visual:{}, rating:{} });
