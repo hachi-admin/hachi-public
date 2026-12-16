@@ -2317,7 +2317,7 @@ function _buildCategoryCards() {
     return `<div style="color:var(--m);font-size:11px;padding:8px 0">マガジンがありません。「マガジンを探す」で提案を生成できます。</div>`;
   }
   const order = { suggested: 0, active: 1, paused: 2, blocked: 3 };
-  const flagged = CATEGORIES.filter((c) => _CAT_FLAG[c.results?.flag]);
+  const flagged = CATEGORIES.filter((c) => _CAT_FLAG[_catFlag(c)]);
   if (!flagged.length) _catFlaggedOnly = false;
   const cards = [...(_catFlaggedOnly ? flagged : CATEGORIES)]
     .sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9))
@@ -2335,13 +2335,16 @@ function _buildCategoryCards() {
 const _CAT_FLAG = { zero_reach: { cls: 'is-bad', label: '反応ゼロ' }, weak: { cls: 'is-warn', label: '要見直し' } };
 const _CAT_MIN_SETTLED = 5;
 let _catFlaggedOnly = false;
+// A rejected (blocked) magazine no longer runs, so its last results stay frozen: it is not
+// up for review any more and is left out of the count, the filter and the flag tags.
+const _catFlag = (c) => (c.status === 'blocked' ? null : c.results?.flag);
 function toggleCatFlagged() { _catFlaggedOnly = !_catFlaggedOnly; _renderTopics(); }
 
 const _catNum = (n, digits = 0) => Number(n).toLocaleString('ja-JP', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 function _catAlertStrip(flagged, only) {
   if (!flagged.length) return '';
-  const zero = flagged.filter((c) => c.results.flag === 'zero_reach').length;
+  const zero = flagged.filter((c) => _catFlag(c) === 'zero_reach').length;
   const weak = flagged.length - zero;
   const parts = [zero ? `反応ゼロ ${zero}件` : '', weak ? `伸び悩み ${weak}件` : ''].filter(Boolean).join(' · ');
   return `<div class="dg-cat-alert" role="status">
@@ -2362,7 +2365,7 @@ function _catResultsLine(c) {
   const likes = x.meanLikes != null ? `♡${_catNum(x.meanLikes, 1)}/本` : '';
   if (settled >= _CAT_MIN_SETTLED) {
     const sales = x.revenueYen != null ? `売上 ¥${_catNum(x.revenueYen)}` : '';
-    const why = _CAT_FLAG[x.flag] && x.flagReason ? `<div class="acard-results-why">${esc(x.flagReason)}</div>` : '';
+    const why = _CAT_FLAG[_catFlag(c)] && x.flagReason ? `<div class="acard-results-why">${esc(x.flagReason)}</div>` : '';
     return `<div class="acard-results">${[views, likes, sales].filter(Boolean).join(' · ')}${why}</div>`;
   }
   if (settled > 0) {
@@ -2371,8 +2374,8 @@ function _catResultsLine(c) {
   return x.tooNew ? `<div class="acard-results is-muted">公開直後 ${x.tooNew}本（3日後に集計）</div>` : '';
 }
 
-function _catFlagTag(x) {
-  const f = _CAT_FLAG[x?.flag];
+function _catFlagTag(c) {
+  const f = _CAT_FLAG[_catFlag(c)];
   return f ? `<span class="ws-tag ${f.cls}">${f.label}</span>` : '';
 }
 
@@ -2401,8 +2404,8 @@ function _catResultsBlock(c) {
     'フラグは提案のみで自動停止しません。',
   ].join('');
   return `<div class="cat-block cat-results">
-    <div class="cat-block-hd">読者の反応 ${_catFlagTag(x)}</div>
-    ${_CAT_FLAG[x.flag] && x.flagReason ? `<div class="cat-results-why">${esc(x.flagReason)}</div>` : ''}
+    <div class="cat-block-hd">読者の反応 ${_catFlagTag(c)}</div>
+    ${_CAT_FLAG[_catFlag(c)] && x.flagReason ? `<div class="cat-results-why">${esc(x.flagReason)}</div>` : ''}
     <div class="cat-results-kpis">${cells}</div>
     <div class="cat-hint">${notes}</div>
   </div>`;
@@ -2642,7 +2645,7 @@ function _categoryTile(c) {
       <div class="acard-chips dg-cat-row" style="margin-top:4px">
         <span class="cat-status dg-cat-status"><span class="dg-dot ${_CAT_DOT[c.status] || 'is-off'}" aria-hidden="true"></span>${st.label}</span>
         <span class="cat-chip">${esc(freq)}</span>
-        ${_catFlagTag(c.results)}
+        ${_catFlagTag(c)}
       </div>
       ${_catResultsLine(c)}
       <div class="dg-cat-acts">
