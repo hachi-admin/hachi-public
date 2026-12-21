@@ -803,7 +803,7 @@ body:has(.mob-more-sheet.open) .page-area{
 .cat-pal-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-height:0}
 .cat-pal-strip:empty{display:none}
 /* The folded 無地の背景と色 block: one quiet line until opened, then the same rows as the rest. */
-.cat-flat{display:flex;flex-direction:column;gap:10px}
+.cat-flat>.cat-row{margin-top:12px}
 .cat-flat>summary{font-size:var(--fs-xs);color:var(--m);font-weight:600;cursor:pointer;padding:4px 0}
 .cat-pal-chip{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--m)}
 .cat-pal-chip code{font-size:9.5px;color:var(--m2)}
