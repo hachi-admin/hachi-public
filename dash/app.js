@@ -3002,7 +3002,7 @@ async function _loadCatShots(id) {
            `visual?.align` first and only falls back to the template's own
            (`hero-templates.js:1267`). Sending the category's own here would let it outrank the
            variant, and all four panels would come out in one alignment again. */
-        visual: { accent: v.accent || '', eyebrow: v.eyebrow || '', align: shot.align },
+        visual: { accent: v.accent || '', ground: v.ground || '', eyebrow: v.eyebrow || '', align: shot.align },
         /* Authored lines when the category has its own copy: the breaks are decided once and the
            stored composite draws the same words, so the tile and the saved sample cannot disagree.
            `article` is the fallback — the server breaks a bare title exactly as it does at publish
@@ -3095,7 +3095,7 @@ async function _loadCatThumbInto(id) {
         styleSpec: preset?.styleSpec || {},
         width: 640,   // see the note on the preset grid below — a list thumbnail needs no more
         categoryId: id,
-        visual: { accent: c.visual?.accent || '', align: c.visual?.align || '', eyebrow: c.visual?.eyebrow || '' },
+        visual: { accent: c.visual?.accent || '', ground: c.visual?.ground || '', align: c.visual?.align || '', eyebrow: c.visual?.eyebrow || '' },
         article: title,
       }),
     });
@@ -3743,10 +3743,37 @@ function _visualSection(c) {
         <option value="">スタイルの配色のまま</option>
       </select>
       <div id="cat-palette-strip-${c.id}" class="cat-pal-strip"></div></div>
-    ${/* Kept so 保存 writes back what is stored: the template is irrelevant to HTML styles, and the
-          accent override is a colour picker nobody should need — both are agent territory now. */ ''}
-    <input type="hidden" id="cat-tpl-${c.id}" value="${esc(v.template || '')}">
-    <input type="hidden" id="cat-accenthex-${c.id}" value="${esc(v.accent || '')}">
+    ${/* Folded: the template and accent are agent territory for most magazines. Opened for the one
+          case that needs a person — a magazine with its own flat ground (note revamp D2), where the
+          ground is the identity and only the owner can say which colour it is. The server ignores a
+          ground the template's ink cannot be read on, so a wrong pick falls back rather than
+          publishing illegible. */ ''}
+    <details class="cat-flat"${v.ground || _CAT_FLAT.includes(v.template) ? ' open' : ''}>
+      <summary>無地の背景と色</summary>
+      <div class="cat-row"><span>背景 <small>無地は写真を使わず、地の色で塗ります</small></span>${_seg(`cat-tpl-${c.id}`, _catGroundOpts(v.template), v.template || '', { on, hint: false })}</div>
+      <div class="cat-row"><span>地の色 <small>無地のときだけ使います</small></span>${_catColour(`cat-ground-${c.id}`, v.ground, on)}</div>
+      <div class="cat-row"><span>強調色 <small>空ならおまかせ</small></span>${_catColour(`cat-accenthex-${c.id}`, v.accent, on)}</div>
+    </details>
+  </div>`;
+}
+
+const _CAT_FLAT = ['dark_flat', 'light_flat', 'colour_block'];
+/* Only the flat grounds a person would pick here. A template set some other way (by an agent, or
+   before this row existed) is kept as its own button, so 保存 writes back what is stored. */
+function _catGroundOpts(cur) {
+  const opts = [{ id: '', label: 'スタイルのまま' }, { id: 'dark_flat', label: '濃い無地' }, { id: 'light_flat', label: '淡い無地' }];
+  if (cur && !opts.some((o) => o.id === cur)) opts.push({ id: cur, label: cur });
+  return opts;
+}
+/* A swatch for picking plus the hex box, which is the one that is saved: it alone can be empty,
+   and empty is a real choice meaning "the template decides". */
+function _catColour(id, value, on) {
+  const ok = /^#[0-9a-fA-F]{6}$/.test(value || '');
+  return `<div class="hp-colour">
+    <input type="color" value="${ok ? esc(value) : '#141B3D'}" aria-label="色を選ぶ"
+      onchange="const t=document.getElementById('${id}');t.value=this.value.toUpperCase();t.dispatchEvent(new Event('change',{bubbles:true}))">
+    <input id="${id}" value="${ok ? esc(value.toUpperCase()) : ''}" class="cat-in hp-mono" type="text" placeholder="未設定"
+      maxlength="7" autocomplete="off" spellcheck="false" onchange="${on}">
   </div>`;
 }
 
@@ -3858,6 +3885,7 @@ function _catSampleInput(c) {
 function _catVisualDraft(id) {
   return {
     accent: _catVal(`cat-accenthex-${id}`).trim(),
+    ground: _catVal(`cat-ground-${id}`).trim().toUpperCase(),
     align: _catVal(`cat-align-${id}`),
     anchor: _catVal(`cat-anchor-${id}`),
     eyebrow: _catVal(`cat-eyebrow-${id}`).trim(),

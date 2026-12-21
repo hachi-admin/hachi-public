@@ -87,12 +87,12 @@ const sandbox = {
    how this suite went quietly red: the editor grew helpers, these lists did not, and thirteen
    checks reported a missing name instead of the behaviour they were written to catch. */
 const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','hostOf','TAG_VOCAB','_SRC_USE','_WIKI_CAT_JA','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
-  '_hpNum','_hpIsStopList','_IP_KIND','_IP_SOURCE','_ALIGN_H','_ALIGN_V','_CAL_KIND_JA',
+  '_hpNum','_hpIsStopList','_IP_KIND','_IP_SOURCE','_ALIGN_H','_ALIGN_V','_CAT_FLAT','_CAL_KIND_JA',
   '_CAT_STATUS','_CAT_QUICK','_CAT_DOT','_MONEY_LABEL','_CAT_FMT','_CAT_FLAG','_CAT_MIN_SETTLED','_catFlag','_catNum','_opts',
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
-const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayNeedsHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
+const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayNeedsHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_catGroundOpts','_catColour','_storageFamily',
   // Helpers the editor renderers call, listed for the same reason as the consts above.
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
@@ -308,6 +308,19 @@ run('_visualSection chosen',   () => {
   const out = api._visualSection({ id: 'c1', visual: { template: 'dark_flat', accent: '#8A2846' } }, _section);
   if (!/#8A2846/.test(out)) throw new Error('the chosen colour is missing');
   if (!/id="cat-accenthex-c1" value="#8A2846"/.test(out)) throw new Error('the chosen colour is not preserved for save');
+  return 'ok';
+});
+run('_visualSection ground',   () => {
+  // The flat ground (note revamp D2): shown open when set, kept for save, and the hex box empty
+  // when unset so 保存 does not invent a colour.
+  const set = api._visualSection({ id: 'c1', visual: { template: 'dark_flat', ground: '#141b3d', accent: '#8FA2FF' } }, _section);
+  if (!/<details class="cat-flat" open>/.test(set)) throw new Error('a magazine with a ground should open the block');
+  if (!/id="cat-ground-c1" value="#141B3D"/.test(set)) throw new Error('the ground is not preserved for save');
+  if (!/class="seg-btn on"[^>]*data-v="dark_flat"/.test(set)) throw new Error('the flat template is not selected');
+  const unset = api._visualSection({ id: 'c1', visual: { template: 'photo_scrim' } }, _section);
+  if (!/id="cat-ground-c1" value=""/.test(unset)) throw new Error('an unset ground should be blank');
+  if (!/data-v="photo_scrim"/.test(unset)) throw new Error('an unlisted template must stay selectable so save keeps it');
+  if (/<details class="cat-flat" open>/.test(unset)) throw new Error('a photo magazine should keep the block folded');
   return 'ok';
 });
 run('_visualSection full',     () => {
