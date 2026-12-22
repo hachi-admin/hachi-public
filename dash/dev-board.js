@@ -16,7 +16,7 @@
    _renderDevBoard is pure so scripts/smoke-render.js can exercise it against stub data.
    ═══════════════════════════════════════════════════════════ */
 
-const _DEV_TANDEM_URL = 'https://lucasmasuno.github.io/tandem/?board=hachi';
+const _DEV_TANDEM_URL = 'https://hachi-org.github.io/tandem/?board=hachi';
 
 const _DEV_STAGES = {
   'blocked-decision': { label: '判断待ち', order: 0, tone: 'warn' },
@@ -323,6 +323,8 @@ function _devBlockedRow(issue, specs, now) {
   </div>`;
 }
 
+const _DEV_SPEC_STATUS = { draft: '下書き', approved: '承認済み', shifting: '見直し中', shipped: '完成' };
+
 function _devSpecRow(spec) {
   const id = String(spec?.id || '').trim();
   const title = String(spec?.title || '').trim();
@@ -331,7 +333,7 @@ function _devSpecRow(spec) {
   const primary = title || id || String(spec?.path || '—');
   const subParts = [];
   if (title && id && title !== id) subParts.push(id);
-  if (status) subParts.push(status);
+  if (status) subParts.push(_DEV_SPEC_STATUS[status.toLowerCase()] || status);
   return `<a class="dev-row dev-spec-row" href="${esc(_devSpecUrl(spec))}" target="_blank" rel="noopener">
     <div class="dev-main">
       <div class="dev-title">${esc(primary)}</div>
