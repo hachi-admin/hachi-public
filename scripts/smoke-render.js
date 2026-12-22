@@ -1248,6 +1248,14 @@ let _cpRunNowFlowTest = null;
     if (h.includes('読者の反応')) throw new Error('no results must mean no block');
     return h;
   });
+  run('_categoryEditor style switches', () => {
+    const toggle = (h, path) => h.match(new RegExp(`<input type="checkbox"( checked)? onchange="quickSetCategory\\('c1','${path}'`))?.[1] === ' checked';
+    const off = api._categoryEditor(cat(undefined));
+    if (toggle(off, 'style.researchFirst') || !toggle(off, 'style.tryIt') || toggle(off, 'style.requireTrial')) throw new Error('unset style must show research off, try on, required off');
+    const on = api._categoryEditor({ ...cat(undefined), style: { researchFirst: true, tryIt: false, requireTrial: true } });
+    if (!toggle(on, 'style.researchFirst') || toggle(on, 'style.tryIt') || !toggle(on, 'style.requireTrial')) throw new Error('stored flags must show as stored');
+    return on;
+  });
   run('_catAlertStrip', () => {
     const list = [cat(cases.weak), cat(cases.zero_reach)];
     const h = api._catAlertStrip(list, false);
