@@ -1603,10 +1603,10 @@ let _nbFlowTest = null;
     return 'ok';
   });
 }
-let _devDecisionFlowTest = null;
+let _devBoardLoadTest = null;
 {
   const devSrc = fs.readFileSync(path.join(root, 'dash/dev-board.js'), 'utf8');
-  const db = new Function('esc', `${devSrc}\nreturn { _renderDevBoard, _devIssueRow, _devParseSpecRef, _devCompareVer, _devDecision };`)(esc);
+  const db = new Function('esc', `${devSrc}\nreturn { _renderDevBoard, _devIssueRow, _devBlockedRow, _devParseSpecRef, _devCompareVer, _devDecision };`)(esc);
   const now = Date.parse('2026-12-08T08:00:00Z');
   const specs = [
     { id: 'note-bulk-v2', title: 'note-bulk-v2', version: '1.1', status: 'approved', path: 'docs/specs/note-bulk-v2.md' },
@@ -1640,6 +1640,8 @@ let _devDecisionFlowTest = null;
     for (const want of [
       '判断待ち', 'レビュー', 'AI待ち', '仕様', 'アイデア',
       'core #203 · agent-control',
+      'Tandem で回答 ↗',
+      'href="https://lucasmasuno.github.io/tandem/?board=hachi" target="_blank" rel="noopener"',
       '仕様 v1.1', '仕様 v1.0', '仕様 v0.9', '仕様が更新済み',
       'PR #187 確認中', 'PR #197', 'PR #56 失敗',
       'dg-dot is-ok', 'dg-dot is-warn', 'dg-dot is-bad', 'dg-dot is-off',
@@ -1690,7 +1692,7 @@ let _devDecisionFlowTest = null;
     }
     return 'ok';
   });
-  run('_renderDevBoard 判断待ち decision card (mine vs others + recommended first)', () => {
+  run('_renderDevBoard 判断待ち read-only rows + Tandem link (no inline form)', () => {
     const h = db._renderDevBoard({
       viewer: 'lucasmasuno',
       specs: [{ id: 'dash-theme', title: 'dash-theme', version: '1.2', status: 'approved', path: 'docs/specs/dash-theme.md' }],
@@ -1734,36 +1736,35 @@ let _devDecisionFlowTest = null;
         },
       ],
     }, now);
-    const minePos = h.indexOf('判断待ち · あなたの担当');
-    const otherPos = h.indexOf('判断待ち · ほかの人');
-    if (minePos < 0 || otherPos < 0 || !(minePos < otherPos)) {
-      throw new Error('判断待ち · あなたの担当 must appear before 判断待ち · ほかの人');
-    }
-    const glassPos = h.indexOf('ガラス風');
-    const flatPos = h.indexOf('フラット');
-    if (glassPos < 0 || flatPos < 0 || !(glassPos < flatPos)) {
-      throw new Error('recommended option must be listed first');
-    }
     for (const want of [
       '画面のテーマはどちらにしますか？',
-      '⭐ おすすめ',
-      '今のDashに近い。追加作業が少ない',
-      '軽いが、全画面の調整が必要',
-      'その他（自由に書く）',
-      'hachi-public #95',
-      '仕様 dash-theme.md v1.2',
-      '決める人 @lucasmasuno · 起票 2日前',
-      '決定して GitHub に反映',
-      '今回は見送る',
-      'Mac の作業ユーザー設定',
+      '作業ユーザーはどれにしますか？',
+      'public #95 · governance · 決める人 @lucasmasuno',
       'core #203 · agent-control · 決める人 @dev2',
+      'https://github.com/hachi-admin/hachi-core/blob/main/docs/specs/dash-theme.md',
+      '仕様 v1.2',
+      '起票 2日前',
+      'https://github.com/hachi-admin/hachi-public/issues/95',
+      'https://github.com/hachi-admin/hachi-core/issues/203',
+      'Tandem で回答 ↗',
+      'href="https://lucasmasuno.github.io/tandem/?board=hachi" target="_blank" rel="noopener"',
       'すでに決まった課題',
       '決定済み',
     ]) {
-      if (!h.includes(want)) throw new Error(`decision card missing ${want}`);
+      if (!h.includes(want)) throw new Error(`read-only blocked card missing ${want}`);
     }
-    if (h.includes('作業ユーザーはどれにしますか？')) {
-      throw new Error('someone else decision must stay compact without inline options');
+    if ((h.match(/Tandem で回答 ↗/g) || []).length !== 2) {
+      throw new Error('every active 判断待ち row must link to Tandem');
+    }
+    for (const banned of [
+      '<input', 'type="radio"', '<textarea', 'その他（自由に書く）',
+      '決定して GitHub に反映', '今回は見送る', '⭐ おすすめ',
+      '判断待ち · あなたの担当', '判断待ち · ほかの人',
+    ]) {
+      if (h.includes(banned)) throw new Error(`inline decision form remnant found: ${banned}`);
+    }
+    if (devSrc.includes('/api/dev/decisions')) {
+      throw new Error('dash/dev-board.js must not call /api/dev/decisions');
     }
     return h;
   });
@@ -1786,72 +1787,28 @@ let _devDecisionFlowTest = null;
         },
       ],
     }, now);
-    if (!h.includes('決定済み') || h.includes('決定して GitHub に反映')) {
-      throw new Error('issue without stage:blocked-decision label must show 決定済み without answer button');
+    if (!h.includes('決定済み') || h.includes('Tandem で回答 ↗')) {
+      throw new Error('issue without stage:blocked-decision label must show 決定済み without Tandem answer link');
     }
     if (h.includes('<b>どの案にしますか？</b>') || h.includes('<img src=x>') || h.includes('<script>')) {
-      throw new Error('raw HTML leaked into decision card');
+      throw new Error('raw HTML leaked into decision row');
     }
     return h;
   });
-  run('dev-board interactive decision submit, 409 already-decided, 403 & cancel flow', () => {
+  run('dev-board _loadDevBoard fetches /api/dev/board read-only', () => {
     const calls = [];
-    const toasts = [];
-    let confirmResult = false;
-    let confirmCount = 0;
-    const host = { innerHTML: '', querySelector: () => null };
+    const host = { innerHTML: '' };
     const fakeDoc = { getElementById: (id) => (id === 'dev-board-body' ? host : null) };
-    const fakeWin = { confirm: () => { confirmCount += 1; return confirmResult; } };
     const boardPayload = {
-      viewer: 'lucasmasuno',
-      specs: [],
+      specs: [{ id: 'dash-refresh', title: 'dash-refresh', version: '1.0', status: 'approved', path: 'docs/specs/dash-refresh.md' }],
       issues: [
         {
           repo: 'hachi-public',
           number: 95,
           title: 'テーマ選択',
           stage: 'blocked-decision',
-          decision: {
-            question: 'テーマはどれ？',
-            options: [
-              { label: 'ガラス風', effect: '今のDashに近い', recommended: true },
-              { label: 'フラット', effect: '軽い' },
-            ],
-            decider: 'lucasmasuno',
-          },
-        },
-        {
-          repo: 'hachi-public',
-          number: 96,
-          title: '自由記述の判断',
-          stage: 'blocked-decision',
-          decision: {
-            question: '色味は？',
-            options: [{ label: '白' }, { label: '青' }],
-            decider: 'lucasmasuno',
-          },
-        },
-        {
-          repo: 'hachi-core',
-          number: 97,
-          title: 'すでに決まった判断',
-          stage: 'blocked-decision',
-          decision: {
-            question: 'もう決まった？',
-            options: [{ label: 'はい', recommended: true }, { label: 'いいえ' }],
-            decider: 'lucasmasuno',
-          },
-        },
-        {
-          repo: 'hachi-core',
-          number: 98,
-          title: '権限エラーと見送り',
-          stage: 'blocked-decision',
-          decision: {
-            question: '担当チェック？',
-            options: [{ label: 'A', recommended: true }, { label: 'B' }],
-            decider: 'lucasmasuno',
-          },
+          proj: 'dash-refresh',
+          decision: { question: 'テーマはどれ？', decider: 'lucasmasuno' },
         },
       ],
     };
@@ -1860,78 +1817,22 @@ let _devDecisionFlowTest = null;
       if (url.endsWith('/api/dev/board')) {
         return { ok: true, status: 200, json: async () => boardPayload };
       }
-      if (url.endsWith('/api/dev/decisions')) {
-        const body = JSON.parse(opts.body || '{}');
-        if (body.number === 97) {
-          return { ok: false, status: 409, json: async () => ({ error: 'already decided', alreadyDecided: true }) };
-        }
-        if (body.number === 98 && !body.cancel) {
-          return { ok: false, status: 403, json: async () => ({ error: 'この決定は @other さんの担当です' }) };
-        }
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({ ok: true, status: body.cancel ? 'deferred' : 'decided', choice: body.choice }),
-        };
-      }
       return { ok: false, status: 404, json: async () => ({ error: 'not found' }) };
     };
     const rt = new Function(
-      'esc', 'apiUrl', '_authHeaders', '_handleUnauthorized', 'showToast', '_currentUser', 'fetch', 'document', 'window',
-      `${devSrc}\nreturn { _loadDevBoard, _devSelectOption, _devNoteInput, _devSubmitDecision, _devCancelDecision };`
-    )(esc, (p) => `https://api.test${p}`, () => ({ Authorization: 'Bearer test' }), () => {}, (m, t) => toasts.push([m, t]), { sub: 'lucasmasuno' }, fakeFetch, fakeDoc, fakeWin);
-    _devDecisionFlowTest = async () => {
+      'esc', 'apiUrl', '_authHeaders', '_handleUnauthorized', 'fetch', 'document',
+      `${devSrc}\nreturn { _loadDevBoard };`
+    )(esc, (p) => `https://api.test${p}`, () => ({ Authorization: 'Bearer test' }), () => {}, fakeFetch, fakeDoc);
+    _devBoardLoadTest = async () => {
       await rt._loadDevBoard();
-      if (!host.innerHTML.includes('決定して GitHub に反映')) throw new Error('_loadDevBoard did not render decision button');
-
-      // 1. Submit default recommended option for #95
-      await rt._devSubmitDecision('hachi-admin/hachi-public#95');
-      const post95 = calls.find((c) => c.url === 'https://api.test/api/dev/decisions' && JSON.parse(c.opts.body).number === 95);
-      if (!post95 || post95.opts.method !== 'POST' || JSON.parse(post95.opts.body).choice !== 'ガラス風') {
-        throw new Error('recommended decision POST payload mismatch');
+      if (calls.length !== 1 || calls[0].url !== 'https://api.test/api/dev/board') {
+        throw new Error('_loadDevBoard must only GET /api/dev/board');
       }
-      if (!host.innerHTML.includes('ガラス風 に決定 · GitHub に反映済み') || !host.innerHTML.includes('決定済み')) {
-        throw new Error('decided card must show 決定済み after POST');
+      if (!host.innerHTML.includes('Tandem で回答 ↗') || !host.innerHTML.includes('https://lucasmasuno.github.io/tandem/?board=hachi')) {
+        throw new Error('_loadDevBoard did not render Tandem link');
       }
-
-      // 2. Select その他（自由に書く）, enter freeText, and submit for #96
-      rt._devSelectOption('hachi-admin/hachi-public#96', '__other__');
-      if (!host.innerHTML.includes('class="dev-dec-note"')) throw new Error('selecting その他 must reveal textarea');
-      rt._devNoteInput('hachi-admin/hachi-public#96', 'ライトグレー基調にする');
-      await rt._devSubmitDecision('hachi-admin/hachi-public#96');
-      const post96 = calls.find((c) => c.url === 'https://api.test/api/dev/decisions' && JSON.parse(c.opts.body).number === 96);
-      if (!post96 || JSON.parse(post96.opts.body).freeText !== 'ライトグレー基調にする') {
-        throw new Error('freeText decision POST payload mismatch');
-      }
-
-      // 3. 409 / label gone → shows 決定済み instead of error
-      await rt._devSubmitDecision('hachi-admin/hachi-core#97');
-      if (!host.innerHTML.includes('すでに GitHub または他で決定済みのため、書き込みは行いませんでした。')) {
-        throw new Error('409 already-decided must show 決定済み message');
-      }
-
-      // 4. 403 permission error → shows inline error and keeps form usable
-      await rt._devSubmitDecision('hachi-admin/hachi-core#98');
-      if (!host.innerHTML.includes('この決定は @other さんの担当です')) {
-        throw new Error('403 answerer check error must be displayed inline');
-      }
-
-      // 5. Cancel respects confirm and sends cancel: true
-      confirmResult = false;
-      await rt._devCancelDecision('hachi-admin/hachi-core#98');
-      if (confirmCount !== 1 || calls.some((c) => c.url.endsWith('/api/dev/decisions') && JSON.parse(c.opts.body).cancel)) {
-        throw new Error('cancel must not fire when confirm is declined');
-      }
-      confirmResult = true;
-      await rt._devCancelDecision('hachi-admin/hachi-core#98');
-      if (!calls.some((c) => c.url.endsWith('/api/dev/decisions') && JSON.parse(c.opts.body).number === 98 && JSON.parse(c.opts.body).cancel === true)) {
-        throw new Error('cancel POST did not fire after confirm');
-      }
-      if (!host.innerHTML.includes('今回は見送りました · GitHub に反映済み')) {
-        throw new Error('deferred card did not update UI');
-      }
-      if (!toasts.some(([m, t]) => t === 'success' && m.includes('GitHub'))) {
-        throw new Error('missing success toast');
+      if (host.innerHTML.includes('<input') || host.innerHTML.includes('決定して GitHub に反映')) {
+        throw new Error('_loadDevBoard rendered removed inline decision controls');
       }
     };
     return 'ok';
@@ -2078,12 +1979,12 @@ if (typeof _nbFlowTest === 'function') {
   }
 }
 
-if (typeof _devDecisionFlowTest === 'function') {
+if (typeof _devBoardLoadTest === 'function') {
   try {
-    await _devDecisionFlowTest();
-    console.log('\u2713 dev-board async decision assertions');
+    await _devBoardLoadTest();
+    console.log('\u2713 dev-board async load assertions');
   } catch (err) {
-    console.log(`\u2717 dev-board async decision assertions: ${err.message}`);
+    console.log(`\u2717 dev-board async load assertions: ${err.message}`);
     fail++;
   }
 }
