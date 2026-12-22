@@ -3322,6 +3322,9 @@ function _categoryEditor(c) {
         c.approvalMode ?? 'auto', { on: q('approvalMode') })}</div>
       ${_quickToggle(c, 'style.enrichQA', '読者の疑問を織り込む', style.enrichQA !== false, '1本あたり2エージェント分のコスト')}
       ${_quickToggle(c, 'style.heroTitle', '見出し画像にタイトルを入れる', style.heroTitle !== false, 'note のタイムラインでは画像が先に読まれます')}
+      ${_quickToggle(c, 'style.researchFirst', '書く前にリサーチする', style.researchFirst === true, '1本あたり1エージェント分のコスト')}
+      ${_quickToggle(c, 'style.tryIt', '試せる話題は試してから書く', style.tryIt !== false, 'オフにするとこの誌では試行しません')}
+      ${_quickToggle(c, 'style.requireTrial', '試行を必須にする', style.requireTrial === true, '試行が1件もできなければ記事を出しません')}
     </div>
 
     ${_visualSection(c)}
