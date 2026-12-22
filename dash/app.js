@@ -854,7 +854,7 @@ function _todayStatsHtml(byStatus, monthJpy, lang, capJpy) {
 /* 今日's first line (D3): whatever waits on the owner is asked on the Tandem board, so Dash
    links there instead of counting it. Grey dot on purpose: no number to be alarmed by. */
 function _todayTandemHtml() {
-  return `<a class="dg-sum-card today-tandem" href="https://lucasmasuno.github.io/tandem/?board=hachi" target="_blank" rel="noopener">
+  return `<a class="dg-sum-card today-tandem" href="https://hachi-org.github.io/tandem/?board=hachi" target="_blank" rel="noopener">
     <span class="dg-dot is-off" aria-hidden="true"></span><span class="today-tandem-txt">判断待ちは Tandem で確認</span>
     <span class="today-tandem-go">Tandem を開く ›</span></a>`;
 }

@@ -171,7 +171,7 @@ run('_todayStatsHtml spend over cap', () => {
 });
 run('_todayTandemHtml', () => {
   const h = api._todayTandemHtml();
-  for (const x of ['https://lucasmasuno.github.io/tandem/?board=hachi', 'target="_blank"', 'rel="noopener"', '判断待ちは Tandem で確認', 'Tandem を開く ›', 'dg-dot is-off'])
+  for (const x of ['https://hachi-org.github.io/tandem/?board=hachi', 'target="_blank"', 'rel="noopener"', '判断待ちは Tandem で確認', 'Tandem を開く ›', 'dg-dot is-off'])
     if (!h.includes(x)) throw new Error(`missing ${x}`);
   if (/\d+件/.test(h)) throw new Error('the pill counts nothing (D3)');
   return h;
@@ -1688,8 +1688,8 @@ let _devBoardLoadTest = null;
       '判断待ち', 'レビュー', 'AI待ち', '仕様', 'アイデア',
       'core #203 · agent-control',
       'Tandem で回答 ↗',
-      'href="https://lucasmasuno.github.io/tandem/?board=hachi" target="_blank" rel="noopener"',
-      '仕様 v1.1', '仕様 v1.0', '仕様 v0.9', '仕様が更新済み',
+      'href="https://hachi-org.github.io/tandem/?board=hachi" target="_blank" rel="noopener"',
+      '仕様 v1.1', '仕様 v1.0', '仕様 v0.9', '仕様が更新済み', '承認済み', '見直し中',
       'PR #187 確認中', 'PR #197', 'PR #56 失敗',
       'dg-dot is-ok', 'dg-dot is-warn', 'dg-dot is-bad', 'dg-dot is-off',
       'https://github.com/hachi-admin/hachi-core/issues/203',
@@ -1794,7 +1794,7 @@ let _devBoardLoadTest = null;
       'https://github.com/hachi-admin/hachi-public/issues/95',
       'https://github.com/hachi-admin/hachi-core/issues/203',
       'Tandem で回答 ↗',
-      'href="https://lucasmasuno.github.io/tandem/?board=hachi" target="_blank" rel="noopener"',
+      'href="https://hachi-org.github.io/tandem/?board=hachi" target="_blank" rel="noopener"',
       'すでに決まった課題',
       '決定済み',
     ]) {
@@ -1875,7 +1875,7 @@ let _devBoardLoadTest = null;
       if (calls.length !== 1 || calls[0].url !== 'https://api.test/api/dev/board') {
         throw new Error('_loadDevBoard must only GET /api/dev/board');
       }
-      if (!host.innerHTML.includes('Tandem で回答 ↗') || !host.innerHTML.includes('https://lucasmasuno.github.io/tandem/?board=hachi')) {
+      if (!host.innerHTML.includes('Tandem で回答 ↗') || !host.innerHTML.includes('https://hachi-org.github.io/tandem/?board=hachi')) {
         throw new Error('_loadDevBoard did not render Tandem link');
       }
       if (host.innerHTML.includes('<input') || host.innerHTML.includes('決定して GitHub に反映')) {
