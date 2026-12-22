@@ -1,5 +1,5 @@
 /* Bumped with every change to a cached asset — see scripts/check-asset-version.js. */
-const DASH_BUILD = '190';
+const DASH_BUILD = '191';
 
 /* ═══════════════════════════════════════════════════════════
    app.js — hachi Dashboard (static GitHub Pages edition)
@@ -3387,6 +3387,13 @@ function _categoryEditor(c) {
       <div class="cat-row"><span>語り口</span>${_seg(`catq-voice-${c.id}`, _opts(CAT_META?.voices), style.voice, { on: q('style.voice') })}</div>
       <div class="cat-row"><span>情報量</span>${_seg(`catq-depth-${c.id}`, _opts(CAT_META?.depths), style.depth, { on: q('style.depth') })}</div>
       <div class="cat-row"><span>図版</span>${_seg(`catq-vd-${c.id}`, _opts(CAT_META?.visualDensities), style.visualDensity, { on: q('style.visualDensity') })}</div>
+      <div class="cat-row"><span>トレンド活用</span>${_seg(`catq-trend-${c.id}`,
+        _opts(CAT_META?.trendModes?.length ? CAT_META.trendModes : [
+          { id: 'none', label: '使わない', hint: 'トレンドスナップショットを企画に注入しない（既定）' },
+          { id: 'light', label: '補助的に使う', hint: '誌のテーマに合う旬の話題を数件だけ企画の補助材料に渡す' },
+          { id: 'mashup', label: '掛け合わせ', hint: '国内外のトレンドを投入し、全案を掛け合わせ型で構成する' },
+        ]),
+        style.trendMode || 'none', { on: q('style.trendMode') })}</div>
       <div class="cat-row"><span>始め方</span>${_seg(`catq-approval-${c.id}`,
         _opts(CAT_META?.approvalModes || [{ id: 'auto', label: '自動' }, { id: 'propose', label: '案を選ぶ' }]),
         c.approvalMode ?? 'auto', { on: q('approvalMode') })}</div>

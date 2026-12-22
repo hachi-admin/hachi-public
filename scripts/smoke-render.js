@@ -1256,6 +1256,41 @@ let _cpRunNowFlowTest = null;
     if (!toggle(on, 'style.researchFirst') || toggle(on, 'style.tryIt') || !toggle(on, 'style.requireTrial')) throw new Error('stored flags must show as stored');
     return on;
   });
+  run('_categoryEditor trendMode', () => {
+    const picked = (h) => h.match(/<input type="hidden" id="catq-trend-c1" value="([^"]*)">/)?.[1];
+    const hasBtn = (h, v, label, isOn) => new RegExp(
+      `class="seg-btn${isOn ? ' on' : ''}" role="radio"\\s+aria-checked="${isOn}" data-v="${v}"[^>]*onclick="_segPick\\(this\\);quickSetCategory\\('c1','style\\.trendMode','${v}'\\)">${label}</button>`
+    ).test(h);
+    const def = api._categoryEditor(cat(undefined));
+    if (!def.includes('<span>トレンド活用</span>')) throw new Error('トレンド活用 row missing');
+    if (picked(def) !== 'none') throw new Error(`unset trendMode must default to none, got ${picked(def)}`);
+    if (!hasBtn(def, 'none', '使わない', true) || !hasBtn(def, 'light', '補助的に使う', false) || !hasBtn(def, 'mashup', '掛け合わせ', false)) {
+      throw new Error('default trendMode buttons or handlers wrong');
+    }
+    const light = api._categoryEditor({ ...cat(undefined), style: { trendMode: 'light' } });
+    if (picked(light) !== 'light' || !hasBtn(light, 'light', '補助的に使う', true) || !hasBtn(light, 'none', '使わない', false)) {
+      throw new Error('stored light trendMode must be selected');
+    }
+    const mashup = api._categoryEditor({ ...cat(undefined), style: { trendMode: 'mashup' } });
+    if (picked(mashup) !== 'mashup' || !hasBtn(mashup, 'mashup', '掛け合わせ', true)) {
+      throw new Error('stored mashup trendMode must be selected');
+    }
+    try {
+      sandbox.CAT_META.trendModes = [
+        { id: 'none', label: '使わない', hint: 'meta none hint' },
+        { id: 'light', label: '補助的に使う', hint: 'meta light hint' },
+        { id: 'mashup', label: '掛け合わせ', hint: 'meta mashup hint' },
+      ];
+      const withMeta = api._categoryEditor({ ...cat(undefined), style: { trendMode: 'mashup' } });
+      if (!withMeta.includes('meta mashup hint')) throw new Error('CAT_META.trendModes should override fallback');
+      const noMetaApi = make(...Object.values({ ...sandbox, CAT_META: null }));
+      const noMeta = noMetaApi._categoryEditor(cat(undefined));
+      if (!hasBtn(noMeta, 'none', '使わない', true)) throw new Error('null CAT_META must fall back to built-in trendModes');
+    } finally {
+      delete sandbox.CAT_META.trendModes;
+    }
+    return light;
+  });
   run('_catAlertStrip', () => {
     const list = [cat(cases.weak), cat(cases.zero_reach)];
     const h = api._catAlertStrip(list, false);
