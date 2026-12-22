@@ -409,7 +409,7 @@ html.dg .cal-seg-btn.active{
 html.dg .cal-step .act-btn{border-radius:999px;min-width:36px;height:36px;padding:0 12px}
 html.dg .cal-range{color:var(--dg-ink);font-size:15px}
 html.dg .cal-wk{border-radius:22px;background:var(--dg-glass-bg);box-shadow:var(--sh);overflow:hidden}
-html.dg .cal-wk-top{background:rgba(255,255,255,.72);border-bottom:1px solid var(--div)}
+html.dg .cal-wk-top{background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--div)}
 html.dg .cal-wk-hd{background:transparent;color:var(--dg-ink)}
 html.dg .cal-wk-hd.sat span,html.dg .cal-wk-hd.sat b,html.dg .cal-wk-hd.sun span,html.dg .cal-wk-hd.sun b,
 html.dg .cal-m-cell.sat .cal-m-num,html.dg .cal-m-cell.sun .cal-m-num{color:var(--dg-ink-2)}
@@ -452,7 +452,7 @@ html.dg .cal-m-cell{
   cursor:pointer;font:inherit;color:var(--dg-ink)
 }
 html.dg .cal-m-cell.sel{background:var(--dg-glass2-bg)!important;box-shadow:var(--sh-sm)!important}
-html.dg .cal-m-cell.sel .cal-m-num{color:var(--dg-ink)}
+html.dg .cal-m-cell.sel:not(.today) .cal-m-num{color:var(--dg-ink)}
 html.dg .cal-m-dots i.k-cont{background:var(--dg-live)}
 html.dg .cal-m-dots i.k-job,html.dg .cal-m-dots i.k-appr{background:var(--dg-warn)}
 html.dg .cal-m-dots i.k-fail{background:var(--dg-err)}

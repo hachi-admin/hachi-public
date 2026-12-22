@@ -4152,3 +4152,11 @@ a.nb-art-title:hover{text-decoration:underline}
   .nb-card-top{flex-wrap:wrap}
   .nb-card-badges{justify-content:flex-start}
 }
+/* ── 運用 › 予定 at phone width (M3.1, 2026-12-22) ──
+   The kind tag never breaks inside a narrow day column; in the week an idea takes at most two
+   lines (the whole title is in its sheet and in the month's day list); the fields of a sheet are
+   spaced like the sheet itself, and a field's hint sits on its label's line. */
+.cal-ev-tag{white-space:nowrap}
+.cal-wk-cell .cal-ev-items i>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#cal-job-edit,#cal-sched-edit{display:grid;gap:14px}
+.cal-field>span small{margin-left:6px}
