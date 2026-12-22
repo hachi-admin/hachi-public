@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=188">
-<link rel="stylesheet" href="dashboard.css?v=188">
-<link rel="stylesheet" href="../shared/glass.css?v=188">
+<link rel="stylesheet" href="../shared/neu.css?v=189">
+<link rel="stylesheet" href="dashboard.css?v=189">
+<link rel="stylesheet" href="../shared/glass.css?v=189">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -96,14 +96,8 @@
     <!-- Agent grid -->
     <div id="agent-grid" class="agent-grid"></div>
 
-    <!-- Cost + intensity strip -->
+    <!-- Cost strip -->
     <div class="cost-strip" style="margin-top:20px">
-      <span class="cs-label" data-i18n="intensity">強度</span>
-      <select class="intensity-select" id="intensity-select" onchange="setIntensity(this.value)">
-        <option value="conservative">控えめ</option>
-        <option value="balanced" selected>標準</option>
-        <option value="aggressive">積極的</option>
-      </select>
       <span id="day-cost-label" class="cs-note"></span>
     </div>
 
@@ -655,15 +649,6 @@
           <div class="section-hd" style="margin-top:0">一般設定</div>
           <div class="qs-card" style="flex-direction:column">
             <div class="qs-field">
-              <label class="form-label" for="intensity-select-s">動作の強度</label>
-              <select class="form-select" id="intensity-select-s" onchange="setIntensity(this.value)">
-                <option value="conservative">控えめ</option>
-                <option value="balanced" selected>標準</option>
-                <option value="aggressive">積極的</option>
-              </select>
-              <div style="font-size:11px;color:var(--m);margin-top:4px">レビューの厳しさと、承認をどれだけ求めるかが変わります。</div>
-            </div>
-            <div class="qs-field">
               <label class="form-label">エージェントの絵</label>
               <div class="av-theme-bar">
                 <button class="av-theme-btn active" data-av="classic" onclick="setAvTheme('classic',this)">標準</button>
@@ -740,15 +725,7 @@
                 <option value="claude">Anthropic Claude</option>
               </select>
             </div>
-            <div class="qs-field">
-              <label class="form-label">API キー上書き (Firestore・テスト用)</label>
-              <div style="display:flex;gap:8px;align-items:center">
-                <input class="form-input" id="provider-key-input" type="password" placeholder="キーを貼り付けて上書き…" autocomplete="new-password" style="flex:1;font-size:11px">
-                <button class="save-btn" onclick="saveProviderKey()">保存</button>
-              </div>
-              <div id="provider-key-status" style="font-size:10px;color:var(--m);margin-top:4px"></div>
-              <div style="font-size:10px;color:var(--m);margin-top:4px">Firestore に保存されたキーは GCP Secret Manager より優先されます（テスト用のみ）。</div>
-            </div>
+            <div style="font-size:10px;color:var(--m)">API キーは GCP Secret Manager で管理しています。</div>
           </div>
         </div>
 
@@ -1037,51 +1014,6 @@
     <div id="create-discord-ch-card" style="display:none"></div>
   </section>
 
-  <!-- ── REPOS ─────────────────────────────────── -->
-  <section class="page" id="page-repos" data-dest="ops">
-    <div class="page-hd">
-      <div>
-        <div class="page-title">GitHub リポジトリ</div>
-        <div class="page-sub">リポジトリの検索・閲覧・作成</div>
-      </div>
-    </div>
-
-    <!-- Create repo form (collapsed by default) -->
-    <details class="wiki-cat-group" id="new-repo-details" style="margin-bottom:16px">
-      <summary class="repo-new-sum" style="font-size:12px;font-weight:700;color:var(--acc)">＋ 新しいリポジトリ</summary>
-      <div class="qs-card" style="margin-top:8px">
-        <div class="qs-field">
-          <input class="form-input" id="new-repo-name" placeholder="リポジトリ名" style="margin-bottom:6px;font-size:11px">
-          <input class="form-input" id="new-repo-desc" placeholder="説明 (任意)" style="margin-bottom:6px;font-size:11px">
-          <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
-            <label style="font-size:11px;color:var(--m);cursor:pointer;display:flex;align-items:center;gap:4px">
-              <input type="checkbox" id="new-repo-private" checked> プライベート
-            </label>
-            <label style="font-size:11px;color:var(--m);cursor:pointer;display:flex;align-items:center;gap:4px">
-              <input type="checkbox" id="new-repo-init" checked> README で初期化
-            </label>
-          </div>
-          <button class="save-btn" onclick="createRepo()" id="create-repo-btn">リポジトリを作成</button>
-          <div id="create-repo-status" style="font-size:10px;color:var(--m);margin-top:4px"></div>
-        </div>
-      </div>
-    </details>
-
-    <!-- Pinned repos -->
-    <div class="section-hd">マイリポジトリ</div>
-    <div id="pinned-repos" style="margin-bottom:16px"></div>
-
-    <!-- Search bar -->
-    <div class="section-hd" style="margin-top:20px">すべてのリポジトリ</div>
-    <div class="filter-bar" style="margin-bottom:12px">
-      <input class="filter-search" id="repo-search" placeholder="リポジトリを検索…" oninput="_debouncedRepoSearch()" style="flex:1">
-      <button class="save-btn" onclick="_loadRepos()">↻ 更新</button>
-    </div>
-
-    <!-- Repo list -->
-    <div id="repo-list" class="feed-box" style="margin-bottom:16px"></div>
-  </section>
-
 </main>
 
 <!-- ═══════════════════════════════════════════════
@@ -1146,15 +1078,15 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=188"></script>
-<script src="x-affiliate.js?v=188"></script>
+<script src="../shared/ui.js?v=189"></script>
+<script src="x-affiliate.js?v=189"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=188"></script>
-<script src="control-plane.js?v=188"></script>
-<script src="held.js?v=188"></script>
-<script src="note-batches.js?v=188"></script>
-<script src="dev-board.js?v=188"></script>
-<script src="app.js?v=188"></script>
-<script src="office.js?v=188"></script>
+<script src="budget.js?v=189"></script>
+<script src="control-plane.js?v=189"></script>
+<script src="held.js?v=189"></script>
+<script src="note-batches.js?v=189"></script>
+<script src="dev-board.js?v=189"></script>
+<script src="app.js?v=189"></script>
+<script src="office.js?v=189"></script>
 </body>
 </html>
