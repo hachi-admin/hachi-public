@@ -1,5 +1,5 @@
 /* Bumped with every change to a cached asset — see scripts/check-asset-version.js. */
-const DASH_BUILD = '189';
+const DASH_BUILD = '190';
 
 /* ═══════════════════════════════════════════════════════════
    app.js — hachi Dashboard (static GitHub Pages edition)
@@ -1680,7 +1680,7 @@ function _calSchedEditor() {
     return `<option value="${h}:${m}"${h === s.hour && m === (s.minute || 0) ? ' selected' : ''}>${h}:${String(m).padStart(2, '0')}</option>`; }).join('');
   const days14 = Array.from({ length: 14 }, (_, i) => _calAdd(_calTodayKey(), i));
   const left = need ? need - s.weekdays.length : 0;
-  return `${need ? `<div class="cal-field">曜日<small>${left > 0 ? `あと${left}つ選んでください` : need > 1 ? `${need}つまで` : ''}</small>
+  return `${need ? `<div class="cal-field"><span>曜日<small>${left > 0 ? `あと${left}つ選んでください` : need > 1 ? `${need}つまで` : ''}</small></span>
       <div class="cal-wd-pick">${[1, 2, 3, 4, 5, 6, 0].map((w) => `<button class="cal-wd${s.weekdays.includes(w) ? ' on' : ''}" onclick="calPickWd(${w})" aria-pressed="${s.weekdays.includes(w)}">${_CAL_WD[w]}</button>`).join('')}</div></div>` : ''}
     ${s.freq === 'every_2_days' || s.freq === 'biweekly' ? `<label class="cal-field">${s.freq === 'biweekly' ? '始める週' : '次に作る日'}
       <select onchange="_calSched.anchor=this.value;calSaveSchedule()">${days14.map((k) => `<option value="${k}"${k === s.anchor ? ' selected' : ''}>${_calLabel(k)}</option>`).join('')}</select></label>` : ''}
@@ -1933,7 +1933,7 @@ function _calSharedOpening(titles) {
 }
 const _calItems = (items) => {
   const lead = _calSharedOpening(items.map((it) => it.title || ''));
-  return `<span class="cal-ev-items">${items.map((it) => `<i class="st-${it.state}${it.write ? ` w-${it.write}` : ''}"><u>${_calMark(it)}</u>${esc(lead ? it.title.slice(lead.length).replace(/^[、\s]+/, '') : it.title)}</i>`).join('')}</span>`;
+  return `<span class="cal-ev-items">${items.map((it) => `<i class="st-${it.state}${it.write ? ` w-${it.write}` : ''}"><u>${_calMark(it)}</u><span>${esc(lead ? it.title.slice(lead.length).replace(/^[、\s]+/, '') : it.title)}</span></i>`).join('')}</span>`;
 };
 
 // ── The week on one time axis ──────────────────────────────────────────────
@@ -1977,12 +1977,12 @@ function _calWeekAxis(days, evByDay, today) {
 }
 
 // After drawing: hour labels take their rows' heights, and the date strip follows the columns.
+let _calWkRO = null;
 function _calWeekWire() {
   const sc = document.getElementById('cal-wk-scroll'), hds = document.getElementById('cal-wk-hds'), v = document.getElementById('cal-wk-v');
   if (!sc || !hds || !v) return;
   const n = CAL.days.length;
   const cells = sc.querySelectorAll('.cal-wk-cell');
-  document.querySelectorAll('.cal-wk-times .cal-wk-t').forEach((t, r) => { t.style.height = `${cells[r * n]?.offsetHeight || 0}px`; });
   // The date strip follows the columns on the compositor where the browser can (CSS scroll-driven
   // animation, no lag); elsewhere it is moved per frame.
   const row = hds.firstElementChild;
@@ -1990,11 +1990,26 @@ function _calWeekWire() {
     let raf = 0;
     sc.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; row.style.transform = `translate3d(${-sc.scrollLeft}px,0,0)`; }); }, { passive: true });
   }
-  const i = CAL.days.findIndex((d) => d.date === _calSel);
-  if (i > 0) { sc.scrollLeft = (sc.querySelector('.cal-wk-cell')?.offsetWidth || 0) * i; if (!CSS.supports?.('animation-timeline: --wkx')) row.style.transform = `translate3d(${-sc.scrollLeft}px,0,0)`; }
-  _calFit();
-  const now = sc.querySelector('.cal-wk-now');
-  if (now) v.scrollTop = Math.max(0, now.closest('.cal-wk-cell').offsetTop - 140);
+  /* The hour labels take their heights from the drawn rows, and the view opens on the selected
+     day and the now line. The grid can be drawn before its page is laid out (opening Dash on
+     #calendar, switching back to the tab), when every row measures 0 and the labels pile up at the
+     top — so this runs again whenever the grid changes size, and places the view once it has one. */
+  let placed = false;
+  const fit = () => {
+    if (!sc.offsetHeight) return;
+    document.querySelectorAll('.cal-wk-times .cal-wk-t').forEach((t, r) => { t.style.height = `${cells[r * n]?.offsetHeight || 0}px`; });
+    if (placed) return;
+    placed = true;
+    const i = CAL.days.findIndex((d) => d.date === _calSel);
+    if (i > 0) { sc.scrollLeft = (sc.querySelector('.cal-wk-cell')?.offsetWidth || 0) * i; if (!CSS.supports?.('animation-timeline: --wkx')) row.style.transform = `translate3d(${-sc.scrollLeft}px,0,0)`; }
+    _calFit();
+    const now = sc.querySelector('.cal-wk-now');
+    if (now) v.scrollTop = Math.max(0, now.closest('.cal-wk-cell').offsetTop - 140);
+  };
+  _calWkRO?.disconnect();
+  _calWkRO = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(fit) : null;
+  _calWkRO?.observe(sc);
+  fit();
 }
 
 /* The week grid fills the screen down to the tab bar. A fixed `100dvh - 300px` left a blank band
