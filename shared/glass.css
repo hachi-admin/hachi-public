@@ -68,7 +68,7 @@ html.dg .dg-stats-strip,html.dg .agent-stats-box,
 html.dg .task-summary,html.dg #task-feed .feed-item.dg-task-card,html.dg .rt-tile,
 html.dg .inbox-item.dg-inbox-card,html.dg .fc-row,html.dg .fc-allclear,
 html.dg .cal-seg,html.dg .cal-wk,html.dg .cal-month,html.dg .cal-mday-list .cal-ev,
-html.dg #page-inbox .tab-bar{
+html.dg #today-log .tab-bar{
   -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
 }
 html.dg header{
@@ -219,7 +219,6 @@ html.dg .cp-pill.is-warn::before,html.dg .cp-pill.is-run::before{background:var(
 html.dg .cp-pill.is-bad::before{background:var(--dg-err)}
 
 /* ── STATS STRIP (今日 + 運用) ─────────────────────────── */
-html.dg .today-stats-wrap{margin-bottom:14px}
 html.dg .dg-stats-strip{
   width:100%;border:0;border-radius:22px;background:var(--dg-glass-bg);box-shadow:var(--sh);
   padding:14px 18px;display:flex;align-items:center;gap:12px;cursor:pointer;
@@ -322,19 +321,49 @@ html.dg .today-tasks-hd{
   border-bottom:0;font-size:12px;font-weight:600;color:var(--dg-ink-3);
   letter-spacing:.02em;text-transform:none;margin:18px 4px 8px;padding-bottom:0
 }
+/* 案B home: Tandem pill, one status card holding the numbers, 次回予定, 直近の記録, folds */
+html.dg .today-tandem{display:flex;align-items:center;gap:10px;padding:15px 18px;text-decoration:none;color:var(--dg-ink)}
+html.dg .today-tandem-txt{flex:1;min-width:0;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.dg .today-tandem-go{flex:none;font-size:13px;font-weight:600;color:var(--dg-ink-2)}
+html.dg .today-card{padding:0}
+html.dg .today-card .today-health{padding:14px 16px}
+html.dg .today-health-sub{display:flex;align-items:center;gap:6px;white-space:nowrap}
+html.dg .today-card .dg-stats-strip{
+  background:transparent;box-shadow:none;border-radius:0 0 22px 22px;border-top:1px solid rgba(60,60,67,.12);
+  -webkit-backdrop-filter:none;backdrop-filter:none
+}
+html.dg .today-card .dg-stats-row.is-3 .dg-stat{align-items:center;text-align:center}
+html.dg .today-card .dg-stat+.dg-stat{border-left:1px solid rgba(60,60,67,.12)}
+html.dg button.dg-sum-row{width:100%;border:0;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
+html.dg .today-rec-go{flex:none;font-size:13px;font-weight:600;color:var(--dg-ink-3)}
+html.dg .today-hd{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--dg-ink-3);margin:18px 4px 8px}
+html.dg .today-hd .ws-more{font-size:12px;font-weight:600;color:var(--dg-ink-3);background:none;border:0;padding:0;cursor:pointer}
+html.dg .today-up{list-style:none;margin:0 0 12px}
+html.dg .today-up-row{display:flex;align-items:center;gap:12px;padding:12px 0;min-width:0}
+html.dg .today-up-row+.today-up-row{border-top:1px solid rgba(60,60,67,.12)}
+html.dg .today-up-time{flex:none;font-size:13px;color:var(--dg-ink-3);font-variant-numeric:tabular-nums}
+html.dg .today-up-label{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--dg-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.dg .today-up-chip{flex:none;font-size:11px;font-weight:600;color:var(--dg-ink-2);background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);border-radius:999px;padding:3px 10px;max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.dg .today-fold{margin:4px 0 12px}
+html.dg .today-fold>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--dg-ink-2);padding:10px 4px;list-style-position:inside}
+html.dg .today-fold-n{color:var(--dg-warn);margin-left:4px}
 @media (max-width:640px){
   html.dg .dg-sum-card{padding:2px 14px}
+  html.dg .today-card{padding:0}
+  html.dg .today-tandem{padding:14px 16px;gap:8px}
+  html.dg .today-tandem-txt{font-size:14px}
+  html.dg .today-tandem-go{font-size:12px}
   html.dg .dg-sum-row{gap:10px;padding:11px 0}
   html.dg .dg-sum-row .feed-text{font-size:14px}
 }
 
 /* ── 受信箱 + ファクトチェック ─────────────────────────── */
-html.dg #page-inbox .page-sub{font-size:13px;color:var(--dg-ink-3);margin:0 4px 4px}
-html.dg #page-inbox .tab-bar{
+html.dg #today-log .page-sub{font-size:13px;color:var(--dg-ink-3);margin:0 4px 4px}
+html.dg #today-log .tab-bar{
   border-radius:999px;background:var(--dg-glass-bg);box-shadow:var(--sh)!important;
   padding:4px;gap:4px;margin-top:6px;margin-bottom:14px
 }
-html.dg #page-inbox .tab-btn{
+html.dg #today-log .tab-btn{
   color:var(--dg-ink-2);font-size:13px;font-weight:600;min-height:34px;
   transition:transform .5s var(--dg-spring),color .15s,background .15s
 }
@@ -343,7 +372,7 @@ html.dg .inbox-item.dg-inbox-card{
   display:flex;align-items:center;justify-content:space-between;gap:14px
 }
 html.dg .inbox-item.dg-inbox-card::before{display:none}
-html.dg #page-inbox .section-hd{
+html.dg #today-log .section-hd{
   border-bottom:0;font-size:12px;font-weight:600;color:var(--dg-ink-3);
   letter-spacing:.02em;text-transform:none;margin:20px 4px 8px;padding-bottom:0
 }

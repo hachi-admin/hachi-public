@@ -1,5 +1,5 @@
 /* Bumped with every change to a cached asset — see scripts/check-asset-version.js. */
-const DASH_BUILD = '187';
+const DASH_BUILD = '188';
 
 /* ═══════════════════════════════════════════════════════════
    app.js — hachi Dashboard (static GitHub Pages edition)
@@ -391,11 +391,13 @@ document.addEventListener('keydown', (e) => {
    same table, so the two can no longer drift apart (概要 / エージェント was the same page under
    two names). */
 const DESTINATIONS = {
-  today:     { label: '今日', pages: [ ['tasks','タスク'], ['calendar','カレンダー'], ['inbox','受信箱'] ] },
+  // 今日 is one screen (案B): decisions go to Tandem, the inbox is folded into it, the calendar
+  // lives on as 運用 › 予定 because its schedule edits exist nowhere else (D4).
+  today:     { label: '今日', pages: [ ['tasks','ホーム'] ] },
   articles:  { label: '記事', pages: [ ['articles','マガジン'], ['held','確認待ち'], ['note-batches','バッチ'], ['note-import','noteインポート'], ['hero-presets','文字スタイル'], ['image-prompts','画風'] ] },
   knowledge: { label: '知識', pages: [ ['knowledge','情報源'], ['wiki','Wiki'] ] },
   // X BOT is a page of 運用 (outline P4); x-affiliate.js owns its #xentry route and sign-in.
-  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['dev','開発'], ['analytics','分析'], ['x-affiliate','X BOT'] ] },
+  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['dev','開発'], ['analytics','分析'], ['calendar','予定'], ['x-affiliate','X BOT'] ] },
   system:    { label: '設定', pages: [ ['settings','設定'], ['budget','月間予算'], ['docs','ドキュメント'] ] },
 };
 
@@ -418,6 +420,8 @@ const _destOf = (pageId) =>
  * session. Callers that know they mean a page say so.
  */
 function navTo(target, asPage = false) {
+  // 受信箱 was a page of 今日 and is now a fold on its home; old links and #inbox open the fold.
+  if (target === 'inbox') { navTo('tasks', true); _todayOpenLog(); return; }
   const returningFromX = window.HachiXAffiliate?.isActive();
   { const sub = document.getElementById('dest-sub'); if (sub) sub.style.display = ''; }
   // A detail sheet belongs to the page it was opened from; it stayed on top of the next page.
@@ -830,7 +834,7 @@ const isRoutine = (t) => ('source' in t) ? t.source !== 'user'
 /* 今日's strip: three numbers that fit a phone without cutting a label. Failures, work in progress
    (running + waiting) and this month's spend; agents, waiting and done live in 分析. monthJpy is
    null until /api/spend answers. */
-function _todayStatsHtml(byStatus, monthJpy, lang) {
+function _todayStatsHtml(byStatus, monthJpy, lang, capJpy) {
   const t = (_I18N && (_I18N[lang || PROJECT_LANG] || _I18N.JP)) || {};
   const bs = byStatus || {};
   const n = (k) => (bs[k] || []).length;
@@ -838,51 +842,105 @@ function _todayStatsHtml(byStatus, monthJpy, lang) {
   const active = running + n('pending');
   const failed = n('failed');
   const yen = Number.isFinite(monthJpy) ? `¥${Math.round(monthJpy).toLocaleString('ja-JP')}` : '—';
+  const cap = Number(capJpy) > 0 ? ` / ¥${Math.round(capJpy).toLocaleString('ja-JP')}` : '';
   return `<button type="button" class="dg-stats-strip" onclick="navTo('analytics',true)" aria-label="稼働状況・分析を開く">
     <span class="dg-stats-row is-3">
       <span class="dg-stat"><b class="dg-stat-val${failed > 0 ? ' is-fail' : ' is-zero'}" data-count="${failed}">${failed}</b><i class="dg-stat-lbl">${esc(t['kpi-failed'] || '失敗')}</i></span>
       <span class="dg-stat"><b class="dg-stat-val${active ? '' : ' is-zero'}">${running > 0 ? '<span class="dg-dot is-run" aria-hidden="true"></span>' : ''}<span data-count="${active}">${active}</span></b><i class="dg-stat-lbl">進行中</i></span>
-      <span class="dg-stat"><b class="dg-stat-val">${yen}</b><i class="dg-stat-lbl">今月</i></span>
+      <span class="dg-stat"><b class="dg-stat-val">${yen}</b><i class="dg-stat-lbl">今月${cap}</i></span>
     </span>
-    <span class="dg-stats-go" aria-hidden="true">分析 ›</span>
   </button>`;
 }
 
-/* 今日's first card: does anything need me? One row per kind of waiting item, each with one button;
-   nothing waiting is one green line. held is null until /api/articles answers, and is left out. */
-function _todayNeedsHtml(held, inboxPending, failedTasks) {
-  const row = (title, sub, btn) => `<article class="dg-sum-row is-warn">
-      <div class="dg-card-main"><div class="dg-card-title"><span class="dg-dot is-warn" aria-hidden="true"></span><span class="feed-text">${esc(title)}</span></div>
-        <div class="dg-card-sub" title="${esc(sub)}">${esc(sub)}</div></div>
-      <div class="dg-card-foot">${btn}</div></article>`;
-  const failed = failedTasks || [];
-  const rows = [
-    held > 0 && row(`記事の確認待ち ${held}件`, '公開または外すを選択',
-      '<button type="button" class="ws-btn is-pri" onclick="navTo(\'held\',true)">確認する</button>'),
-    inboxPending > 0 && row(`受信箱の未対応 ${inboxPending}件`, '手元での対応が必要',
-      '<button type="button" class="ws-btn is-pri" onclick="navTo(\'inbox\',true)">開く</button>'),
-    failed.length > 0 && row(`失敗したタスク ${failed.length}件`, `最新: ${taskTitle(failed[0])}`,
-      '<button type="button" class="ws-btn is-pri" onclick="_todayShowFailed()">確認</button>'),
-  ].filter(Boolean);
-  return `<section class="dg-sum-card" aria-label="対応が必要なもの">${rows.length ? rows.join('')
-    : `<article class="dg-sum-row is-ok"><div class="dg-card-main"><div class="dg-card-title"><span class="dg-dot is-ok" aria-hidden="true"></span><span class="feed-text">対応が必要なものはありません</span></div></div></article>`}</section>`;
+/* 今日's first line (D3): whatever waits on the owner is asked on the Tandem board, so Dash
+   links there instead of counting it. Grey dot on purpose: no number to be alarmed by. */
+function _todayTandemHtml() {
+  return `<a class="dg-sum-card today-tandem" href="https://lucasmasuno.github.io/tandem/?board=hachi" target="_blank" rel="noopener">
+    <span class="dg-dot is-off" aria-hidden="true"></span><span class="today-tandem-txt">判断待ちは Tandem で確認</span>
+    <span class="today-tandem-go">Tandem を開く ›</span></a>`;
 }
 
-let _todayHeld = null;
+/* 次回予定: the next enabled jobs across all pipelines, soonest first, from the /api/pipelines body
+   control-plane.js already fetched. Nothing loaded yet: nothing shown. */
+function _jstDay(ms) { return new Date(ms + 9 * 3600e3).toISOString().slice(0, 10); }
+function _todayUpcomingHtml(cpData, now = Date.now(), limit = 5) {
+  const list = cpData?.pipelines;
+  if (!Array.isArray(list)) return '';
+  const names = typeof _CP_NAMES !== 'undefined' ? _CP_NAMES : {};
+  const jobs = [];
+  for (const p of list) {
+    const chip = names[p.id]?.[0] || p.title || p.id || '';
+    for (const j of p.jobs ?? []) {
+      const at = Date.parse(j?.nextRunAt);
+      if (j?.enabled && Number.isFinite(at) && at >= now - 60_000) jobs.push({ at, label: j.label || TASK_TYPE_LABELS[j.type] || j.type || '', chip });
+    }
+  }
+  jobs.sort((x, y) => x.at - y.at);
+  const today = _jstDay(now);
+  const todayN = jobs.filter((j) => _jstDay(j.at) === today).length;
+  const time = (ms) => {
+    const d = new Date(ms + 9 * 3600e3);
+    const hm = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+    return _jstDay(ms) === today ? hm : `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${hm}`;
+  };
+  const rows = jobs.slice(0, limit).map((j) => `<li class="today-up-row"><span class="today-up-time">${time(j.at)}</span>
+      <span class="today-up-label">${esc(j.label)}</span>${j.chip ? `<span class="today-up-chip">${esc(j.chip)}</span>` : ''}</li>`).join('');
+  return `<div class="today-hd"><span>次回予定</span><span>今日 ${todayN}件</span></div>
+    ${rows ? `<ul class="dg-sum-card today-up">${rows}</ul>` : '<div class="dg-empty">予定されたジョブはありません</div>'}`;
+}
+
+/* 直近の記録: the latest failures, one tap to the task, then a line for the inbox while it holds
+   something only a person can fix. No failures is one green line. */
+function _todayRecentHtml(failedTasks, inboxPending, limit = 3) {
+  const row = (tone, title, sub, onclick) => `<button type="button" class="dg-sum-row today-rec is-${tone}" onclick="${onclick}">
+      <span class="dg-card-main"><span class="dg-card-title"><span class="dg-dot is-${tone}" aria-hidden="true"></span><span class="feed-text">${esc(title)}</span></span>
+        ${sub ? `<span class="dg-card-sub" title="${esc(sub)}">${esc(sub)}</span>` : ''}</span>
+      <span class="today-rec-go" aria-hidden="true">›</span></button>`;
+  const rows = [];
+  if (inboxPending > 0) rows.push(row('warn', `受信箱の未対応 ${inboxPending}件`, '手元での対応が必要', '_todayOpenLog()'));
+  const failed = [...(failedTasks || [])].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  for (const t of failed.slice(0, limit)) {
+    const why = String(t.error || '').split('\n')[0].slice(0, 40);
+    const sub = ['失敗', t.updatedAt ? relTime(t.updatedAt) : '', why].filter(Boolean).join(' · ');
+    rows.push(row('bad', taskTitle(t), sub, t.id ? `openTaskDetail('${esc(t.id)}')` : '_todayShowFailed()'));
+  }
+  if (failed.length > limit) rows.push(row('bad', `ほかに失敗 ${failed.length - limit}件`, '', '_todayShowFailed()'));
+  if (!failed.length) rows.push(`<div class="dg-sum-row is-ok"><span class="dg-card-main"><span class="dg-card-title"><span class="dg-dot is-ok" aria-hidden="true"></span><span class="feed-text">最近の失敗はありません</span></span></span></div>`);
+  return `<section class="dg-sum-card today-recent" aria-label="直近の記録">${rows.join('')}</section>`;
+}
+
 let _todayMonthJpy = null;
+let _todayCapJpy = null;
 let _todayLoadedAt = 0;
 
 function _renderTodaySummary() {
   const stats = document.getElementById('today-stats');
-  if (stats) stats.innerHTML = _todayStatsHtml(ALL_BY_STATUS, _todayMonthJpy, PROJECT_LANG);
-  const needs = document.getElementById('today-needs');
-  if (needs) needs.innerHTML = _todayNeedsHtml(_todayHeld, (window._inboxData?.pending || []).length, ALL_BY_STATUS.failed);
+  if (stats) stats.innerHTML = _todayStatsHtml(ALL_BY_STATUS, _todayMonthJpy, PROJECT_LANG, _todayCapJpy);
+  const pill = document.getElementById('today-tandem');
+  if (pill && !pill.firstChild) pill.innerHTML = _todayTandemHtml();
+  const up = document.getElementById('today-upcoming');
+  if (up && typeof _cpData !== 'undefined') up.innerHTML = _todayUpcomingHtml(_cpData);
+  const inboxN = (window._inboxData?.pending || []).length;
+  const recent = document.getElementById('today-recent');
+  if (recent) recent.innerHTML = _todayRecentHtml(ALL_BY_STATUS.failed, inboxN);
+  const logN = document.getElementById('today-log-n');
+  if (logN) logN.textContent = inboxN ? ` 未対応 ${inboxN}件` : '';
+  // Open the fold once while something waits; after that it stays as the owner left it.
+  const log = document.getElementById('today-log');
+  if (log && inboxN && !log.dataset.autoOpened) { log.open = true; log.dataset.autoOpened = '1'; }
 }
 
-/* Held drafts and the month's spend come from their own routes, so 今日 asks for them at most once
-   a minute while it is open; the pipelines and the Mac are control-plane.js's. A route that fails
+function _todayOpenLog() {
+  const log = document.getElementById('today-log');
+  if (!log) return;
+  log.open = true;
+  log.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* The month's spend and cap come from /api/spend, so 今日 asks for it at most once a minute while
+   it is open; the pipelines and the Mac are control-plane.js's. A route that fails
    leaves its part out. */
-/* global _loadTodayHealth */ // dash/control-plane.js, loaded before this file
+/* global _loadTodayHealth, _cpData, _CP_NAMES */ // dash/control-plane.js, loaded before this file
 async function _loadTodaySummary(force = false) {
   if (!force && Date.now() - _todayLoadedAt < 60_000) return;
   _todayLoadedAt = Date.now();
@@ -891,16 +949,19 @@ async function _loadTodaySummary(force = false) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   };
-  const [arts, spend] = await Promise.allSettled([get('/api/articles?limit=200'), get('/api/spend'), _loadTodayHealth(force)]);
-  if (arts.status === 'fulfilled' && Array.isArray(arts.value?.articles)) _todayHeld = arts.value.articles.filter((a) => a.status === 'held').length;
+  const [spend] = await Promise.allSettled([get('/api/spend'), _loadTodayHealth(force)]);
   const jpy = spend.status === 'fulfilled' ? Number(spend.value?.current?.spentJpy) : NaN;
   if (Number.isFinite(jpy)) _todayMonthJpy = jpy;
+  const cap = spend.status === 'fulfilled' ? Number(spend.value?.current?.capJpy) : NaN;
+  if (Number.isFinite(cap)) _todayCapJpy = cap;
   _renderTodaySummary();
 }
 
 function _todayShowFailed() {
   const chip = document.querySelector('#page-tasks .qcat[data-status="failed"]');
   setTaskFilter(chip, 'failed');
+  const all = document.getElementById('today-all');
+  if (all) all.open = true;
   document.getElementById('task-feed')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 

@@ -3372,7 +3372,7 @@ body.sheet-open{overflow:hidden}
 .feed-fold>summary::-webkit-details-marker{display:none}
 .feed-fold>summary::after{content:'⌄';margin-left:auto;color:var(--m);font-size:13px}
 .feed-fold[open]>summary::after{content:'⌃'}
-#page-inbox .tab-content{min-height:0}
+#today-log .tab-content{min-height:0}
 .tab-btn[data-n]:not([data-n=""])::after{content:attr(data-n);margin-left:6px;font-size:11px;color:var(--m)}
 .src-meta-line{font-size:11px;color:var(--m);gap:8px}
 .src-off{color:var(--red);font-weight:700}
