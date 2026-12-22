@@ -92,7 +92,7 @@ const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_T
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
-const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayNeedsHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
+const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayTandemHtml','_todayUpcomingHtml','_jstDay','_todayRecentHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
   // Helpers the editor renderers call, listed for the same reason as the consts above.
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
@@ -163,18 +163,56 @@ run('_todayStatsHtml with fail + running', () => {
   return h;
 });
 run('_todayStatsHtml empty', () => api._todayStatsHtml(null, null, 'JP'));
-run('_todayNeedsHtml all clear', () => {
-  const h = api._todayNeedsHtml(0, 0, []);
-  if (!h.includes('対応が必要なものはありません') || !h.includes('dg-dot is-ok')) throw new Error('all-clear line missing');
-  if (h.includes('ws-btn')) throw new Error('all-clear must have no button');
+run('_todayStatsHtml spend over cap', () => {
+  const h = api._todayStatsHtml({ failed:[] }, 1240, 'JP', 5000);
+  if (!h.includes('今月 / ¥5,000')) throw new Error('cap missing under the spend');
+  if (api._todayStatsHtml({ failed:[] }, 1240, 'JP', null).includes(' / ')) throw new Error('no cap must show no slash');
   return h;
 });
-run('_todayNeedsHtml before load', () => api._todayNeedsHtml(null, 0, null));
-run('_todayNeedsHtml needs me', () => {
-  const h = api._todayNeedsHtml(3, 2, [T({ status:'failed', goal:'記事作成の失敗' })]);
-  for (const s of ['記事の確認待ち 3件', "navTo('held',true)", '受信箱の未対応 2件', "navTo('inbox',true)", '失敗したタスク 1件', '_todayShowFailed()', '記事作成の失敗'])
-    if (!h.includes(s)) throw new Error(`missing ${s}`);
-  if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 3) throw new Error('one main button per row (P2)');
+run('_todayTandemHtml', () => {
+  const h = api._todayTandemHtml();
+  for (const x of ['https://lucasmasuno.github.io/tandem/?board=hachi', 'target="_blank"', 'rel="noopener"', '判断待ちは Tandem で確認', 'Tandem を開く ›', 'dg-dot is-off'])
+    if (!h.includes(x)) throw new Error(`missing ${x}`);
+  if (/\d+件/.test(h)) throw new Error('the pill counts nothing (D3)');
+  return h;
+});
+{
+  const now = Date.parse('2026-12-22T00:00:00Z'); // 09:00 JST
+  const at = (h) => new Date(now + h * 3600e3).toISOString();
+  const cp = { pipelines: [
+    { id: 'p1', title: '記事', jobs: [{ type: 'article_ideas', enabled: true, nextRunAt: at(3) }, { type: 'x', label: '無効', enabled: false, nextRunAt: at(1) }] },
+    { id: 'p2', title: '計測', jobs: [{ type: 'note_stats', enabled: true, nextRunAt: at(0.5) }, { type: 'cost_report', enabled: true, nextRunAt: at(20) }, { type: 'old', enabled: true, nextRunAt: at(-2) }, { type: 'none', enabled: true }] },
+  ] };
+  run('_todayUpcomingHtml sorted', () => {
+    const h = api._todayUpcomingHtml(cp, now);
+    if (h.includes('無効')) throw new Error('disabled job listed');
+    if (h.includes('old') || h.includes('none')) throw new Error('past or unscheduled job listed');
+    const i1 = h.indexOf('09:30'), i2 = h.indexOf('12:00'), i3 = h.indexOf('12/23 05:00');
+    if (!(i1 >= 0 && i1 < i2 && i2 < i3)) throw new Error('jobs must be soonest first, JST, date when not today');
+    for (const x of ['note反応の集計', '記事案を出す', '今日 2件', 'today-up-chip']) if (!h.includes(x)) throw new Error(`missing ${x}`);
+    return h;
+  });
+  run('_todayUpcomingHtml limit', () => {
+    const h = api._todayUpcomingHtml(cp, now, 1);
+    if ((h.match(/today-up-row/g) || []).length !== 1) throw new Error('limit not applied');
+    return h;
+  });
+  run('_todayUpcomingHtml before load', () => { if (api._todayUpcomingHtml(null, now) !== '') throw new Error('nothing before load'); return 'ok'; });
+  run('_todayUpcomingHtml none', () => { const h = api._todayUpcomingHtml({ pipelines: [] }, now); if (!h.includes('予定されたジョブはありません')) throw new Error('empty line missing'); return h; });
+}
+run('_todayRecentHtml all clear', () => {
+  const h = api._todayRecentHtml([], 0);
+  if (!h.includes('最近の失敗はありません') || !h.includes('dg-dot is-ok')) throw new Error('all-clear line missing');
+  return h;
+});
+run('_todayRecentHtml before load', () => api._todayRecentHtml(null, 0));
+run('_todayRecentHtml failures + inbox', () => {
+  const f = [1, 2, 3, 4].map((i) => T({ id: `t${i}`, status: 'failed', goal: `失敗${i}`, error: '時間切れ\nstack', updatedAt: `2026-12-2${i}T00:00:00Z` }));
+  const h = api._todayRecentHtml(f, 2);
+  for (const x of ['受信箱の未対応 2件', '_todayOpenLog()', "openTaskDetail('t4')", '時間切れ', 'ほかに失敗 1件', '_todayShowFailed()']) if (!h.includes(x)) throw new Error(`missing ${x}`);
+  if (h.includes('stack')) throw new Error('only the first error line');
+  if (h.indexOf('失敗4') > h.indexOf('失敗3')) throw new Error('newest failure first');
+  if (h.includes('失敗1<')) throw new Error('limit not applied');
   return h;
 });
 run('_taskCard failed', () => {
@@ -888,7 +926,7 @@ let _cpRunNowFlowTest = null;
     if (!cpBody.innerHTML.includes('停止中') || !cpBody.innerHTML.includes('>再開</button>')) {
       throw new Error('after pause card must show 停止中 and 再開');
     }
-    if (!todayHealth.innerHTML.includes('note 記事 · 停止中')) {
+    if (!todayHealth.innerHTML.includes('異常あり：note 記事が停止中')) {
       throw new Error('today health card should reflect paused pipeline');
     }
 
@@ -1065,18 +1103,19 @@ let _cpRunNowFlowTest = null;
   run('_wsRender firestore time',   () => has(ws._wsRender(d({ workstations: [{ ...mac, lastSeenAt: { _seconds: (now - 30_000) / 1000, _nanoseconds: 0 } }] }), me, now), 'オンライン'));
   run('_wsRender offline > 2m',     () => has(ws._wsRender(d({ workstations: [{ ...mac, lastSeenAt: iso(5 * 60_000) }] }), me, now), 'オフライン', '5分前'));
   run('_wsRender never seen',       () => has(ws._wsRender(d({ workstations: [{ ...mac, status: 'offline', lastSeenAt: null, version: null }] }), me, now), 'オフライン'));
-  // 今日's health card (P1): broken pipelines first, then the Mac in one row; healthy is one line.
+  // 今日's status head (案B): one line on what is broken, then the fine count and the Mac.
   const pipe = (id, o) => ({ id, enabled: true, errorRate7d: { failed: 0, total: 5, rate: 0 }, lastRun: { status: 'completed', at: iso(3_600_000) }, ...o });
   run('_todayHealthHtml empty',      () => { if (ws._todayHealthHtml(null, null, me, now) !== '') throw new Error('no data must render nothing'); return 'ok'; });
   run('_todayHealthHtml all fine',   () => {
-    const h = has(ws._todayHealthHtml({ pipelines: [pipe('note-publishing'), pipe('x-affiliate')] }, { forbidden: true }, me, now), 'パイプライン 2件すべて正常', '運用 ›');
+    const h = has(ws._todayHealthHtml({ pipelines: [pipe('note-publishing'), pipe('x-affiliate')] }, { forbidden: true }, me, now), 'すべて正常', 'パイプライン 2件', '運用 ›', "navTo('overview',true)");
     if (h.includes('依頼権限') || h.includes('不明')) throw new Error('403 must leave the Mac out quietly (P5)');
     return h;
   });
   run('_todayHealthHtml broken + paused Mac', () => {
     const h = has(ws._todayHealthHtml({ pipelines: [pipe('note-publishing', { lastRun: { status: 'failed', at: iso(7_200_000) } }), pipe('x-affiliate', { enabled: false }), pipe('core-chat')] },
-      d({ paused: true }), me, now), 'note 記事 · 要確認', 'X 自動投稿 · 停止中', '他のパイプライン 1件は正常', 'mac-main · 一時停止中', '再開', '_wsOpen()');
+      d({ paused: true }), me, now), '異常あり：note 記事が失敗（ほか1件）', '他1パイプライン正常', 'Mac 一時停止中', 'dg-dot is-bad');
     if (h.includes('すべて正常')) throw new Error('all-fine line shown next to broken pipelines');
+    if (h.includes('ws-btn')) throw new Error('Mac controls belong on 運用, not the 今日 head');
     return h;
   });
   run('_todayHealthHtml no Mac',     () => {

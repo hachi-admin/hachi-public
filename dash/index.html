@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=187">
-<link rel="stylesheet" href="dashboard.css?v=187">
-<link rel="stylesheet" href="../shared/glass.css?v=187">
+<link rel="stylesheet" href="../shared/neu.css?v=188">
+<link rel="stylesheet" href="dashboard.css?v=188">
+<link rel="stylesheet" href="../shared/glass.css?v=188">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -116,11 +116,11 @@
 
   </section>
 
-  <!-- ── TASKS ─────────────────────────────────── -->
-  <section class="page" id="page-calendar" data-dest="today">
+  <!-- ── 予定 (運用 › 予定; D4: kept, moved out of 今日) ─── -->
+  <section class="page" id="page-calendar" data-dest="ops">
     <div class="page-hd">
       <div>
-        <div class="page-title">カレンダー</div>
+        <div class="page-title">予定</div>
       </div>
     </div>
     <div class="cal-nav" id="cal-nav"></div>
@@ -128,51 +128,46 @@
     <div id="cal-body"></div>
   </section>
 
+  <!-- ── 今日 › ホーム (案B: one calm card, then what runs next, then the latest log) ── -->
   <section class="page active" id="page-tasks" data-dest="today">
-    <div class="page-hd">
-      <div>
-        <div class="page-title">タスク</div>
-      </div>
-    </div>
+    <!-- D3: decisions live in Tandem; this pill only links there and counts nothing. -->
+    <div id="today-tandem"></div>
 
-    <!-- P1: the answer first. Needs-me, then broken pipelines and the Mac, then the numbers. -->
-    <div id="today-summary">
-      <div id="today-needs"></div>
+    <section class="dg-sum-card today-card" aria-label="今日の状態">
       <div id="today-health"></div>
-    </div>
+      <div id="today-stats"></div>
+    </section>
 
-    <!-- Frosted glass stats strip (tap opens 分析) -->
-    <div id="today-stats" class="today-stats-wrap"></div>
+    <div id="today-upcoming"></div>
 
-    <div class="section-hd today-tasks-hd">今日のタスク</div>
-    <div class="filter-bar" style="margin-bottom:10px">
-      <button class="qcat active" data-status="all" onclick="setTaskFilter(this,'all')" data-i18n="all">すべて</button>
-      <button class="qcat" data-status="active" onclick="setTaskFilter(this,'active')">進行中</button>
-      <button class="qcat" data-status="failed" onclick="setTaskFilter(this,'failed')" data-i18n="failed">失敗</button>
-    </div>
+    <div class="today-hd"><span>直近の記録</span><button type="button" class="ws-more" onclick="navTo('analytics',true)">分析 ›</button></div>
+    <div id="today-recent"></div>
 
-    <div id="task-feed" class="feed-box"></div>
-  </section>
-
-  <!-- ── INBOX ──────────────────────────────────── -->
-  <section class="page" id="page-inbox" data-dest="today">
-    <div class="page-hd">
-      <div class="page-title">受信箱</div>
+    <!-- The old 受信箱 page, folded. It opens by itself while something waits for a manual fix. -->
+    <details id="today-log" class="today-fold">
+      <summary>受信箱とファクトチェック<span id="today-log-n" class="today-fold-n"></span></summary>
       <div class="page-sub" data-i18n="inbox-sub">自動では実行できず、手元での対応に回されたもの</div>
-    </div>
+      <div class="tab-bar">
+        <button class="tab-btn active" data-itab="pending" onclick="setITab(this,'pending')" data-i18n="inbox-pending">未対応</button>
+        <button class="tab-btn" data-itab="done" onclick="setITab(this,'done')" data-i18n="inbox-done">対応済み</button>
+        <button class="tab-btn" data-itab="ignored" onclick="setITab(this,'ignored')" data-i18n="ignored">無視</button>
+      </div>
+      <div class="tab-content">
+        <div id="inbox-list"></div>
+      </div>
+      <div class="section-hd" data-i18n="fact-checks">ファクトチェック</div>
+      <div id="factcheck-list"></div>
+    </details>
 
-    <div class="tab-bar">
-      <button class="tab-btn active" data-itab="pending" onclick="setITab(this,'pending')" data-i18n="inbox-pending">未対応</button>
-      <button class="tab-btn" data-itab="done" onclick="setITab(this,'done')" data-i18n="inbox-done">対応済み</button>
-      <button class="tab-btn" data-itab="ignored" onclick="setITab(this,'ignored')" data-i18n="ignored">無視</button>
-    </div>
-    <div class="tab-content">
-      <div id="inbox-list"></div>
-    </div>
-
-    <!-- Fact checks -->
-    <div class="section-hd" style="margin-top:24px" data-i18n="fact-checks">ファクトチェック</div>
-    <div id="factcheck-list"></div>
+    <details id="today-all" class="today-fold">
+      <summary>すべてのタスク</summary>
+      <div class="filter-bar" style="margin-bottom:10px">
+        <button class="qcat active" data-status="all" onclick="setTaskFilter(this,'all')" data-i18n="all">すべて</button>
+        <button class="qcat" data-status="active" onclick="setTaskFilter(this,'active')">進行中</button>
+        <button class="qcat" data-status="failed" onclick="setTaskFilter(this,'failed')" data-i18n="failed">失敗</button>
+      </div>
+      <div id="task-feed" class="feed-box"></div>
+    </details>
   </section>
 
   <!-- ── DOCS ───────────────────────────────────── -->
@@ -1151,15 +1146,15 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=187"></script>
-<script src="x-affiliate.js?v=187"></script>
+<script src="../shared/ui.js?v=188"></script>
+<script src="x-affiliate.js?v=188"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=187"></script>
-<script src="control-plane.js?v=187"></script>
-<script src="held.js?v=187"></script>
-<script src="note-batches.js?v=187"></script>
-<script src="dev-board.js?v=187"></script>
-<script src="app.js?v=187"></script>
-<script src="office.js?v=187"></script>
+<script src="budget.js?v=188"></script>
+<script src="control-plane.js?v=188"></script>
+<script src="held.js?v=188"></script>
+<script src="note-batches.js?v=188"></script>
+<script src="dev-board.js?v=188"></script>
+<script src="app.js?v=188"></script>
+<script src="office.js?v=188"></script>
 </body>
 </html>

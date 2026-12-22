@@ -476,38 +476,38 @@ function _wsPrimary(m, ui) {
   return `<button type="button" class="ws-btn is-pri" onclick="_wsOpen('run')"${dis}>実行</button>`;
 }
 
-/* 今日's second card: is anything broken? Only failed or stopped pipelines get a row; when none
-   are, one green line says so. Then the Mac in one row with the same main action as on 運用.
-   No pipeline data yet, a 403 or no Mac registered: that part is left out, never shown as an error. */
+/* 今日's status head (案B), the top of one card whose bottom is the three numbers: one line saying
+   whether a pipeline is broken or stopped, and under it how many are fine and how the Mac is. The
+   Mac's controls stay on 運用. No pipeline data yet, a 403 or no Mac registered: that part is
+   left out, never shown as an error. */
 function _todayHealthHtml(cpData, wsData, ui = {}, now = Date.now()) {
-  const row = (tone, title, sub, foot) => `<article class="dg-sum-row is-${tone}">
-      <div class="dg-card-main"><div class="dg-card-title"><span class="dg-dot is-${tone}" aria-hidden="true"></span><span class="feed-text">${title}</span></div>
-        ${sub ? `<div class="dg-card-sub" title="${esc(sub)}">${esc(sub)}</div>` : ''}</div>
-      <div class="dg-card-foot">${foot}</div></article>`;
-  const ops = '<button type="button" class="ws-more" onclick="navTo(\'overview\',true)">運用 ›</button>';
-  const rows = [];
   const list = cpData?.pipelines ?? [];
+  const broken = list.map((p) => [p, _cpState(p)]).filter(([, [tone]]) => tone === 'bad' || tone === 'off');
+  const nameOf = (p) => (_CP_NAMES[p.id] ?? [p.title || p.id])[0];
+  let tone = '', title = '';
+  if (broken.length) {
+    const [[p, [t, label]]] = broken;
+    tone = broken.some(([, [x]]) => x === 'bad') ? 'bad' : t;
+    const verb = label === '要確認' ? 'が失敗' : `が${label}`;
+    title = `異常あり：${esc(nameOf(p))}${verb}${broken.length > 1 ? `（ほか${broken.length - 1}件）` : ''}`;
+  } else if (list.length) {
+    tone = 'ok';
+    title = 'すべて正常';
+  }
+  const sub = [];
   if (list.length) {
-    const broken = list.map((p) => [p, _cpState(p)]).filter(([, [tone]]) => tone === 'bad' || tone === 'off');
-    for (const [p, [tone, label]] of broken) {
-      const [name] = _CP_NAMES[p.id] ?? [p.title || p.id];
-      const last = p.lastRun ? `最終実行 ${_cpAgo(p.lastRun.at, now)} · ${_CP_STATUS[p.lastRun.status] ?? '—'}` : '';
-      rows.push(row(tone === 'bad' ? 'bad' : 'off', `${esc(name)} · ${label}`, last,
-        '<button type="button" class="ws-btn is-pri" onclick="navTo(\'overview\',true)">見る</button>'));
-    }
     const fine = list.length - broken.length;
-    if (!broken.length) rows.push(row('ok', `パイプライン ${list.length}件すべて正常`, '', ops));
-    else if (fine) rows.push(`<div class="dg-sum-foot">他のパイプライン ${fine}件は正常 · ${ops}</div>`);
+    sub.push(broken.length ? `他${fine}パイプライン正常` : `パイプライン ${list.length}件`);
   }
   if (wsData && !wsData.forbidden) {
     const m = _wsMeta(wsData, ui, now);
-    if (m.ws) {
-      const line = _wsLine(m, now);
-      rows.push(row(m.tone === 'warn' ? 'warn' : m.tone, `${esc(m.ws.name || m.ws.id)} · ${m.label}`, line.text,
-        `${_wsPrimary(m, ui)}<button type="button" class="ws-more" onclick="_wsOpen()">詳細 ›</button>`));
-    }
+    if (m.ws) sub.push(`<span class="dg-dot is-${m.tone}" aria-hidden="true"></span>Mac ${esc(m.label)}`);
   }
-  return rows.length ? `<section class="dg-sum-card" aria-label="パイプラインとMac">${rows.join('')}</section>` : '';
+  if (!title && !sub.length) return '';
+  return `<button type="button" class="dg-sum-row today-health is-${tone || 'off'}" onclick="navTo('overview',true)" aria-label="運用を開く">
+      <span class="dg-card-main">${title ? `<span class="dg-card-title"><span class="dg-dot is-${tone}" aria-hidden="true"></span><span class="feed-text">${title}</span></span>` : ''}
+        ${sub.length ? `<span class="dg-card-sub today-health-sub">${sub.join(' · ')}</span>` : ''}</span>
+      <span class="today-rec-go">運用 ›</span></button>`;
 }
 
 /* data: the GET /api/workstations body, or { forbidden: true } after a 403.
