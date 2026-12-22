@@ -1,5 +1,5 @@
 /* Bumped with every change to a cached asset — see scripts/check-asset-version.js. */
-const DASH_BUILD = '188';
+const DASH_BUILD = '189';
 
 /* ═══════════════════════════════════════════════════════════
    app.js — hachi Dashboard (static GitHub Pages edition)
@@ -522,7 +522,6 @@ function _initPage(pageId) {
   // only fires when a nav button is clicked.
   if (pageId === 'settings') { _renderSettingsOverview(); _loadContextSettings(); _loadAccessUsers(); _renderSettingsLocation(); }
   if (pageId === 'channels') { _initChannelsPage(); _loadContextSettings(); _renderChannelCtxList(); }
-  if (pageId === 'repos') _initReposPage();
 }
 
 document.querySelectorAll('.nav-pill[data-dest]').forEach(p => p.addEventListener('click', () => navTo(p.dataset.dest)));
@@ -1160,11 +1159,6 @@ function _renderCostStrip() {
   const dayCost = COST_BY_DAY[today] || 0;
   const el = document.getElementById('day-cost-label');
   if (el) el.textContent = dayCost > 0 ? `Today: $${dayCost.toFixed(4)}` : '';
-
-  const sel = document.getElementById('intensity-select');
-  const selS = document.getElementById('intensity-select-s');
-  if (sel) sel.value = INTENSITY_MODE;
-  if (selS) selS.value = INTENSITY_MODE;
 
   const fb = document.getElementById('flash-global-btn');
   const fbS = document.getElementById('flash-global-btn-s');
@@ -7948,13 +7942,14 @@ async function _setAgentModel(agentId, model, selectEl) {
 function _renderSettingsOverview() {
   const el = document.getElementById('settings-summary');
   if (el) {
-    // Same keys and words as the 一般 select (conservative / balanced / aggressive).
+    // The intensity switch is gone from Dash, but hachi-core still reads the stored value, so a
+    // non-default one stays visible here (read-only) instead of acting silently.
     const INTENSITY_LABEL = { conservative: '控えめ', balanced: '標準', aggressive: '積極的' };
     const lines = [
       ['記事の言語', PROJECT_LANG === 'JP' ? '日本語' : '英語',
         'ニュース・Wiki・要約の出力言語です。'],
-      ['動作の強度', INTENSITY_LABEL[INTENSITY_MODE] || INTENSITY_MODE,
-        'レビューの厳しさと、承認をどれだけ求めるかが変わります。'],
+      ...(INTENSITY_MODE && INTENSITY_MODE !== 'balanced' ? [['動作の強度', INTENSITY_LABEL[INTENSITY_MODE] || INTENSITY_MODE,
+        'Dash からは変えられません。標準以外の値が保存されています。']] : []),
       ['モデル', FORCE_FLASH ? '全エージェントで Flash（節約モード）' : 'エージェントごとの既定モデル',
         FORCE_FLASH ? '安く速くなりますが、生成物の質は下がります。' : ''],
       ['AI プロバイダー', ACTIVE_PROVIDER || 'gemini', ''],
@@ -8392,27 +8387,6 @@ async function setActiveProvider(value) {
   }).catch(()=>{});
 }
 
-async function saveProviderKey() {
-  const key = document.getElementById('provider-key-input')?.value.trim();
-  if (!key) { showToast('APIキーを貼り付けてください。', 'warn'); return; }
-  const btn = document.querySelector('[onclick="saveProviderKey()"]');
-  const statusEl = document.getElementById('provider-key-status');
-  if (btn) { btn.disabled = true; btn.textContent = '…'; }
-  try {
-    const res = await fetch(apiUrl('/api/project/provider'), {
-      method:'POST', headers:{..._authHeaders(),'Content-Type':'application/json'},
-      body: JSON.stringify({ activeProvider: ACTIVE_PROVIDER, apiKey: key })
-    });
-    if (!res.ok) throw new Error(res.status);
-    document.getElementById('provider-key-input').value = '';
-    if (statusEl) statusEl.textContent = `✓ ${ACTIVE_PROVIDER} のキーを保存しました。環境変数を上書きする場合は Cloud Run を再起動してください。`;
-    if (btn) { btn.textContent = '✓'; setTimeout(() => { btn.textContent = '保存'; btn.disabled = false; }, 2000); }
-  } catch (e) {
-    if (statusEl) statusEl.textContent = `Failed: ${e.message}`;
-    if (btn) { btn.textContent = 'ERR'; setTimeout(() => { btn.textContent = 'Save'; btn.disabled = false; }, 2000); }
-  }
-}
-
 /* ═══════════════════════════════════════════════════════════
    DISCORD CHANNEL MANAGEMENT
 ══════════════════════════════════════════════════════════════ */
@@ -8657,18 +8631,6 @@ async function toggleAgentFlash(agentId, btn) {
   loadDashboard();
 }
 
-async function setIntensity(value) {
-  if (!value || value === INTENSITY_MODE) return;
-  const sel = document.getElementById('intensity-select');
-  const selS = document.getElementById('intensity-select-s');
-  if (sel) sel.value = value; if (selS) selS.value = value;
-  await fetch(apiUrl('/api/project/intensity'), {
-    method:'POST', headers:{..._authHeaders(),'Content-Type':'application/json'},
-    body: JSON.stringify({ intensityMode: value })
-  }).catch(()=>{});
-  INTENSITY_MODE = value;
-}
-
 /* ═══════════════════════════════════════════════════════════
    PROJECT LANGUAGE + I18N
 ══════════════════════════════════════════════════════════════ */
@@ -8689,7 +8651,6 @@ const _I18N = {
     'ignored':           '無視',
     // section headers (overview)
     'channels':          'チャンネル',
-    'intensity':         '強度',
     'queue':             'キュー',
     'fact-checks':       'ファクトチェック',
     // placeholders
@@ -8825,7 +8786,6 @@ const _I18N = {
     'failed':            'Failed',
     'ignored':           'Ignored',
     'channels':          'Channels',
-    'intensity':         'Intensity',
     'queue':             'Queue',
     'fact-checks':       'Fact Checks',
     'search-agents':     'Search agents…',
@@ -10942,151 +10902,6 @@ async function saveContextSettings() {
     setTimeout(() => { if (statusEl) statusEl.textContent = ''; }, 2500);
   } catch (e) {
     if (statusEl) statusEl.textContent = 'Error: ' + e.message;
-  }
-}
-
-/* ═══════════════════════════════════════════════════════════
-   REPOS PAGE
-══════════════════════════════════════════════════════════════ */
-let _repoSearchTimer = null;
-let _reposInited = false;
-
-const PINNED_REPOS = [
-  { fullName:'hachi-admin/hachi-core',  label:'hachi-core',    desc:'Framework upstream — fork base for no-gem', url:'https://github.com/hachi-admin/hachi-core' },
-  { fullName:'hachi-admin/no-gem-dash', label:'no-gem-dash',   desc:'This dashboard (GitHub Pages SPA)', url:'https://github.com/hachi-admin/no-gem-dash' },
-  { fullName:'hachi-admin/hachi-wiki',    label:'obsidian',      desc:'Knowledge management wiki repo', url:'https://github.com/hachi-admin/hachi-wiki' },
-  { fullName:'hachi-admin/hachi-public-1', label:'hachi-public-1', desc:'Second brain knowledge base', url:'https://github.com/hachi-admin/hachi-public-1' },
-];
-
-function _renderPinnedRepos() {
-  const el = document.getElementById('pinned-repos');
-  if (!el) return;
-  el.innerHTML = `<div class="repo-pins">
-    ${PINNED_REPOS.map(r => `
-      <a class="repo-pin" href="${esc(r.url)}" target="_blank" rel="noopener">
-        <div class="repo-pin-name">${esc(r.label)}</div>
-        <div class="repo-pin-desc">${esc(r.desc)}</div>
-        <div class="repo-pin-full">${esc(r.fullName)}</div>
-      </a>`).join('')}
-  </div>`;
-}
-
-function _initReposPage() {
-  _renderPinnedRepos();
-  if (!_reposInited) { _reposInited = true; _loadRepos(); }
-}
-
-function _debouncedRepoSearch() {
-  clearTimeout(_repoSearchTimer);
-  _repoSearchTimer = setTimeout(_loadRepos, 400);
-}
-
-async function _loadRepos() {
-  const q = document.getElementById('repo-search')?.value.trim() || '';
-  const listEl = document.getElementById('repo-list'); if (!listEl) return;
-  listEl.innerHTML = '<div style="font-size:11px;color:var(--m);padding:12px">読み込み中…</div>';
-
-  try {
-    const res = await fetch(apiUrl(`/api/github/repos${q ? '?q=' + encodeURIComponent(q) : ''}`), { headers: _authHeaders() });
-    if (res.status === 401) { _handleUnauthorized(); return; }
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      const hint = res.status === 500
-        ? ' — Check that GITHUB_ACCESS_TOKEN is set in GCP Secret Manager with repo + read:org scopes.'
-        : '';
-      listEl.innerHTML = `<div style="font-size:11px;color:var(--error);padding:12px">Error: ${esc(err.error || res.status)}${esc(hint)}</div>`;
-      return;
-    }
-    const data = await res.json();
-    const repos = data.repos || [];
-    if (!repos.length) {
-      listEl.innerHTML = `<div style="font-size:11px;color:var(--m);padding:12px">${(_I18N[PROJECT_LANG]||_I18N.JP)['empty-repos']}</div>`;
-      return;
-    }
-    listEl.innerHTML = repos.map(_repoRow).join('');
-  } catch (e) {
-    listEl.innerHTML = `<div style="font-size:11px;color:var(--error);padding:12px">Error: ${esc(e.message)}</div>`;
-  }
-}
-
-function _repoRow(repo) {
-  const age = relTime(repo.pushedAt || repo.updatedAt);
-  const lang = repo.language ? `<span class="src-tag">${esc(repo.language)}</span>` : '';
-  const priv = `<span class="src-tag">${repo.private ? 'private' : 'public'}</span>`;
-  const arch = repo.archived ? '<span class="src-tag is-quiet">archived</span>' : '';
-  return `<div class="src-row repo-row${repo.archived ? ' off' : ''}">
-    <div class="src-body">
-      <div class="src-name"><a href="${esc(repo.url)}" target="_blank" rel="noopener">${esc(repo.fullName)}</a>${priv}${arch}${lang}</div>
-      ${repo.description ? `<div class="src-meta">${esc(repo.description)}</div>` : ''}
-      <div class="src-meta">
-        ${repo.stars > 0 ? `スター ${repo.stars}  ·  ` : ''}
-        ${repo.forks > 0 ? `フォーク ${repo.forks}  ·  ` : ''}
-        ${esc(repo.defaultBranch)}  ·  ${age}
-      </div>
-    </div>
-    <button class="ws-btn" onclick="_viewCollaborators('${esc(repo.fullName)}')">Collab</button>
-  </div>`;
-}
-
-async function _viewCollaborators(fullName) {
-  const [owner, repo] = fullName.split('/');
-  document.getElementById('detail-content').innerHTML = `<div class="p-title">コラボレーター — ${esc(fullName)}</div><div style="padding:12px;color:var(--m);font-size:11px">読み込み中…</div>`;
-  document.getElementById('detail-overlay').classList.add('open');
-  try {
-    const res = await fetch(apiUrl(`/api/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/collaborators`), { headers: _authHeaders() });
-    const data = await res.json();
-    if (data.limited) {
-      document.getElementById('detail-content').innerHTML = `<div class="p-title">コラボレーター — ${esc(fullName)}</div><div style="padding:12px;color:var(--m);font-size:11px">コラボレーターの参照にはOrganizationの管理者権限が必要です。</div>`;
-      return;
-    }
-    const collabs = data.collaborators || [];
-    document.getElementById('detail-content').innerHTML = `
-      <div class="p-title">コラボレーター — ${esc(fullName)}</div>
-      <div style="margin-top:12px">
-        ${collabs.length ? collabs.map(u => `
-          <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--div)">
-            <img src="${esc(u.avatarUrl)}" width="24" height="24" style="border-radius:50%">
-            <div style="flex:1">
-              <a href="${esc(u.url)}" target="_blank" rel="noopener" style="color:var(--acc);font-size:12px">${esc(u.login)}</a>
-            </div>
-            <span style="font-size:10px;color:var(--m)">${esc(u.role || 'write')}</span>
-          </div>`).join('') : '<div style="color:var(--m);font-size:11px">コラボレーターが見つかりません。</div>'}
-      </div>`;
-  } catch (e) {
-    document.getElementById('detail-content').innerHTML = `<div class="p-title">Error</div><div style="color:var(--error);font-size:11px;padding:12px">${esc(e.message)}</div>`;
-  }
-}
-
-async function createRepo() {
-  const name = document.getElementById('new-repo-name')?.value.trim();
-  const desc = document.getElementById('new-repo-desc')?.value.trim() || '';
-  const isPrivate = document.getElementById('new-repo-private')?.checked ?? true;
-  const autoInit = document.getElementById('new-repo-init')?.checked ?? true;
-  const statusEl = document.getElementById('create-repo-status');
-  const btn = document.getElementById('create-repo-btn');
-
-  if (!name) { showToast('Repository name is required.', 'warn'); return; }
-  if (btn) { btn.disabled = true; btn.textContent = 'Creating…'; }
-  if (statusEl) statusEl.textContent = '';
-
-  try {
-    const res = await fetch(apiUrl('/api/github/repos'), {
-      method:'POST', headers:{..._authHeaders(),'Content-Type':'application/json'},
-      body: JSON.stringify({ name, description: desc, private: isPrivate, autoInit })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      if (statusEl) statusEl.textContent = 'Error: ' + (data.error || res.status);
-      return;
-    }
-    if (statusEl) statusEl.textContent = `✓ Created: ${data.repo.fullName}`;
-    document.getElementById('new-repo-name').value = '';
-    document.getElementById('new-repo-desc').value = '';
-    _loadRepos(); // refresh list
-  } catch (e) {
-    if (statusEl) statusEl.textContent = 'Error: ' + e.message;
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Create repository'; }
   }
 }
 
