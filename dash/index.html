@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=194">
-<link rel="stylesheet" href="dashboard.css?v=194">
-<link rel="stylesheet" href="../shared/glass.css?v=194">
+<link rel="stylesheet" href="../shared/neu.css?v=195">
+<link rel="stylesheet" href="dashboard.css?v=195">
+<link rel="stylesheet" href="../shared/glass.css?v=195">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -744,6 +744,16 @@
             </div>
             <div id="access-status" style="font-size:10px;color:var(--m);margin-top:6px"></div>
           </div>
+          <div class="section-hd" style="margin-top:24px">アシスタントの鍵</div>
+          <div class="qs-card" id="assistant-card">
+            <div style="font-size:11px;color:var(--m);margin-bottom:10px">アシスタントは Dash を編集できますが、費用のかかる生成と、使える人の追加はできません。変更はすべて下に残ります。鍵は90日で切れ、いつでも取り消せます。</div>
+            <div id="assistant-waiting" style="display:flex;flex-direction:column;gap:6px"></div>
+            <div id="assistant-keys" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
+            <details style="margin-top:10px"><summary style="font-size:11px;color:var(--m)">最近の変更</summary>
+              <div id="assistant-changes" style="font-size:10px;color:var(--m);margin-top:6px;display:flex;flex-direction:column;gap:3px"></div>
+            </details>
+            <div id="assistant-status" style="font-size:10px;color:var(--m);margin-top:6px"></div>
+          </div>
           <div class="section-hd" style="margin-top:24px">管理操作</div>
           <p class="admin-hint">すべての変更はページ読み込み時に設定された API URL を経由します。</p>
           <button class="save-btn" onclick="resetDashLayout()">&#8635; ダッシュボードレイアウトをリセット</button>
@@ -867,13 +877,13 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=194"></script>
-<script src="x-affiliate.js?v=194"></script>
+<script src="../shared/ui.js?v=195"></script>
+<script src="x-affiliate.js?v=195"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=194"></script>
-<script src="control-plane.js?v=194"></script>
-<script src="held.js?v=194"></script>
-<script src="note-batches.js?v=194"></script>
-<script src="app.js?v=194"></script>
+<script src="budget.js?v=195"></script>
+<script src="control-plane.js?v=195"></script>
+<script src="held.js?v=195"></script>
+<script src="note-batches.js?v=195"></script>
+<script src="app.js?v=195"></script>
 </body>
 </html>
