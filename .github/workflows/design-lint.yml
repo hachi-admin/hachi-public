@@ -43,3 +43,7 @@ jobs:
       # runs the render functions against those cases.
       - name: Render smoke test
         run: npm run smoke
+
+      # Hachi Studio's API client and site state helpers (studio/*.test.mjs).
+      - name: Studio unit tests
+        run: npm test

@@ -42,6 +42,20 @@ export default [
     },
   },
   {
+    // studio/ is ES modules (loaded with type="module"); its tests run under node --test
+    files: ['studio/*.js', 'studio/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: 'module',
+      globals: { window: 'readonly', globalThis: 'readonly', URL: 'readonly', URLSearchParams: 'readonly' },
+    },
+    linterOptions: { reportUnusedDisableDirectives: true },
+    rules: {
+      'no-undef': 'error',
+      'no-unused-vars': ['warn', { args: 'none', varsIgnorePattern: '^_' }],
+    },
+  },
+  {
     // scripts/ are ESM and run under node
     files: ['scripts/*.js'],
     languageOptions: { sourceType: 'module', globals: { process: 'readonly', console: 'readonly' } },
