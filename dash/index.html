@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=191">
-<link rel="stylesheet" href="dashboard.css?v=191">
-<link rel="stylesheet" href="../shared/glass.css?v=191">
+<link rel="stylesheet" href="../shared/neu.css?v=192">
+<link rel="stylesheet" href="dashboard.css?v=192">
+<link rel="stylesheet" href="../shared/glass.css?v=192">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -620,7 +620,6 @@
         <button class="settings-nav-btn" onclick="setSettingsSection(this,'general')">一般</button>
         <button class="settings-nav-btn" onclick="setSettingsSection(this,'providers')">AI プロバイダー</button>
         <button class="settings-nav-btn" onclick="setSettingsSection(this,'models')">モデル</button>
-        <button class="settings-nav-btn" onclick="setSettingsSection(this,'mail')">メール</button>
         <button class="settings-nav-btn" onclick="setSettingsSection(this,'admin')">管理</button>
       </nav>
 
@@ -741,142 +740,6 @@
           </div>
         </div>
 
-
-        <!-- MAIL ACCOUNTS -->
-        <div class="settings-section" id="ss-mail">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-            <div class="section-hd" style="margin-top:0;margin-bottom:0">Gmail アカウント</div>
-            <button class="save-btn" onclick="showAddMailAccountModal()" style="font-size:11px;padding:5px 12px">＋ 追加</button>
-          </div>
-          <div id="mail-accounts-list" style="display:flex;flex-direction:column;gap:10px">
-            <div style="font-size:11px;color:var(--m)">読み込み中…</div>
-          </div>
-          <div id="mail-accounts-status" style="font-size:10px;color:var(--m);margin-top:8px"></div>
-
-          <!-- Add account form (hidden by default) -->
-          <div id="mail-add-form" class="set-form" style="display:none;margin-top:16px;padding:14px;background:var(--bg2);border-radius:10px;border:1px solid var(--div)">
-            <div class="section-hd" style="margin-top:0;margin-bottom:10px;font-size:12px">新しいアカウントを追加</div>
-            <div class="qs-field">
-              <label class="form-label">メールアドレス</label>
-              <input class="form-input" id="add-mail-email" type="email" placeholder="you@gmail.com" autocomplete="off">
-            </div>
-            <div class="form-grid" style="margin-top:10px">
-              <div class="qs-field">
-                <label class="form-label">IMAP ホスト</label>
-                <input class="form-input" id="add-mail-host" type="text" value="imap.gmail.com" autocomplete="off">
-              </div>
-              <div class="qs-field">
-                <label class="form-label">IMAP ポート</label>
-                <input class="form-input" id="add-mail-port" type="number" value="993" style="width:80px">
-              </div>
-            </div>
-            <div class="form-grid" style="margin-top:10px">
-              <div class="qs-field">
-                <label class="form-label">SMTP ホスト</label>
-                <input class="form-input" id="add-mail-smtp-host" type="text" value="smtp.gmail.com" autocomplete="off">
-              </div>
-              <div class="qs-field">
-                <label class="form-label">SMTP ポート</label>
-                <input class="form-input" id="add-mail-smtp-port" type="number" value="587" style="width:80px">
-              </div>
-            </div>
-            <div class="form-grid" style="margin-top:10px">
-              <div class="qs-field">
-                <label class="form-label">スパムフォルダ</label>
-                <input class="form-input" id="add-mail-spam" type="text" value="Spam" style="width:110px">
-              </div>
-              <div class="qs-field">
-                <label class="form-label">チェック間隔 (h)</label>
-                <input class="form-input" id="add-mail-interval" type="number" min="1" max="24" value="4" style="width:70px">
-              </div>
-            </div>
-            <div class="qs-field" style="margin-top:10px">
-              <label class="form-label">稼働時間帯 UTC (開始〜終了)</label>
-              <div style="display:flex;gap:8px;align-items:center">
-                <input class="form-input" id="add-mail-start-utc" type="number" min="0" max="23" value="22" style="width:65px">
-                <span style="font-size:11px;color:var(--m)">〜</span>
-                <input class="form-input" id="add-mail-end-utc" type="number" min="0" max="23" value="13" style="width:65px">
-              </div>
-              <div style="font-size:10px;color:var(--m);margin-top:3px">22〜13 UTC = JST 7:00〜22:00</div>
-            </div>
-            <div style="display:flex;gap:8px;margin-top:14px">
-              <button class="save-btn" onclick="addMailAccount()">保存</button>
-              <button class="refresh-btn" onclick="hideAddMailAccountModal()">キャンセル</button>
-            </div>
-            <div id="mail-add-status" style="font-size:10px;color:var(--m);margin-top:6px"></div>
-          </div>
-
-          <!-- Rules per account (shown when an account is selected) -->
-          <div id="mail-rules-section" style="display:none;margin-top:20px">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-              <div class="section-hd" style="margin-top:0;margin-bottom:0">振り分けルール — <span id="mail-rules-account-label" style="font-weight:400;color:var(--m)"></span></div>
-              <button class="save-btn" onclick="showAddRuleForm()" style="font-size:11px;padding:4px 10px">＋ ルール追加</button>
-            </div>
-            <div id="mail-rules-list" style="display:flex;flex-direction:column;gap:6px">
-              <div style="font-size:11px;color:var(--m)">読み込み中…</div>
-            </div>
-            <!-- Add rule form -->
-            <div id="mail-rule-add-form" class="set-form" style="display:none;margin-top:12px;padding:12px;background:var(--bg2);border-radius:8px;border:1px solid var(--div)">
-              <div class="form-grid">
-                <div class="qs-field">
-                  <label class="form-label">フィールド</label>
-                  <select class="form-select" id="rule-field" style="width:auto;font-size:11px">
-                    <option value="from">差出人 (from)</option>
-                    <option value="subject">件名 (subject)</option>
-                    <option value="to">宛先 (to)</option>
-                  </select>
-                </div>
-                <div class="qs-field">
-                  <label class="form-label">マッチ方式</label>
-                  <select class="form-select" id="rule-match-type" style="width:auto;font-size:11px">
-                    <option value="contains">含む</option>
-                    <option value="regex">正規表現</option>
-                  </select>
-                </div>
-              </div>
-              <div class="qs-field" style="margin-top:8px">
-                <label class="form-label">パターン</label>
-                <input class="form-input" id="rule-pattern" type="text" placeholder="例: @amazon.co.jp" style="font-size:11px">
-              </div>
-              <div class="form-grid" style="margin-top:8px">
-                <div class="qs-field">
-                  <label class="form-label">フォルダ (省略可)</label>
-                  <input class="form-input" id="rule-folder" type="text" placeholder="例: [Hachi]/Shopping" style="font-size:11px">
-                </div>
-                <div class="qs-field">
-                  <label class="form-label">分類上書き (省略可)</label>
-                  <select class="form-select" id="rule-classification" style="width:auto;font-size:11px">
-                    <option value="">— 変更なし —</option>
-                    <option value="financial">financial</option>
-                    <option value="interesting">interesting</option>
-                    <option value="normal">normal</option>
-                    <option value="spam">spam</option>
-                    <option value="reply_needed">reply_needed</option>
-                  </select>
-                </div>
-              </div>
-              <div style="display:flex;gap:6px;margin-top:10px">
-                <button class="save-btn" style="font-size:11px" onclick="saveMailRule()">保存</button>
-                <button class="refresh-btn" style="font-size:11px" onclick="hideAddRuleForm()">キャンセル</button>
-              </div>
-              <div id="mail-rule-status" style="font-size:10px;color:var(--m);margin-top:4px"></div>
-            </div>
-          </div>
-
-          <!-- A one-time procedure, folded: it is not something to read every visit. -->
-          <details class="feed-fold" style="margin-top:24px">
-          <summary class="section-hd" style="display:flex">Gmail をつなぐ手順（初回だけ）</summary>
-          <div style="font-size:11px;color:var(--m);line-height:1.7">
-            <ol style="padding-left:16px;margin:6px 0">
-              <li>Gmail で IMAP を有効化: 設定 → すべての設定 → メール転送と POP/IMAP → IMAP を有効にする</li>
-              <li>GCP Console で OAuth2 デスクトップクライアントを作成し、クライアント ID / シークレットを <code>hachi-sec-017/018</code> に保存</li>
-              <li><code>node scripts/gmail-oauth-setup.js</code> をローカルで実行し、リフレッシュトークンを <code>hachi-sec-019</code> に保存</li>
-              <li>Cloud Run に <code>--update-secrets HACHI_SEC_017=hachi-sec-017:latest ...</code> を追加して再デプロイ</li>
-            </ol>
-            <div style="margin-top:6px">つながると、アカウントの OAuth の印が <span class="st-dot is-ok" aria-hidden="true"></span> に変わります。</div>
-          </div>
-          </details>
-        </div>
 
         <!-- ADMIN -->
         <div class="settings-section" id="ss-admin">
@@ -1078,15 +941,15 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=191"></script>
-<script src="x-affiliate.js?v=191"></script>
+<script src="../shared/ui.js?v=192"></script>
+<script src="x-affiliate.js?v=192"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=191"></script>
-<script src="control-plane.js?v=191"></script>
-<script src="held.js?v=191"></script>
-<script src="note-batches.js?v=191"></script>
-<script src="dev-board.js?v=191"></script>
-<script src="app.js?v=191"></script>
-<script src="office.js?v=191"></script>
+<script src="budget.js?v=192"></script>
+<script src="control-plane.js?v=192"></script>
+<script src="held.js?v=192"></script>
+<script src="note-batches.js?v=192"></script>
+<script src="dev-board.js?v=192"></script>
+<script src="app.js?v=192"></script>
+<script src="office.js?v=192"></script>
 </body>
 </html>

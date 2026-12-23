@@ -266,6 +266,24 @@ run('dash/index.html header user menu + today stats', () => {
   if (!html.includes('id="today-stats"')) throw new Error('missing #today-stats strip on page-tasks');
   return 'ok';
 });
+run('dash/index.html + app.js settings has no #ss-mail while keeping overview connections', () => {
+  const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
+  const nav = html.match(/id="settings-nav"[\s\S]*?<\/nav>/)?.[0] || '';
+  if (nav.includes("setSettingsSection(this,'mail')") || html.includes('id="ss-mail"')) {
+    throw new Error('#ss-mail settings section or nav button must be removed');
+  }
+  for (const sec of ['overview', 'general', 'providers', 'models', 'admin']) {
+    if (!nav.includes(`setSettingsSection(this,'${sec}')`)) throw new Error(`missing settings nav button: ${sec}`);
+    if (!html.includes(`id="ss-${sec}"`)) throw new Error(`missing settings section: ss-${sec}`);
+  }
+  for (const removed of ['_loadMailAccounts', '_renderMailAccountCard', 'showAddMailAccountModal', 'openMailRules', '_loadMailRules', 'saveMailRule', 'deleteMailRule']) {
+    if (src.includes(removed)) throw new Error(`unused mail settings UI symbol left in app.js: ${removed}`);
+  }
+  if (!html.includes('id="settings-connections"') || !src.includes("apiUrl('/api/mail/accounts')")) {
+    throw new Error('settings overview connection check must remain intact');
+  }
+  return 'ok';
+});
 run('_routineGrid empty',      () => api._routineGrid([]));
 run('_routineGrid mixed',      () => api._routineGrid([T(), T({type:'log_monitor'}), T({type:'note_stats'}), T({type:'weird_unlabelled'})]));
 run('_renderFactChecks none',  () => { sandbox.window._factChecks = []; return api._renderFactChecks(), store.last; });
