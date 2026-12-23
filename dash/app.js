@@ -522,7 +522,7 @@ function _initPage(pageId) {
   if (pageId === 'dev') _loadDevBoard();             // dash/dev-board.js
   // 概要 is the section the page opens on, so it has to be populated here too — setSettingsSection
   // only fires when a nav button is clicked.
-  if (pageId === 'settings') { _renderSettingsOverview(); _loadContextSettings(); _loadAccessUsers(); _renderSettingsLocation(); }
+  if (pageId === 'settings') { _renderSettingsOverview(); _loadContextSettings(); _loadAccessUsers(); _loadAssistantAccess(); _renderSettingsLocation(); }
   if (pageId === 'channels') { _initChannelsPage(); _loadContextSettings(); _renderChannelCtxList(); }
 }
 
@@ -8428,6 +8428,46 @@ async function removeDashboardUser(login) {
       if (statusEl) statusEl.textContent = `${login} を削除しました。`;
       _loadAccessUsers();
     } catch (e) { if (statusEl) statusEl.textContent = e.message; }
+  });
+}
+
+// ── Assistant key (hachi-core routes/assistant-access.js) ─────────────────────
+// The assistant asks for a key and shows a 6-letter code; approving that code here hands the key
+// straight to it. Nobody sees the key. Revoking stops it within 30 seconds.
+async function _loadAssistantAccess() {
+  const w = document.getElementById('assistant-waiting');
+  if (!w) return;
+  const k = document.getElementById('assistant-keys'), c = document.getElementById('assistant-changes');
+  try {
+    const res = await fetch(apiUrl('/api/assistant-access'), { headers: _authHeaders() });
+    if (!res.ok) { w.innerHTML = `<div style="color:var(--error);font-size:11px">読み込めませんでした（${res.status}）</div>`; return; }
+    const { waiting, keys, changes } = await res.json();
+    const day = (iso) => iso ? new Date(iso).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : '';
+    const time = (iso) => iso ? new Date(iso).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    w.innerHTML = waiting.map(x => `<div class="set-user"><span>コード <b style="letter-spacing:.12em">${esc(x.code)}</b>（${esc(x.label || 'assistant')}）</span>
+      <button class="save-btn" onclick="approveAssistant('${esc(x.code)}')">承認</button></div>`).join('');
+    k.innerHTML = keys.length ? keys.map(x => `<div class="set-user"><span>${esc(x.label || 'assistant')} · ${day(x.expiresAt)}まで</span>
+      <button class="ws-x" aria-label="取り消す" title="取り消す" onclick="revokeAssistant('${esc(x.jti)}')"><i class="ni ni-close" aria-hidden="true"></i></button></div>`).join('')
+      : (waiting.length ? '' : '<div style="font-size:11px;color:var(--m)">いま使える鍵はありません。</div>');
+    c.innerHTML = changes.length ? changes.map(x => `<div>${time(x.at)} · ${esc(x.method)} ${esc(x.path)} · ${x.status}</div>`).join('') : '<div>まだありません。</div>';
+  } catch (e) { w.innerHTML = `<div style="color:var(--error);font-size:11px">${esc(e.message)}</div>`; }
+}
+
+async function approveAssistant(code) {
+  const st = document.getElementById('assistant-status');
+  showConfirm(`コード ${code} を承認しますか？アシスタントが示したコードと同じか確かめてください。`, async () => {
+    const res = await fetch(apiUrl('/api/assistant-access/approve'), { method: 'POST', headers: { ..._authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    if (st) st.textContent = res.ok ? '承認しました。アシスタントに鍵が渡ります。' : `うまくいきませんでした（${res.status}）`;
+    _loadAssistantAccess();
+  });
+}
+
+async function revokeAssistant(jti) {
+  const st = document.getElementById('assistant-status');
+  showConfirm('この鍵を取り消しますか？アシスタントは30秒以内に Dash を編集できなくなります。', async () => {
+    const res = await fetch(apiUrl('/api/assistant-access/revoke'), { method: 'POST', headers: { ..._authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ jti }) });
+    if (st) st.textContent = res.ok ? '取り消しました。' : `うまくいきませんでした（${res.status}）`;
+    _loadAssistantAccess();
   });
 }
 

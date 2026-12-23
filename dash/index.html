@@ -754,6 +754,16 @@
             </div>
             <div id="access-status" style="font-size:10px;color:var(--m);margin-top:6px"></div>
           </div>
+          <div class="section-hd" style="margin-top:24px">アシスタントの鍵</div>
+          <div class="qs-card" id="assistant-card">
+            <div style="font-size:11px;color:var(--m);margin-bottom:10px">アシスタントは Dash を編集できますが、費用のかかる生成と、使える人の追加はできません。変更はすべて下に残ります。鍵は90日で切れ、いつでも取り消せます。</div>
+            <div id="assistant-waiting" style="display:flex;flex-direction:column;gap:6px"></div>
+            <div id="assistant-keys" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
+            <details style="margin-top:10px"><summary style="font-size:11px;color:var(--m)">最近の変更</summary>
+              <div id="assistant-changes" style="font-size:10px;color:var(--m);margin-top:6px;display:flex;flex-direction:column;gap:3px"></div>
+            </details>
+            <div id="assistant-status" style="font-size:10px;color:var(--m);margin-top:6px"></div>
+          </div>
           <div class="section-hd" style="margin-top:24px">管理操作</div>
           <p class="admin-hint">すべての変更はページ読み込み時に設定された API URL を経由します。</p>
           <button class="save-btn" onclick="resetDashLayout()">&#8635; ダッシュボードレイアウトをリセット</button>
