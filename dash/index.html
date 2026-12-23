@@ -770,97 +770,35 @@
         <div class="page-title">Discord チャンネル</div>
         <div class="page-sub">どのチャンネルに、どのエージェントが何を投稿するか</div>
       </div>
-      <button class="save-btn" onclick="_fetchDiscordGuilds()" id="fetch-guilds-btn" title="Discord から最新のチャンネル一覧を読み直す">&#8635; 読み直す</button>
     </div>
 
-    <!-- Bot permissions info -->
-    
+    <!-- Registered channels (/api/channels) -->
+    <div class="section-hd">登録済みチャンネル</div>
+    <div class="ch-actions">
+      <button class="ws-btn is-pri" onclick="_showAssignAgentForm()">担当を変える</button>
+    </div>
+    <div class="ch-hint">登録済みチャンネルごとに、どのエージェントが投稿するかを確認・変更できます。エージェントは1つのチャンネルにだけ投稿します。</div>
 
-    <!-- Guild picker (populated after fetch) -->
-    <div id="guild-picker" style="display:none;margin-bottom:12px">
-      <label class="form-label">サーバー</label>
-      <select class="form-select" id="guild-select" onchange="_onGuildSelect(this.value)" style="max-width:300px"></select>
+    <!-- Assign agents to a registered channel (/api/channels + /api/agent-channel) -->
+    <div id="assign-agent-form" style="display:none;margin-top:10px;padding:12px;background:var(--bg);box-shadow:var(--sh-press);border-radius:12px">
+      <div style="font-size:11px;font-weight:700;color:var(--txt);margin-bottom:8px">エージェントの割り当て</div>
+      <label class="form-label" for="assign-agent-channel">チャンネル</label>
+      <select class="form-select" id="assign-agent-channel" onchange="_renderAssignAgentList()"></select>
+      <div id="assign-agent-list" style="margin-top:10px;max-height:280px;overflow-y:auto"></div>
+      <div style="display:flex;gap:6px;margin-top:10px">
+        <button class="save-btn" onclick="_hideAssignAgentForm()">閉じる</button>
+      </div>
     </div>
 
-    <!-- Live channel tree -->
-    <div id="discord-live-channels" style="display:none;margin-bottom:16px">
-      <div class="section-hd" data-i18n="ch-server">Server channels</div>
-      <!-- One main action (担当を変える); making a channel or folder is rarer, so it sits behind 追加 ›. -->
-      <div class="ch-actions">
-        <button class="ws-btn is-pri" onclick="_showAssignAgentForm()">担当を変える</button>
-        <details class="ch-add-menu">
-          <summary class="ws-more">追加 ›</summary>
-          <div class="ch-add-list">
-            <button class="ws-btn" onclick="this.closest('details').open=false;_showCreateChannelForm()" data-i18n="ch-new-channel">+ チャンネル</button>
-            <button class="ws-btn" onclick="this.closest('details').open=false;_showCreateCategoryForm()" data-i18n="ch-new-folder">+ フォルダ</button>
-          </div>
-        </details>
-      </div>
-      <div class="ch-hint">「登録済み」のチャンネルの下に、そこへ投稿されるものが出ます。エージェントは1つのチャンネルにだけ投稿します。</div>
+    <div id="registered-channel-list" style="margin-top:12px"></div>
 
-      <!-- Assign agents. Lives above the tree rather than on every row: assignment is something
-           you do occasionally, and a control on all 40 rows made the tree unreadable. -->
-      <div id="assign-agent-form" style="display:none;margin-top:10px;padding:12px;background:var(--bg);box-shadow:var(--sh-press);border-radius:12px">
-        <div style="font-size:11px;font-weight:700;color:var(--txt);margin-bottom:8px">エージェントの割り当て</div>
-        <label class="form-label" for="assign-agent-channel">チャンネル</label>
-        <select class="form-select" id="assign-agent-channel" onchange="_renderAssignAgentList()"></select>
-        <div id="assign-agent-list" style="margin-top:10px;max-height:280px;overflow-y:auto"></div>
-        <div style="display:flex;gap:6px;margin-top:10px">
-          <button class="save-btn" onclick="_hideAssignAgentForm()">閉じる</button>
-        </div>
-      </div>
-      <div id="live-channel-tree" class="ch-tree"></div>
-
-      <!-- New category (folder) form -->
-      <div id="create-cat-form" style="display:none;margin-top:10px;padding:12px;background:var(--bg);box-shadow:var(--sh-press);border-radius:10px">
-        <div style="font-size:11px;font-weight:700;color:var(--txt);margin-bottom:8px">新しいカテゴリ</div>
-        <input class="form-input" id="new-cat-name" placeholder="カテゴリ名 (例: BOT CHANNELS)" style="margin-bottom:8px;font-size:11px">
-        <div style="display:flex;gap:6px">
-          <button class="save-btn" onclick="createDiscordCategory()" id="create-cat-btn">フォルダを作成</button>
-          <button class="refresh-btn" onclick="document.getElementById('create-cat-form').style.display='none'">キャンセル</button>
-        </div>
-        <div id="create-cat-status" style="font-size:10px;color:var(--m);margin-top:4px"></div>
-      </div>
-
-      <!-- New channel form -->
-      <div id="create-ch-form" style="display:none;margin-top:10px;padding:14px;background:var(--bg);box-shadow:var(--sh-press);border-radius:10px">
-        <div style="font-size:11px;font-weight:700;color:var(--txt);margin-bottom:10px">新しいチャンネル</div>
-        <input class="form-input" id="new-discord-ch-name" placeholder="チャンネル名 (英数字・ハイフン)" style="margin-bottom:8px;font-size:11px">
-        <div class="form-grid" style="margin-bottom:8px">
-          <div>
-            <label class="form-label">種別</label>
-            <select class="form-select" id="new-discord-ch-type" style="font-size:11px">
-              <option value="0">テキストチャンネル</option>
-              <option value="2">ボイスチャンネル</option>
-              <option value="5">アナウンス</option>
-              <option value="11">スレッドチャンネル</option>
-              <option value="15">フォーラムチャンネル</option>
-            </select>
-          </div>
-          <div>
-            <label class="form-label">カテゴリ (フォルダ)</label>
-            <select class="form-select" id="new-discord-ch-parent" style="font-size:11px">
-              <option value="">— カテゴリなし —</option>
-            </select>
-          </div>
-        </div>
-        <label style="font-size:11px;color:var(--m);cursor:pointer;display:flex;align-items:center;gap:6px;margin-bottom:10px">
-          <input type="checkbox" id="new-discord-ch-private"> 非公開（@everyone から隠し、bot だけが見て書ける。X のレビュー通知の送り先はこれが必要）
-        </label>
-        <div style="margin-bottom:10px">
-          <label class="form-label">このチャンネルにエージェントを割り当て</label>
-          <div id="new-ch-bot-list" style="display:flex;flex-wrap:wrap;gap:6px"></div>
-        </div>
-        <div style="display:flex;gap:6px;align-items:center">
-          <button class="save-btn" onclick="createDiscordChannel()" id="create-discord-ch-btn">Discord に作成</button>
-          <button class="refresh-btn" onclick="document.getElementById('create-ch-form').style.display='none'">キャンセル</button>
-        </div>
-        <div id="create-discord-ch-status" style="font-size:10px;color:var(--m);margin-top:4px"></div>
-      </div>
-    </div>
+    <!-- Routing table (/api/routing + /api/channels) -->
+    <div class="section-hd" style="margin-top:20px">送り先の表</div>
+    <div class="ch-hint" style="margin-bottom:10px">タスク種別ごとの出力先チャンネルを設定します。</div>
+    <div id="routing-table" class="ch-routing-wrap"></div>
 
     <!-- Per-channel context window -->
-    <div class="section-hd" style="margin-top:16px">チャンネルごとのコンテキスト設定</div>
+    <div class="section-hd" style="margin-top:20px">チャンネルごとのコンテキスト設定</div>
     <div style="font-size:11px;color:var(--m);margin-bottom:10px">チャンネルごとに最大保持メッセージ数を設定します。未設定の場合はグローバルデフォルト（20）を使用します。</div>
     <div id="channel-ctx-list" style="display:flex;flex-direction:column;gap:8px">
       <div style="font-size:11px;color:var(--m)">チャンネルを登録するとここに表示されます。</div>
@@ -872,9 +810,7 @@
     <input type="hidden" id="reg-ch-tags">
     <input type="hidden" id="reg-ch-thread">
     <input type="hidden" id="reg-ch-threadname">
-    <div id="registered-channel-list" style="display:none"></div>
     <div id="reg-ch-form" style="display:none"></div>
-    <div id="create-discord-ch-card" style="display:none"></div>
   </section>
 
 </main>

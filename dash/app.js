@@ -1,5 +1,5 @@
 /* Bumped with every change to a cached asset — see scripts/check-asset-version.js. */
-const DASH_BUILD = '191';
+const DASH_BUILD = '192';
 
 /* ═══════════════════════════════════════════════════════════
    app.js — hachi Dashboard (static GitHub Pages edition)
@@ -318,6 +318,8 @@ function _applyData(d) {
   window._storageUsage   = d.storageUsage  || null;
   window._knowledgeData  = d.knowledgeData || {};
   window._routingRows    = d.routing?.rows || [];
+  // /api/channels can answer before this data: redraw the channel cards now that agent names are known.
+  if (_discordChannels.length) _renderRegisteredChannels(_discordChannels);
   // Presence: counters animate to their value and genuinely new feed rows announce themselves.
   // Done here rather than inside each renderer so every panel gets it without remembering to.
   document.getElementById('refresh-btn')?.classList.remove('busy');
@@ -342,7 +344,7 @@ function _renderAll(d) {
   document.getElementById('agent-grid')?.classList.add('loaded');
   _renderKpiRow();
   _renderChannelCards(d.channels || []);
-  if (d.routing) _renderRoutingTable(d.routing.rows || [], d.channels || []);
+  if (d.routing) _renderRoutingTable(d.routing.rows || [], d.channels?.length ? d.channels : _discordChannels);
   _renderCostStrip();
   _renderTaskFeed();
   if (_activePage === 'tasks') _loadTodaySummary();
@@ -8057,21 +8059,25 @@ async function _loadConnections() {
 
 function _renderChannelCtxList() {
   const list = document.getElementById('channel-ctx-list'); if (!list) return;
-  // Use the channels already loaded (from dashboard data)
-  const chans = (window._allChannels || []).filter(c => c.key);
+  // Use the channels already loaded (from dashboard data or /api/channels)
+  const source = (window._allChannels && window._allChannels.length) ? window._allChannels : _discordChannels;
+  const chans = (source || []).filter(c => c.key && (c.channelId || c.id));
   if (!chans.length) {
     list.innerHTML = '<div style="font-size:11px;color:var(--m)">登録済みチャンネルがありません。チャンネルを登録するとここに表示されます。</div>';
     return;
   }
   list.innerHTML = chans.map(c => {
+    const chId = c.channelId || c.id;
     const cur = c.maxContextMessages ?? 20;
-    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg2);border-radius:8px">
-      <span style="font-size:12px;color:var(--txt);font-weight:600;min-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.key)}</span>
-      <input type="range" min="5" max="100" step="5" value="${cur}"
-        style="flex:1" id="ctx-ch-${esc(c.channelId)}"
-        oninput="document.getElementById('ctx-ch-label-${esc(c.channelId)}').textContent=this.value">
-      <span id="ctx-ch-label-${esc(c.channelId)}" style="font-size:11px;font-weight:700;color:var(--txt);min-width:28px;text-align:right">${cur}</span>
-      <button class="save-btn" style="font-size:10px;padding:3px 10px" onclick="saveChannelCtx('${esc(c.channelId)}','${esc(c.key)}')">保存</button>
+    return `<div class="ch-ctx-row">
+      <span class="ch-ctx-key"># ${esc(c.key)}</span>
+      <div class="ch-ctx-ctl">
+        <input type="range" min="5" max="100" step="5" value="${cur}"
+          style="flex:1;min-width:80px" id="ctx-ch-${esc(chId)}"
+          oninput="document.getElementById('ctx-ch-label-${esc(chId)}').textContent=this.value">
+        <span id="ctx-ch-label-${esc(chId)}" style="font-size:11px;font-weight:700;color:var(--txt);min-width:26px;text-align:right">${cur}</span>
+        <button class="save-btn" style="font-size:10px;padding:3px 10px" onclick="saveChannelCtx('${esc(chId)}','${esc(c.key)}')">保存</button>
+      </div>
     </div>`;
   }).join('');
 }
@@ -8218,6 +8224,8 @@ async function _loadDiscordChannels() {
     const data = await res.json();
     _discordChannels = Object.entries(data.channels || {}).map(([key, ch]) => ({ key, ...ch }));
     _renderRegisteredChannels(_discordChannels);
+    _renderRoutingTable(window._routingRows || [], _discordChannels);
+    _renderChannelCtxList();
     _renderSettings(_discordChannels); // refresh agent assignment dropdowns with live channel list
   } catch {}
 }
@@ -8225,16 +8233,15 @@ async function _loadDiscordChannels() {
 function _renderRegisteredChannels(channels) {
   const el = document.getElementById('registered-channel-list'); if (!el) return;
   if (!channels || !channels.length) {
-    el.innerHTML = '<div style="font-size:11px;color:var(--m);padding:8px 0">No Discord channels registered yet. Click "+ Add" to register one.</div>';
+    el.innerHTML = '<div style="font-size:11px;color:var(--m);padding:8px 0">登録済みチャンネルはまだありません。</div>';
     return;
   }
   el.innerHTML = channels.map(ch => {
-    const agentToggles = REGISTRY.map(reg => {
-      const isAssigned = (ch.agents || []).includes(reg.id);
-      const short = esc(reg.id.replace(/-agent$/, ''));
-      return `<button class="ch-agent-assign-btn${isAssigned ? ' active' : ''}"
-        title="${esc(reg.name)}"
-        onclick="toggleChannelAgent('${esc(ch.key)}','${esc(reg.id)}',this)">${short}</button>`;
+    // Only the agents posting here; changes go through 担当を変える (a toggle for every agent on
+    // every card made the list unreadable).
+    const assigned = (ch.agents || []).map(id => {
+      const reg = REGISTRY.find(r => r.id === id);
+      return `<span class="ch-agent-assign-btn active" title="${esc(id)}">${esc(reg?.nameJp || reg?.name || id.replace(/-agent$/, ''))}</span>`;
     }).join('');
     return `<div class="ch-reg-card" data-ch-key="${esc(ch.key)}">
       <div style="display:flex;align-items:center;gap:10px">
@@ -8243,22 +8250,14 @@ function _renderRegisteredChannels(channels) {
           <div style="font-size:10px;color:var(--m);font-family:ui-monospace,monospace;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ch.id || ch.channelId || '')}</div>
           ${ch.asThread ? `<div style="font-size:9px;color:var(--acc);margin-top:2px">thread${ch.threadName ? ': ' + esc(ch.threadName) : ''}</div>` : ''}
         </div>
-        <button class="act-btn cancel" onclick="removeDiscordChannel('${esc(ch.key)}')" style="font-size:8px;padding:2px 8px;flex-shrink:0">&#10005;</button>
+        <button class="act-btn cancel" aria-label="削除" onclick="removeDiscordChannel('${esc(ch.key)}')" style="font-size:8px;padding:2px 8px;flex-shrink:0">&#10005;</button>
       </div>
       <div style="margin-top:10px">
-        <div class="form-label" style="font-size:9px;margin-bottom:6px">Agents posted here</div>
-        <div class="ch-agent-assign-row">${agentToggles || '<span style="font-size:10px;color:var(--m)">No agents registered yet.</span>'}</div>
+        <div class="form-label" style="font-size:9px;margin-bottom:6px">投稿するエージェント</div>
+        <div class="ch-agent-assign-row">${assigned || '<span style="font-size:10px;color:var(--m)">まだありません。</span>'}</div>
       </div>
     </div>`;
   }).join('');
-}
-
-async function toggleChannelAgent(channelKey, agentId, btn) {
-  const isActive = btn.classList.contains('active');
-  btn.disabled = true;
-  await saveAgentChannel(agentId, isActive ? '' : channelKey);
-  btn.classList.toggle('active', !isActive);
-  btn.disabled = false;
 }
 
 function toggleRegisterForm() {
@@ -8519,10 +8518,6 @@ const _I18N = {
     'src-from':          '出典:',
     // channels page
     'ch-routing':        'ルーティング',
-    'ch-server':         'チャンネル一覧',
-    'ch-new-folder':     '+ フォルダ',
-    'ch-new-channel':    '+ チャンネル',
-    'ch-add-tag':        '+ タグ',
     // settings
     'set-save':          '保存',
     'set-cancel':        'キャンセル',
@@ -8636,10 +8631,6 @@ const _I18N = {
     'src-vaults':        'Vaults',
     'src-bases':         'Bases',
     'ch-routing':        'Routing',
-    'ch-server':         'Server channels',
-    'ch-new-folder':     '+ New folder',
-    'ch-new-channel':    '+ New channel',
-    'ch-add-tag':        '+ Add tag',
     'set-save':          'Save',
     'set-cancel':        'Cancel',
     'empty-tasks':       'No tasks.',
@@ -9997,23 +9988,18 @@ document.addEventListener('keydown', e => {
 
 /* ═══════════════════════════════════════════════════════════
    CHANNELS PAGE
-   Manages Discord channel registry + live fetch from Discord API
+   Manages registered Discord channels (/api/channels) and task routing (/api/routing)
 ══════════════════════════════════════════════════════════════ */
-let _guildsData = [];         // cached from last _fetchDiscordGuilds call
-let _selectedGuildId = null;
-
 function _initChannelsPage() {
   _loadDiscordChannels();
-  _fetchDiscordGuilds();
-  _renderRoutingTable(window._routingRows || [], window._discordChannels || []);
+  _renderRoutingTable(window._routingRows || [], _discordChannels.length ? _discordChannels : (window._allChannels || []));
 }
 
 function _renderRoutingTable(rows, channels) {
-  // Routing is now shown inline in the channel tree — store rows for re-render on guild fetch
   window._routingRows = rows;
   const el = document.getElementById('routing-table');
-  if (!el) return; // element removed from HTML — routing is now integrated into channel tree
-  const chKeys = [...new Set(channels.map(c => c.key).filter(Boolean))].sort();
+  if (!el) return;
+  const chKeys = [...new Set((channels || []).map(c => c.key).filter(Boolean))].sort();
   // Pretty task type labels
   const LABELS = {
     deep_context:'Deep Context', ingest:'Ingest', wiki_lint:'Wiki Lint', scout:'Scout',
@@ -10024,20 +10010,24 @@ function _renderRoutingTable(rows, channels) {
     log_monitor:'Log Monitor', set_agent_level:'Set Agent Level', mail_check:'Mail Check',
     cost_report:'Cost Report', infer_location:'Infer Location',
   };
-  const rows2 = (rows || []).sort((a,b) => a.channelKey.localeCompare(b.channelKey) || a.taskType.localeCompare(b.taskType));
-  el.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:11px">
-    <thead><tr style="border-bottom:1px solid var(--border)">
-      <th style="padding:8px 12px;text-align:left;color:var(--m);font-weight:600">Task type</th>
-      <th style="padding:8px 12px;text-align:left;color:var(--m);font-weight:600">Agent</th>
-      <th style="padding:8px 12px;text-align:left;color:var(--m);font-weight:600">Channel</th>
+  const rows2 = (rows || []).slice().sort((a,b) => a.channelKey.localeCompare(b.channelKey) || a.taskType.localeCompare(b.taskType));
+  if (!rows2.length) {
+    el.innerHTML = '<div style="font-size:11px;color:var(--m);padding:8px 0">送り先の設定はまだありません。</div>';
+    return;
+  }
+  el.innerHTML = `<table class="ch-routing-table">
+    <thead><tr>
+      <th>タスク</th>
+      <th>担当</th>
+      <th>送り先</th>
     </tr></thead>
-    <tbody>${rows2.map((r,i) => `
-      <tr style="border-bottom:1px solid var(--border);background:${i%2?'transparent':'var(--card-bg)'}">
-        <td style="padding:7px 12px;color:var(--txt)">${esc(LABELS[r.taskType]||r.taskType)}</td>
-        <td style="padding:7px 12px;color:var(--m2)">${esc(r.agentId)}</td>
-        <td style="padding:7px 12px">
-          <select style="font-size:10px;padding:2px 6px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:${r.overridden?'var(--acc)':'var(--txt)'}"
-            onchange="_saveRouting('${r.taskType}',this.value)">
+    <tbody>${rows2.map(r => `
+      <tr>
+        <td class="ch-rt-task">${esc(LABELS[r.taskType]||r.taskType)}</td>
+        <td class="ch-rt-agent">${esc(r.agentId)}</td>
+        <td class="ch-rt-ch">
+          <select class="ch-rt-select${r.overridden ? ' is-overridden' : ''}"
+            onchange="_saveRouting('${esc(r.taskType)}',this.value)">
             <option value="tasks" ${r.channelKey==='tasks'?'selected':''}>tasks</option>
             <option value="log-monitoring" ${r.channelKey==='log-monitoring'?'selected':''}>log-monitoring</option>
             <option value="mails" ${r.channelKey==='mails'?'selected':''}>mails</option>
@@ -10047,7 +10037,7 @@ function _renderRoutingTable(rows, channels) {
             <option value="releases" ${r.channelKey==='releases'?'selected':''}>releases</option>
             ${chKeys.filter(k=>!['tasks','log-monitoring','mails','bug-reports','billing','news','releases'].includes(k)).map(k=>`<option value="${esc(k)}" ${r.channelKey===k?'selected':''}>${esc(k)}</option>`).join('')}
           </select>
-          ${r.overridden?`<span style="font-size:9px;color:var(--acc);margin-left:4px">overridden</span>`:''}
+          ${r.overridden?'<span class="ch-rt-ovr">変更済</span>':''}
         </td>
       </tr>`).join('')}
     </tbody></table>`;
@@ -10062,377 +10052,18 @@ async function _saveRouting(taskType, channelKey) {
   else showToast(`${taskType} → ${channelKey}`, 'success');
 }
 
-// ─── Forum channel tag management ──────────────────────────────────────────
-function _showAddTagForm(channelId) {
-  const existing = document.getElementById('tag-form-popup');
-  if (existing) existing.remove();
-  const pop = document.createElement('div');
-  pop.id = 'tag-form-popup';
-  pop.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9999;background:var(--bg);box-shadow:var(--sh);border-radius:12px;padding:16px;min-width:240px';
-  pop.innerHTML = `
-    <div style="font-size:12px;font-weight:700;margin-bottom:10px">新しいタグを追加</div>
-    <input id="tag-name-input" class="form-input" placeholder="タグ名" style="margin-bottom:8px;font-size:12px">
-    <input id="tag-emoji-input" class="form-input" placeholder="絵文字 (例: 📌)" style="margin-bottom:12px;font-size:12px;width:100px">
-    <div style="display:flex;gap:8px">
-      <button class="save-btn" onclick="_createChannelTag('${esc(channelId)}')">追加</button>
-      <button class="refresh-btn" onclick="document.getElementById('tag-form-popup')?.remove()">キャンセル</button>
-    </div>
-    <div id="tag-form-status" style="font-size:10px;color:var(--m);margin-top:6px"></div>
-  `;
-  document.body.appendChild(pop);
-  pop.querySelector('#tag-name-input').focus();
-}
-
-/* `nameArg` lets a suggestion chip add a tag directly. Without it this read the form inputs
-   unconditionally, so a suggestion would have posted an empty name and failed silently. */
-async function _createChannelTag(channelId, nameArg, emojiArg) {
-  const name = nameArg || document.getElementById('tag-name-input')?.value?.trim();
-  const emoji = emojiArg || document.getElementById('tag-emoji-input')?.value?.trim() || undefined;
-  const status = document.getElementById('tag-form-status');
-  if (!name) { if (status) status.textContent = 'タグ名を入力してください'; return; }
-  if (status) status.textContent = '追加中…';
-  const res = await fetch(apiUrl(`/api/discord/channels/${channelId}/tags`), {
-    method: 'POST',
-    headers: { ..._authHeaders(), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, emoji }),
-  }).catch(() => null);
-  if (!res?.ok) {
-    const err = await res?.json().catch(() => ({}));
-    if (status) status.textContent = err.error || 'エラーが発生しました';
-    return;
-  }
-  document.getElementById('tag-form-popup')?.remove();
-  showToast(`タグ「${name}」を追加しました`, 'success');
-  // Refresh guild view
-  const guild = _guildsData?.find(g => g.id === _selectedGuildId);
-  if (guild) {
-    const tag = (await res.json()).tags?.find(t => t.name === name);
-    const ch = guild.channels.find(c => c.id === channelId);
-    if (ch && tag) { ch.availableTags = (ch.availableTags || []); ch.availableTags.push(tag); _renderLiveChannels(guild); }
-  }
-}
-
-/** Tags used elsewhere in this server that this channel does not have yet. */
-/* Tag suggestions.
-   The old version could only offer tags that already existed on another channel, so a server
-   whose channels were untagged got nothing, and the first channel to be tagged got nothing by
-   definition. It could only ever copy — never propose.
-
-   Suggestions now come from what the channel *is*. A forum where bugs are reported wants
-   severity and resolution states; one where articles are approved wants stages; one carrying
-   news wants subject areas. Those are inferred from the channel name and from the agents and
-   task types actually routed there, which is the same evidence the description line uses.
-   Tags already reused elsewhere on the server still rank first — a taxonomy the operator has
-   chosen beats one we guessed — with the inferred sets filling in behind. */
-
-// Vocabularies keyed by what a channel is for. Each is a small complete set rather than a pile
-// of loose words: tags are only useful as a taxonomy you can sort by.
-const TAG_VOCAB = {
-  triage:   [{ name: '緊急', emoji: '🔴' }, { name: '注意', emoji: '🟡' }, { name: '調査中', emoji: '🔍' },
-             { name: '対応済み', emoji: '✅' }, { name: '再発', emoji: '🔁' }, { name: '様子見', emoji: '⏸' }],
-  review:   [{ name: '承認待ち', emoji: '⏳' }, { name: '承認済み', emoji: '✅' }, { name: '差し戻し', emoji: '↩️' },
-             { name: '要相談', emoji: '💬' }],
-  content:  [{ name: '下書き', emoji: '📝' }, { name: '公開済み', emoji: '🚀' }, { name: '要リライト', emoji: '✂️' },
-             { name: '反応良好', emoji: '📈' }, { name: '実験中', emoji: '🧪' }],
-  news:     [{ name: 'AI', emoji: '🤖' }, { name: '経済', emoji: '💹' }, { name: '国内', emoji: '🗾' },
-             { name: '海外', emoji: '🌏' }, { name: '技術', emoji: '⚙️' }],
-  cost:     [{ name: '想定内', emoji: '🟢' }, { name: '超過', emoji: '🔺' }, { name: '要確認', emoji: '👀' }],
-  knowledge:[{ name: '新規', emoji: '🌱' }, { name: '更新', emoji: '♻️' }, { name: '要出典', emoji: '📚' },
-             { name: '古い', emoji: '🕸' }],
-  ops:      [{ name: '定常', emoji: '🔄' }, { name: '手動対応', emoji: '🙋' }, { name: '自動化候補', emoji: '🤖' }],
-};
-
-// Which vocabulary fits, judged from the channel name and what is routed to it. Name first: the
-// operator named it, and that is the clearest statement of intent available.
-function _tagVocabFor(ch, agents = [], routedTasks = []) {
-  const hay = [ch.name, ...agents, ...routedTasks].join(' ').toLowerCase();
-  const picks = [];
-  const match = (re, key) => { if (re.test(hay) && !picks.includes(key)) picks.push(key); };
-
-  match(/bug|error|log|monitor|incident|障害|エラー/, 'triage');
-  match(/approv|review|proposal|承認|レビュー/, 'review');
-  match(/article|note|content|blog|writ|記事|投稿/, 'content');
-  match(/news|digest|feed|ニュース/, 'news');
-  match(/cost|billing|budget|expense|コスト|費用/, 'cost');
-  match(/wiki|knowledge|doc|研究|知識/, 'knowledge');
-  match(/task|ops|orchestr|system|運用|タスク/, 'ops');
-
-  // A forum with no signal still deserves a starting point; triage states suit almost any
-  // forum where threads get opened and closed.
-  if (!picks.length) picks.push('triage');
-  return picks.flatMap((k) => TAG_VOCAB[k] ?? []);
-}
-
-function _tagSuggestions(ch, agents = [], routedTasks = []) {
-  const have = new Set((ch.availableTags || []).map((t) => t.name));
-
-  // 1. Tags this server already uses elsewhere, most-reused first. A taxonomy already in use
-  //    beats a proposed one, so these lead.
-  const seen = new Map();
-  const guild = _guildsData.find((g) => g.id === _selectedGuildId);
-  for (const other of guild?.channels ?? []) {
-    if (other.id === ch.id) continue;
-    for (const t of other.availableTags ?? []) {
-      if (have.has(t.name)) continue;
-      if (!seen.has(t.name)) seen.set(t.name, { name: t.name, emoji: t.emoji, n: 0, reused: true });
-      seen.get(t.name).n += 1;
-    }
-  }
-  const reused = [...seen.values()].sort((a, b) => b.n - a.n);
-
-  // 2. Then what this channel's own purpose suggests.
-  const inferred = _tagVocabFor(ch, agents, routedTasks)
-    .filter((t) => !have.has(t.name) && !seen.has(t.name));
-
-  // De-duplicate across the two lists by name, preserving order.
-  const out = [];
-  const taken = new Set();
-  for (const t of [...reused, ...inferred]) {
-    if (taken.has(t.name)) continue;
-    taken.add(t.name);
-    out.push(t);
-  }
-  return out;
-}
-
-async function _addSuggestedTag(channelId, name, emoji) {
-  await _createChannelTag(channelId, name, emoji).catch(() => {});
-}
-
-async function _deleteChannelTag(channelId, tagId) {
-  const res = await fetch(apiUrl(`/api/discord/channels/${channelId}/tags/${tagId}`), {
-    method: 'DELETE', headers: _authHeaders(),
-  }).catch(() => null);
-  if (!res?.ok) { showToast('タグ削除に失敗しました', 'error'); return; }
-  showToast('タグを削除しました', 'success');
-  const guild = _guildsData?.find(g => g.id === _selectedGuildId);
-  if (guild) {
-    const ch = guild.channels.find(c => c.id === channelId);
-    if (ch) { ch.availableTags = (ch.availableTags || []).filter(t => t.id !== tagId); _renderLiveChannels(guild); }
-  }
-}
-
-async function _fetchDiscordGuilds() {
-  const btn = document.getElementById('fetch-guilds-btn');
-  if (btn) { btn.disabled = true; btn.textContent = '取得中…'; }
-  try {
-    const res = await fetch(apiUrl('/api/discord/guilds'), { headers: _authHeaders() });
-    if (res.status === 401) { _handleUnauthorized(); return; }
-    if (!res.ok) { showToast('Discord から読み込めませんでした（' + res.status + '）', 'error'); return; }
-    const data = await res.json();
-    _guildsData = data.guilds || [];
-    if (!_guildsData.length) { showToast('ボットがどのサーバーにも入っていないか、ボットのトークンが設定されていません', 'warn'); return; }
-    _renderGuildPicker(_guildsData);
-    if (_guildsData.length === 1) {
-      _selectedGuildId = _guildsData[0].id;
-      _renderLiveChannels(_guildsData[0]);
-    }
-    const createCard = document.getElementById('create-discord-ch-card');
-    if (createCard) createCard.style.display = '';
-  } catch (e) {
-    showToast('チャンネル一覧を読み込めませんでした: ' + e.message, 'error');
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '↻ 読み直す'; }
-  }
-}
-
-function _renderGuildPicker(guilds) {
-  const picker = document.getElementById('guild-picker');
-  const sel = document.getElementById('guild-select');
-  if (!picker || !sel) return;
-  sel.innerHTML = guilds.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
-  picker.style.display = guilds.length > 1 ? '' : 'none';
-  if (guilds.length === 1) sel.value = guilds[0].id;
-}
-
-function _onGuildSelect(guildId) {
-  _selectedGuildId = guildId;
-  const guild = _guildsData.find(g => g.id === guildId);
-  if (guild) _renderLiveChannels(guild);
-}
-
-const CH_TYPE_ICON = { 0:'#', 2:'🔊', 4:'📁', 5:'📢', 11:'🧵', 15:'🗂️' };
-
-function _renderLiveChannels(guild) {
-  const container = document.getElementById('discord-live-channels');
-  const tree = document.getElementById('live-channel-tree');
-  const parentSel = document.getElementById('new-discord-ch-parent');
-  if (!container || !tree) return;
-
-  // Populate category dropdown for new channel creation
-  const cats = guild.channels.filter(c => c.type === 4).sort((a,b) => (a.position||0)-(b.position||0));
-  if (parentSel) {
-    parentSel.innerHTML = '<option value="">— フォルダなし —</option>'
-      + cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
-  }
-
-  // Populate bot list for new channel creation
-  _renderNewChannelBotList();
-
-  const registeredChannelMap = new Map();
-  for (const ch of _discordChannels) {
-    registeredChannelMap.set(String(ch.id || ch.channelId || ''), ch);
-  }
-
-  // Build task→channel map for routing indicators
-  const routingByChKey = {};
-  for (const row of (window._routingRows || [])) {
-    if (!routingByChKey[row.channelKey]) routingByChKey[row.channelKey] = [];
-    routingByChKey[row.channelKey].push(row.taskType);
-  }
-
-  function chItem(ch) {
-    const icon = CH_TYPE_ICON[ch.type] || '#';
-    const regCh = registeredChannelMap.get(String(ch.id));
-    const isReg = !!regCh;
-    const isForum = ch.type === 15;
-    const cls = ['ch-tree-item', isReg ? 'registered' : ''].filter(Boolean).join(' ');
-    const agents = regCh?.agents || [];
-
-    // Routing: which task types route here via its key.
-    const chKey = regCh?.key || '';
-    const routedTasks = chKey ? (routingByChKey[chKey] || []) : [];
-
-    /* What gets posted here, said in words.
-       The line used to read "log-monitor ほか2 が投稿 · 5種類のタスク結果", which names the
-       machinery without answering the question — you still could not tell what would appear in
-       this channel. Each assigned agent now contributes a sentence describing what it posts,
-       taken from the registry description it already carries. */
-    const postLines = agents.map((id) => {
-      const reg = REGISTRY.find((r) => r.id === id) || REGISTRY.find((r) => r.id === `${id}-agent`);
-      const name = reg?.nameJp || reg?.name || id.replace('-agent', '');
-      const what = reg?.descJp || reg?.desc || '';
-      return what ? `${name} — ${what}` : name;
-    });
-    // Task results route here by channel key, independently of any agent being assigned, so a
-    // channel can receive output with nobody posting to it. That is worth saying separately.
-    const taskLine = routedTasks.length
-      ? `タスク結果: ${routedTasks.slice(0, 4).map((t) => TASK_TYPE_LABELS[t] || String(t).replace(/_/g, ' ')).join('、')}`
-        + (routedTasks.length > 4 ? ` ほか${routedTasks.length - 4}` : '')
-      : '';
-
-    const descLine = (postLines.length || taskLine)
-      ? `<div class="ch-desc">
-           ${postLines.map((l) => `<div class="ch-desc-line">${esc(l)}</div>`).join('')}
-           ${taskLine ? `<div class="ch-desc-line muted">${esc(taskLine)}</div>` : ''}
-         </div>`
-      : '';
-
-    // Tags stay. The remove control does not: it only appears once a tag is selected, because a
-    // permanent × on every tag reads as four things asking to be deleted.
-    const availTags = ch.availableTags || [];
-    const tagChips = isForum
-      ? availTags.map((tag) => `<span class="ch-chip tag" role="button" tabindex="0"
-          onclick="event.stopPropagation();this.classList.toggle('armed')"
-          title="${esc(tag.name)}（タップで削除ボタン）">
-          ${tag.emoji ? `<span class="ch-chip-emoji">${tag.emoji}</span>` : ''}${esc(tag.name)}
-          <button class="ch-chip-x" aria-label="${esc(tag.name)} を削除"
-            onclick="event.stopPropagation();_deleteChannelTag('${esc(ch.id)}','${esc(tag.id)}')">
-            <i class="ni ni-close" aria-hidden="true"></i></button>
-        </span>`).join('')
-      : '';
-
-    // Suggestions come from tags this server already uses elsewhere. A blank box asks the operator
-    // to invent a taxonomy; a list of what they have already chosen asks them to reuse one.
-    const suggestions = isForum ? _tagSuggestions(ch, agents, routedTasks) : [];
-    // Four rather than three: the inferred sets come as small taxonomies, and showing one
-    // member of a set makes it look like a stray word instead of part of a scheme.
-    const suggestChips = suggestions.slice(0, 4).map((t) =>
-      `<button class="ch-chip suggest" title="${t.reused ? 'このサーバーの他のチャンネルで使われています' : 'このチャンネルの用途からの提案'}"
-         onclick="event.stopPropagation();_addSuggestedTag('${esc(ch.id)}','${esc(t.name)}','${esc(t.emoji || '')}')">
-         ${t.emoji ? `<span class="ch-chip-emoji">${t.emoji}</span>` : ''}${esc(t.name)}</button>`).join('');
-
-    const tagSection = isForum
-      ? `<div class="ch-tags">
-          <span class="ch-group-label">タグ</span>${tagChips}
-          ${suggestChips}
-          <button class="ch-chip add" onclick="event.stopPropagation();_showAddTagForm('${esc(ch.id)}')"
-            title="新しいタグを作る">＋ タグ</button>
-        </div>`
-      : '';
-
-    const meta = tagSection;
-
-    /* No per-row agent control. Assignment happens from the button above the tree.
-       The row used to carry a button that read エージェントなし on every unassigned channel —
-       most of them — which filled the tree with a label stating an absence nobody was going to
-       act on there. A channel with no agents now simply says nothing. */
-
-    return `<div class="${cls}" title="ID: ${esc(ch.id)}">
-      <div class="ch-row">
-        <span class="ch-icon">${icon}</span>
-        <span class="ch-tree-item-name">${esc(ch.name)}</span>
-        ${isReg ? `<span class="ch-tree-check" title="Key: ${esc(chKey)}">登録済</span>` : ''}
-      </div>
-      ${descLine}
-      ${meta}
-    </div>`;
-  }
-
-  const sections = [];
-
-  // Channels in categories
-  for (const cat of cats) {
-    const children = guild.channels
-      .filter(c => c.parentId === cat.id)
-      .sort((a,b) => (a.position||0)-(b.position||0));
-    // What a folder holds, counted rather than described by hand — a category's meaning is the
-    // channels inside it, and those change.
-    const kinds = children.reduce((m, c) => (m[c.type === 15 ? 'forum' : c.type === 2 ? 'voice' : 'text']
-      = (m[c.type === 15 ? 'forum' : c.type === 2 ? 'voice' : 'text'] || 0) + 1, m), {});
-    // registeredChannelMap is the registry lookup this function already builds. An earlier version
-    // referenced a global CHANNELS that does not exist in this scope, which threw a ReferenceError
-    // and took the whole guild fetch down with it — the page reported "Error fetching guilds".
-    const regd = children.filter((c) => registeredChannelMap.has(String(c.id))).length;
-    const catDesc = [
-      kinds.text ? `テキスト${kinds.text}` : '', kinds.forum ? `フォーラム${kinds.forum}` : '',
-      kinds.voice ? `ボイス${kinds.voice}` : '', regd ? `登録済${regd}` : '',
-    ].filter(Boolean).join(' · ');
-
-    sections.push(`
-      <div style="margin-bottom:2px">
-        <div class="ch-tree-cat" role="button" tabindex="0" aria-expanded="true"
-          onclick="this.classList.toggle('collapsed');this.setAttribute('aria-expanded', String(!this.classList.contains('collapsed')));this.nextElementSibling.classList.toggle('hidden')">
-          <span class="ch-tree-cat-icon">▾</span>
-          <span class="ch-cat-name">📁 ${esc(cat.name)}</span>
-          ${catDesc ? `<span class="ch-cat-desc">${esc(catDesc)}</span>` : ''}
-        </div>
-        <div class="ch-tree-children">${children.map(chItem).join('') || '<div style="font-size:10px;color:var(--m2);padding:4px 8px">チャンネルなし</div>'}</div>
-      </div>`);
-  }
-
-  // Orphan channels (no category)
-  const orphans = guild.channels
-    .filter(c => c.type !== 4 && !c.parentId)
-    .sort((a,b) => (a.position||0)-(b.position||0));
-  if (orphans.length) {
-    sections.push(`<div class="ch-tree-children" style="padding-left:0">${orphans.map(chItem).join('')}</div>`);
-  }
-
-  tree.innerHTML = sections.join('') || `<div style="font-size:11px;color:var(--m)">${(_I18N[PROJECT_LANG]||_I18N.JP)['empty-channels']}</div>`;
-  container.style.display = '';
-}
-
-let _agentMenuChannelId = null;
-
-/* Assignment moved off the rows and above the tree.
-   A control on every row meant forty controls for something done a few times a year, and it was
-   the thing that made every unassigned channel announce エージェントなし. Here it is one form:
-   pick a channel, tick the agents. */
 function _showAssignAgentForm() {
   const form = document.getElementById('assign-agent-form');
   const sel = document.getElementById('assign-agent-channel');
   if (!form || !sel) return;
 
-  const guild = _guildsData.find((g) => g.id === _selectedGuildId);
-  // Only channels that can actually be posted to. Voice channels and category folders in the
-  // list would be choices that cannot work.
-  const postable = (guild?.channels ?? []).filter((c) => c.type === 0 || c.type === 15);
-  if (!postable.length) { showToast('先にチャンネルを取得してください', 'error'); return; }
+  const chans = _discordChannels.filter((c) => c.id || c.channelId || c.key);
+  if (!chans.length) { showToast('登録済みチャンネルがありません', 'warn'); return; }
 
-  sel.innerHTML = postable
-    .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
-    .map((c) => `<option value="${esc(c.id)}">${c.type === 15 ? '🗂' : '#'} ${esc(c.name)}</option>`).join('');
+  sel.innerHTML = chans
+    .slice()
+    .sort((a, b) => (a.key || '').localeCompare(b.key || ''))
+    .map((c) => `<option value="${esc(c.id || c.channelId || c.key)}"># ${esc(c.key || c.id || c.channelId)}</option>`).join('');
   form.style.display = 'block';
   _renderAssignAgentList();
   form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -10449,9 +10080,8 @@ function _renderAssignAgentList() {
   if (!sel || !box) return;
 
   const channelId = sel.value;
-  const guild = _guildsData.find((g) => g.id === _selectedGuildId);
-  const channelName = (guild?.channels ?? []).find((c) => c.id === channelId)?.name || '';
-  const regCh = _discordChannels.find((ch) => String(ch.id || ch.channelId || '') === String(channelId));
+  const regCh = _discordChannels.find((ch) => String(ch.id || ch.channelId || ch.key || '') === String(channelId));
+  const channelName = regCh?.key || '';
   const assignedHere = new Set(regCh?.agents || []);
 
   // An agent posts to exactly one channel, so showing where each one currently sits turns a
@@ -10477,65 +10107,12 @@ function _renderAssignAgentList() {
   }).join('');
 }
 
-function _openAgentMenu(channelId, channelName, event) {
-  const existing = document.getElementById('agent-menu-popup');
-  if (existing) { existing.remove(); }
-  if (_agentMenuChannelId === channelId) { _agentMenuChannelId = null; return; }
-  _agentMenuChannelId = channelId;
-
-  const regCh = _discordChannels.find(ch => String(ch.id || ch.channelId || '') === String(channelId));
-  const assignedHere = new Set(regCh?.agents || []);
-
-  // Build agent → current channel map for exclusivity display
-  const agentCurrentKey = {};
-  for (const ch of _discordChannels) {
-    for (const aid of (ch.agents || [])) agentCurrentKey[aid] = ch.key;
-  }
-
-  const items = REGISTRY.map(reg => {
-    const isHere = assignedHere.has(reg.id);
-    const elsewhere = !isHere && agentCurrentKey[reg.id] ? agentCurrentKey[reg.id] : null;
-    return `<label class="agent-menu-item">
-      <input type="checkbox" ${isHere ? 'checked' : ''}
-        onchange="_toggleAgentOnChannel('${esc(reg.id)}','${esc(channelId)}','${esc(channelName)}',this)">
-      <span style="flex:1">${esc(reg.id.replace('-agent',''))}</span>
-      ${elsewhere ? `<span class="agent-menu-elsewhere">#${esc(elsewhere)}</span>` : ''}
-    </label>`;
-  }).join('');
-
-  const popup = document.createElement('div');
-  popup.id = 'agent-menu-popup';
-  popup.className = 'agent-menu-popup';
-  popup.style.position = 'fixed';
-  popup.style.zIndex = '9000';
-  popup.innerHTML = `<div style="font-size:10px;font-weight:700;color:var(--txt);margin-bottom:8px"># ${esc(channelName)}</div>${items}`;
-
-  const btn = event.target.closest('button') || event.target;
-  const rect = btn.getBoundingClientRect();
-  popup.style.top = (rect.bottom + 6) + 'px';
-  const left = Math.min(rect.left, window.innerWidth - 250);
-  popup.style.left = Math.max(8, left) + 'px';
-  document.body.appendChild(popup);
-
-  setTimeout(() => document.addEventListener('click', _closeAgentMenuOutside, { capture: true, once: false }), 0);
-}
-
-function _closeAgentMenuOutside(e) {
-  const popup = document.getElementById('agent-menu-popup');
-  if (!popup) { document.removeEventListener('click', _closeAgentMenuOutside, { capture: true }); return; }
-  if (!popup.contains(e.target)) {
-    popup.remove();
-    _agentMenuChannelId = null;
-    document.removeEventListener('click', _closeAgentMenuOutside, { capture: true });
-  }
-}
-
 async function _toggleAgentOnChannel(agentId, channelId, channelName, checkbox) {
   const isChecked = checkbox.checked;
   checkbox.disabled = true;
   try {
     // Auto-register channel if not yet registered
-    let regCh = _discordChannels.find(ch => String(ch.id || ch.channelId || '') === String(channelId));
+    let regCh = _discordChannels.find(ch => String(ch.id || ch.channelId || ch.key || '') === String(channelId));
     let key = regCh?.key;
     if (!regCh) {
       key = channelName.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '') || channelId;
@@ -10547,117 +10124,12 @@ async function _toggleAgentOnChannel(agentId, channelId, channelName, checkbox) 
     }
     await saveAgentChannel(agentId, isChecked ? key : '');
     await _loadDiscordChannels();
-    // Re-render the live tree with updated data
-    const guild = _guildsData.find(g => g.id === _selectedGuildId) || _guildsData[0];
-    if (guild) _renderLiveChannels(guild);
+    _renderAssignAgentList();
   } catch (e) {
     checkbox.checked = !isChecked;
     showToast('エラー: ' + e.message, 'error');
   } finally {
     checkbox.disabled = false;
-  }
-}
-
-function _renderNewChannelBotList() {
-  const el = document.getElementById('new-ch-bot-list');
-  if (!el || !REGISTRY.length) return;
-  el.innerHTML = REGISTRY.map(a => `
-    <label style="font-size:10px;display:flex;align-items:center;gap:4px;cursor:pointer;padding:3px 8px;border-radius:6px;background:var(--bg);box-shadow:var(--sh-sm)">
-      <input type="checkbox" data-agent-id="${esc(a.id)}" class="new-ch-bot-check">
-      ${esc(a.id.replace('-agent',''))}
-    </label>`).join('');
-}
-
-function _showCreateCategoryForm() {
-  document.getElementById('create-cat-form').style.display = '';
-  document.getElementById('create-ch-form').style.display = 'none';
-  document.getElementById('new-cat-name')?.focus();
-}
-
-function _showCreateChannelForm() {
-  document.getElementById('create-ch-form').style.display = '';
-  document.getElementById('create-cat-form').style.display = 'none';
-  document.getElementById('new-discord-ch-name')?.focus();
-}
-
-async function createDiscordCategory() {
-  const name = document.getElementById('new-cat-name')?.value.trim();
-  const statusEl = document.getElementById('create-cat-status');
-  const btn = document.getElementById('create-cat-btn');
-  if (!name) { showToast('カテゴリー名を入力してください。', 'warn'); return; }
-  if (!_selectedGuildId) { showToast('先に「読み直す」でチャンネル一覧を読み込んでください。', 'warn'); return; }
-  if (btn) { btn.disabled = true; btn.textContent = '作成中…'; }
-  if (statusEl) statusEl.textContent = '';
-  try {
-    const res = await fetch(apiUrl('/api/discord/channels/create'), {
-      method:'POST', headers:{..._authHeaders(),'Content-Type':'application/json'},
-      body: JSON.stringify({ guildId: _selectedGuildId, name, type: 4 })
-    });
-    const data = await res.json();
-    if (!res.ok) { if (statusEl) statusEl.textContent = 'Error: ' + (data.error || res.status); return; }
-    if (statusEl) statusEl.textContent = `✓ フォルダ「${data.channel.name}」を作成しました`;
-    document.getElementById('new-cat-name').value = '';
-    await _fetchDiscordGuilds();
-  } catch (e) {
-    if (statusEl) statusEl.textContent = 'Error: ' + e.message;
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'フォルダを作成'; }
-  }
-}
-
-function _prefillChannelForm(id, name) {
-  // Auto-open the register form
-  const form = document.getElementById('reg-ch-form');
-  const toggleBtn = document.getElementById('reg-ch-toggle-btn');
-  if (form) form.style.display = '';
-  if (toggleBtn) toggleBtn.textContent = '✕ Cancel';
-  const keyEl = document.getElementById('reg-ch-key');
-  const idEl  = document.getElementById('reg-ch-id');
-  if (keyEl && !keyEl.value) keyEl.value = name.toLowerCase().replace(/[^a-z0-9-]/g, '-');
-  if (idEl) idEl.value = id;
-  form?.scrollIntoView({ behavior:'smooth', block:'center' });
-}
-
-async function createDiscordChannel() {
-  const name = document.getElementById('new-discord-ch-name')?.value.trim();
-  const type = Number(document.getElementById('new-discord-ch-type')?.value || 0);
-  const parentId = document.getElementById('new-discord-ch-parent')?.value || undefined;
-  const isPrivate = document.getElementById('new-discord-ch-private')?.checked || false;
-  const statusEl = document.getElementById('create-discord-ch-status');
-  const btn = document.getElementById('create-discord-ch-btn');
-
-  if (!name) { showToast('チャンネル名を入力してください。', 'warn'); return; }
-  if (!_selectedGuildId) { showToast('先にDiscordからサーバーを取得してください。', 'warn'); return; }
-
-  if (btn) { btn.disabled = true; btn.textContent = '作成中…'; }
-  if (statusEl) statusEl.textContent = '';
-
-  try {
-    const res = await fetch(apiUrl('/api/discord/channels/create'), {
-      method:'POST', headers:{..._authHeaders(),'Content-Type':'application/json'},
-      body: JSON.stringify({
-        guildId: _selectedGuildId, name, type, private: isPrivate,
-        ...(parentId ? { parentId } : {})
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) { if (statusEl) statusEl.textContent = 'Error: ' + (data.error || res.status); return; }
-    if (statusEl) statusEl.textContent = `✓ #${data.channel.name} (${data.channel.id}) を作成しました — 下で登録してください。`;
-    // Auto-register bots selected in the bot list
-    const botChecks = document.querySelectorAll('.new-ch-bot-check:checked');
-    const channelKey = name.toLowerCase().replace(/[^a-z0-9-]/g, '-');
-    for (const cb of botChecks) {
-      await saveAgentChannel(cb.dataset.agentId, channelKey).catch(()=>{});
-    }
-    // Pre-fill the register form
-    _prefillChannelForm(data.channel.id, data.channel.name);
-    // Refresh live channels
-    await _fetchDiscordGuilds();
-    document.getElementById('create-ch-form').style.display = 'none';
-  } catch (e) {
-    if (statusEl) statusEl.textContent = 'Error: ' + e.message;
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Discordに作成'; }
   }
 }
 

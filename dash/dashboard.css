@@ -4160,3 +4160,22 @@ a.nb-art-title:hover{text-decoration:underline}
 .cal-wk-cell .cal-ev-items i>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #cal-job-edit,#cal-sched-edit{display:grid;gap:14px}
 .cal-field>span small{margin-left:6px}
+
+/* ── 運用 › チャンネル (DSC1 M2.4a: /api/channels + /api/routing view) ── */
+html.dg .ch-reg-card{border-radius:18px;padding:14px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh)}
+.ch-routing-wrap{overflow-x:auto;border-radius:16px;background:var(--bg);box-shadow:var(--sh);padding:4px 0}
+html.dg .ch-routing-wrap{background:var(--dg-glass-bg)}
+.ch-routing-table{width:100%;border-collapse:collapse;font-size:12px}
+.ch-routing-table th{padding:8px 10px;text-align:left;color:var(--m);font-size:11px;font-weight:600;border-bottom:1px solid var(--div);white-space:nowrap}
+.ch-routing-table td{padding:8px 10px;border-bottom:1px solid var(--div);vertical-align:middle}
+.ch-routing-table tr:last-child td{border-bottom:none}
+.ch-rt-task{color:var(--txt);font-weight:500}
+.ch-rt-agent{color:var(--m2);font-size:11px;word-break:break-word}
+.ch-rt-ch{white-space:nowrap}
+.ch-rt-select{font-size:11px;padding:4px 8px;border-radius:12px;border:1px solid var(--div);background:var(--bg);color:var(--txt);max-width:140px}
+.ch-rt-select.is-overridden{color:var(--acc);font-weight:600}
+.ch-rt-ovr{font-size:10px;color:var(--acc);margin-left:4px;font-weight:600}
+.ch-ctx-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;background:var(--bg);box-shadow:var(--sh-sm);border-radius:14px}
+html.dg .ch-ctx-row{background:var(--dg-glass-bg)}
+.ch-ctx-key{font-size:12px;color:var(--txt);font-weight:600;min-width:120px;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-ctx-ctl{display:flex;align-items:center;gap:8px;flex:1 1 180px;min-width:0}
