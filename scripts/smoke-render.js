@@ -94,7 +94,7 @@ const sandbox = {
    checks reported a missing name instead of the behaviour they were written to catch. */
 const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','hostOf','_SRC_USE','_WIKI_CAT_JA','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
   '_hpNum','_hpIsStopList','_IP_KIND','_IP_SOURCE','_ALIGN_H','_ALIGN_V','_CAL_KIND_JA',
-  '_CAT_STATUS','_CAT_QUICK','_CAT_DOT','_MONEY_LABEL','_CAT_FMT','_CAT_FLAG','_CAT_MIN_SETTLED','_catFlag','_catNum','_opts',
+  '_CAT_STATUS','_CAT_QUICK','_CAT_DOT','_MONEY_LABEL','_CAT_FMT','_CAT_FLAG','_CAT_MIN_SETTLED','_catFlag','_catNum','_opts','_SKELETON_FALLBACK',
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
@@ -1320,6 +1320,16 @@ let _cpRunNowFlowTest = null;
     const on = api._categoryEditor({ ...cat(undefined), style: { researchFirst: true, tryIt: false, requireTrial: true } });
     if (!toggle(on, 'style.researchFirst') || toggle(on, 'style.tryIt') || !toggle(on, 'style.requireTrial')) throw new Error('stored flags must show as stored');
     return on;
+  });
+  run('_categoryEditor skeletonMode', () => {
+    const picked = (h) => h.match(/<input type="hidden" id="catq-skel-c1" value="([^"]*)">/)?.[1];
+    const def = api._categoryEditor(cat(undefined));
+    if (!def.includes('<span>骨格</span>')) throw new Error('骨格 row missing');
+    if (picked(def) !== 'none') throw new Error(`unset skeletonMode must default to none, got ${picked(def)}`);
+    if (!/quickSetCategory\('c1','style\.skeletonMode','lens'\)/.test(def)) throw new Error('lens chip must save style.skeletonMode');
+    const lens = api._categoryEditor({ ...cat(undefined), style: { skeletonMode: 'lens' } });
+    if (picked(lens) !== 'lens') throw new Error('stored lens skeletonMode must be selected');
+    return lens;
   });
   run('_categoryEditor trendMode', () => {
     const picked = (h) => h.match(/<input type="hidden" id="catq-trend-c1" value="([^"]*)">/)?.[1];
