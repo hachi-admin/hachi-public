@@ -1400,6 +1400,13 @@ function _renderTopics() {
           <span class="ac-desc">記事や動画の URL を渡すと、その内容を踏まえた考察記事を1本だけ書きます。カテゴリには属しません。</span>
         </span>
       </button>
+      <button class="act-card" onclick="showNewCategory()" title="テーマを書いてマガジンを1つ作ります">
+        <span class="ac-ico"><i class="ni ni-articles" aria-hidden="true"></i></span>
+        <span class="ac-txt">
+          <span class="ac-title">マガジンを作る</span>
+          <span class="ac-desc">名前とテーマを書いて作ります。停止中・下書きで止める設定で始まるので、勝手には公開されません。</span>
+        </span>
+      </button>
       ${/* 未設定を埋める used to stand here, and does not any more.
             It existed because the eleven categories predating the styling rule had no 文字スタイル and
             no 画風, and a toolbar button was the way to fix them in bulk. That backlog is gone —
@@ -3282,6 +3289,12 @@ function _segPick(btn) {
   if (h) h.textContent = btn.dataset.hint || '';
 }
 const _opts = (list) => (list || []).map((o) => ({ id: o.id, label: o.label || o.id, hint: o.hint || '' }));
+// Used when /meta has not loaded; the server's skeletonModes (hachi-core #288) win when present.
+const _SKELETON_FALLBACK = [
+  { id: 'none', label: '使わない', hint: '2誌の固定骨格を使わない（既定）' },
+  { id: 'verify', label: '誌1（検証）', hint: '答えは最後。何が起きた→仕組み→確かめた→分からなかったこと→次に見る数字' },
+  { id: 'lens', label: '誌2（レンズ）', hint: '答えは最初。問い→答え→レンズ→材料→当てはまらない例→持ち帰り' },
+];
 
 /* Saves on tap. These are the settings most often changed, and each is a single value, so there
    is nothing to batch: the tap is the decision. The panel is not re-rendered — that threw away
@@ -3396,6 +3409,9 @@ function _categoryEditor(c) {
           { id: 'mashup', label: '掛け合わせ', hint: '国内外のトレンドを投入し、全案を掛け合わせ型で構成する' },
         ]),
         style.trendMode || 'none', { on: q('style.trendMode') })}</div>
+      <div class="cat-row"><span>骨格</span>${_seg(`catq-skel-${c.id}`,
+        _opts(CAT_META?.skeletonModes?.length ? CAT_META.skeletonModes : _SKELETON_FALLBACK),
+        style.skeletonMode || 'none', { on: q('style.skeletonMode') })}</div>
       <div class="cat-row"><span>始め方</span>${_seg(`catq-approval-${c.id}`,
         _opts(CAT_META?.approvalModes || [{ id: 'auto', label: '自動' }, { id: 'propose', label: '案を選ぶ' }]),
         c.approvalMode ?? 'auto', { on: q('approvalMode') })}</div>
@@ -4508,6 +4524,53 @@ async function submitArticleFromUrl() {
   }).catch(() => null);
   document.getElementById('article-url-modal')?.remove();
   showToast(res?.ok ? '記事を書き始めました。完成すると #articles に投稿されます。' : '起動に失敗しました', res?.ok ? 'success' : 'error');
+}
+
+/* A magazine typed in by hand (POST /api/article-categories). It starts paused and in `hold`, so
+   nothing is scheduled or published until the user changes either: 今すぐ書く still works on a
+   paused magazine and the draft waits in 確認待ち. Built for the ADR1 trial of the two skeletons. */
+function showNewCategory() {
+  document.getElementById('new-cat-modal')?.remove();
+  const modal = document.createElement('div');
+  modal.id = 'new-cat-modal';
+  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)';
+  const skel = _opts(CAT_META?.skeletonModes?.length ? CAT_META.skeletonModes : _SKELETON_FALLBACK);
+  modal.innerHTML = `
+    <div style="background:var(--bg);box-shadow:var(--sh-lg);border-radius:16px;width:min(520px,95vw);display:flex;flex-direction:column;padding:20px;gap:12px">
+      <div style="font-weight:700;font-size:14px;color:var(--txt,var(--fg))">マガジンを作る</div>
+      <div style="font-size:11px;color:var(--m)">停止中・下書きで止める設定で作ります。作ったあと「今すぐ書く」で1本だけ下書きを作れます。</div>
+      <input class="form-input" id="nc-name" placeholder="名前 例: 数字で確かめる" style="font-size:12px">
+      <textarea class="form-input" id="nc-def" rows="3" placeholder="テーマ 例: 話題の主張を公開データで確かめ、分かったことと分からなかったことを分けて書く" style="font-size:12px"></textarea>
+      <div class="cat-row"><span>骨格</span>${_seg('nc-skel', skel, 'none')}</div>
+      <div style="display:flex;gap:8px">
+        <button class="save-btn" onclick="submitNewCategory()">作る</button>
+        <button class="act-btn" onclick="document.getElementById('new-cat-modal').remove()">キャンセル</button>
+      </div>
+    </div>`;
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  document.body.appendChild(modal);
+  document.getElementById('nc-name').focus();
+}
+
+async function submitNewCategory() {
+  const name = _catVal('nc-name').trim();
+  const definition = _catVal('nc-def').trim();
+  if (!name || !definition) { showToast('名前とテーマを入れてください', 'error'); return; }
+  const json = { ..._authHeaders(), 'Content-Type': 'application/json' };
+  const res = await fetch(apiUrl('/api/article-categories'), {
+    method: 'POST', headers: json,
+    body: JSON.stringify({ name, definition, status: 'paused', style: { skeletonMode: _catVal('nc-skel') || 'none' } }),
+  }).catch(() => null);
+  const data = res?.ok ? await res.json().catch(() => null) : null;
+  if (!data?.id) { showToast('作れませんでした', 'error'); return; }
+  // approvalMode is not a POST field; set it before anything can be written.
+  const held = await fetch(apiUrl(`/api/article-categories/${data.id}`), {
+    method: 'PATCH', headers: json, body: JSON.stringify({ approvalMode: 'hold' }),
+  }).catch(() => null);
+  document.getElementById('new-cat-modal')?.remove();
+  showToast(held?.ok ? '作りました（停止中・下書きで止める）' : '作りましたが「下書きで止める」にできませんでした。始め方を確かめてください',
+    held?.ok ? 'success' : 'error');
+  _loadTopics();
 }
 
 async function scoutTopicsNow() {
