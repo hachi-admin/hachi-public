@@ -4160,3 +4160,20 @@ a.nb-art-title:hover{text-decoration:underline}
 .cal-wk-cell .cal-ev-items i>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #cal-job-edit,#cal-sched-edit{display:grid;gap:14px}
 .cal-field>span small{margin-left:6px}
+
+/* 画像比較 (dash/image-compare.js) */
+.ic-hd{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--m);margin:0 4px 10px}
+.ic-list{display:flex;flex-direction:column;gap:12px;padding-bottom:84px}
+.ic-card{display:flex;flex-direction:column;gap:8px;background:var(--bg);box-shadow:var(--sh);border-radius:12px;padding:12px}
+.ic-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.ic-title{font-size:14px;font-weight:700;color:var(--txt);min-width:0;overflow-wrap:anywhere}
+.ic-head .ws-tag{flex:none}
+.ic-meta,.ic-note,.ic-spent{font-size:12px;color:var(--m);font-variant-numeric:tabular-nums}
+.ic-acts{display:flex;flex-wrap:wrap;gap:8px}
+.ic-result{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.ic-prompt-id{font-size:12px;font-weight:700;color:var(--txt);margin-bottom:6px;overflow-wrap:anywhere}
+.ic-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.ic-tile{margin:0;display:flex;flex-direction:column;gap:4px}
+.ic-tile img,.ic-noimg{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;display:block;background:color-mix(in srgb,var(--m2) 22%,var(--bg))}
+.ic-noimg{display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--red);padding:6px;box-sizing:border-box;text-align:center}
+.ic-tile figcaption{font-size:11px;color:var(--m);overflow-wrap:anywhere}

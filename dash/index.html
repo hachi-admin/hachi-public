@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=191">
-<link rel="stylesheet" href="dashboard.css?v=191">
-<link rel="stylesheet" href="../shared/glass.css?v=191">
+<link rel="stylesheet" href="../shared/neu.css?v=192">
+<link rel="stylesheet" href="dashboard.css?v=192">
+<link rel="stylesheet" href="../shared/glass.css?v=192">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -224,6 +224,12 @@
       <button class="refresh-btn" onclick="_loadImagePrompts()" style="font-size:11px">&#8635; 更新</button>
     </div>
     <div id="image-prompts-list" class="feed-box"></div>
+  </section>
+
+  <!-- 画像比較 — reviewed image-model comparison plans, queued with a tap and read back (dash/image-compare.js). -->
+  <section class="page" id="page-image-compare" data-dest="articles">
+    <div class="page-hd"><div class="page-title">画像比較</div></div>
+    <div id="image-compare-body"></div>
   </section>
 
   <!-- ── New recipe from reference images ──────────────────────────────────────
@@ -1078,15 +1084,16 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=191"></script>
-<script src="x-affiliate.js?v=191"></script>
+<script src="../shared/ui.js?v=192"></script>
+<script src="x-affiliate.js?v=192"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=191"></script>
-<script src="control-plane.js?v=191"></script>
-<script src="held.js?v=191"></script>
-<script src="note-batches.js?v=191"></script>
-<script src="dev-board.js?v=191"></script>
-<script src="app.js?v=191"></script>
-<script src="office.js?v=191"></script>
+<script src="budget.js?v=192"></script>
+<script src="control-plane.js?v=192"></script>
+<script src="held.js?v=192"></script>
+<script src="image-compare.js?v=192"></script>
+<script src="note-batches.js?v=192"></script>
+<script src="dev-board.js?v=192"></script>
+<script src="app.js?v=192"></script>
+<script src="office.js?v=192"></script>
 </body>
 </html>

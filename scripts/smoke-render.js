@@ -1341,6 +1341,37 @@ let _cpRunNowFlowTest = null;
     return h;
   });
 }
+{
+  const icSrc = fs.readFileSync(path.join(root, 'dash/image-compare.js'), 'utf8');
+  const ic = new Function('esc', `${icSrc}\nreturn { _icCard, _icGrid, _renderImageCompare, setPlans: (a) => { _icPlans = a; }, setRun: (n, r) => { _icRuns.set(n, r); _icOpen = n; } };`)(esc);
+  const plan = { name:'sim1-m2-preview', title:'下見', models:['gemini-3.1-flash-lite-image'], prompts:['01-A'], images:12, usd:0.42, maxUsd:1.7 };
+  run('_icCard not queued', () => {
+    const h = ic._icCard({ ...plan, task:null });
+    if (!h.includes("queueImageCompare('sim1-m2-preview'") || !h.includes('$0.42')) throw new Error('unqueued plan needs 依頼する with its price');
+    return h;
+  });
+  run('_icCard pending has no button', () => {
+    const h = ic._icCard({ ...plan, task:{ status:'pending' } });
+    if (h.includes('queueImageCompare')) throw new Error('a pending run must not be queued again');
+    return h;
+  });
+  run('_icCard failed can be queued again', () => {
+    const h = ic._icCard({ ...plan, task:{ status:'failed' } });
+    if (!h.includes('もう一度依頼する')) throw new Error('a failed run needs もう一度依頼する');
+    return h;
+  });
+  run('_icCard broken plan', () => ic._icCard({ name:'broken', error:'unreadable: x' }));
+  run('_icCard completed with pictures', () => {
+    ic.setRun('sim1-m2-preview', { status:'completed', result:{ spentUsd:0.42, results:[
+      { prompt:'01-A', model:'gemini-3.1-flash-lite-image', url:'https://example.com/a.png', error:null },
+      { prompt:'01-A', model:'imagen-4', url:null, error:'blocked' }, { prompt:'02-A', model:'imagen-4', url:null, error:null }] } });
+    const h = ic._icCard({ ...plan, task:{ status:'completed' } });
+    if (!h.includes('https://example.com/a.png') || !h.includes('blocked') || (h.match(/class="ic-prompt"/g) || []).length !== 2) throw new Error('result grid lost a prompt, picture or error');
+    return h;
+  });
+  run('_icGrid empty', () => ic._icGrid({ result:null }));
+  run('_renderImageCompare empty', () => { ic.setPlans([]); return ic._renderImageCompare(); });
+}
 let _nbFlowTest = null;
 {
   const nbSrc = fs.readFileSync(path.join(root, 'dash/note-batches.js'), 'utf8');
