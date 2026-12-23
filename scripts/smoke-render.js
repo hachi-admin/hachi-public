@@ -1760,238 +1760,36 @@ let _nbFlowTest = null;
     return 'ok';
   });
 }
-let _devBoardLoadTest = null;
 {
-  const devSrc = fs.readFileSync(path.join(root, 'dash/dev-board.js'), 'utf8');
-  const db = new Function('esc', `${devSrc}\nreturn { _renderDevBoard, _devIssueRow, _devBlockedRow, _devParseSpecRef, _devCompareVer, _devDecision };`)(esc);
-  const now = Date.parse('2026-12-08T08:00:00Z');
-  const specs = [
-    { id: 'note-bulk-v2', title: 'note-bulk-v2', version: '1.1', status: 'approved', path: 'docs/specs/note-bulk-v2.md' },
-    { id: 'agent-control-v2', title: 'agent-control-v2', version: '1.0', status: 'shifting', path: 'docs/specs/agent-control-v2.md' },
-  ];
-  const issues = [
-    { repo: 'hachi-core', number: 199, title: 'カテゴリを hold に切替（dry run）', stage: 'ready-for-ai', proj: 'proj:note-bulk', specRef: 'docs/specs/note-bulk-v2.md@v1.1', pr: { number: 187, state: 'open', checks: 'pending' } },
-    { repo: 'hachi-core', number: 200, title: 'tasks-article.js 分割', stage: 'in-review', proj: 'note-bulk', specRef: 'note-bulk-v2@v1.1', pr: { number: 197, state: 'open', checks: 'passing' } },
-    { repo: 'hachi-public', number: 55, title: 'Dash 開発パネル', stage: 'idea', proj: 'note-bulk', pr: { number: 56, state: 'open', checks: 'failing' } },
-    { repo: 'hachi-core', number: 203, title: 'Mac の Hachi 作業ユーザー設定', stage: 'stage:blocked-decision', proj: 'agent-control' },
-    { repo: 'hachi-core', number: 202, title: '48 エージェントの棚卸し', stage: 'spec', proj: 'agent-control', specRef: 'docs/specs/agent-control-v2.md@v1.0' },
-    { repo: 'hachi-core', number: 204, title: 'repo-pr ジョブ', stage: 'ready-for-ai', proj: 'agent-control', specRef: 'docs/specs/agent-control-v2.md@v0.9' },
-  ];
-  run('_renderDevBoard null + empty', () => {
-    const a = db._renderDevBoard(null, now);
-    const b = db._renderDevBoard({ specs: [], issues: [] }, now);
-    if (!a.includes('bud-empty') || !b.includes('bud-empty')) throw new Error('missing empty state');
-    return a + b;
-  });
-  run('_renderDevBoard full board', () => {
-    const h = db._renderDevBoard({ specs, issues, fetchedAt: '2026-12-08T07:57:00Z' }, now);
-    const blockedPos = h.indexOf('dev-card-blocked');
-    const notePos = h.indexOf('>note-bulk<');
-    const specsPos = h.indexOf('aria-label="仕様書"');
-    if (blockedPos < 0 || notePos < 0 || !(blockedPos < notePos && notePos < specsPos)) {
-      throw new Error('card order must be 判断待ち -> proj groups -> 仕様書');
+  run('dev-board and pixel office removed from dash/ (SYS1 M2.3a)', () => {
+    for (const gone of ['dash/dev-board.js', 'dash/office.js']) {
+      if (fs.existsSync(path.join(root, gone))) throw new Error(`${gone} must be removed`);
     }
-    if ((h.match(/Mac の Hachi 作業ユーザー設定/g) || []).length !== 1) {
-      throw new Error('判断待ち issue must not be duplicated inside its proj card');
-    }
-    for (const want of [
-      '判断待ち', 'レビュー', 'AI待ち', '仕様', 'アイデア',
-      'core #203 · agent-control',
-      'Tandem で回答 ↗',
-      'href="https://hachi-org.github.io/tandem/?board=hachi" target="_blank" rel="noopener"',
-      '仕様 v1.1', '仕様 v1.0', '仕様 v0.9', '仕様が更新済み', '承認済み', '見直し中',
-      'PR #187 確認中', 'PR #197', 'PR #56 失敗',
-      'dg-dot is-ok', 'dg-dot is-warn', 'dg-dot is-bad', 'dg-dot is-off',
-      'https://github.com/hachi-admin/hachi-core/issues/203',
-      'https://github.com/hachi-admin/hachi-public/issues/55',
-      'https://github.com/hachi-admin/hachi-core/blob/main/docs/specs/note-bulk-v2.md',
-      'v1.1', 'v1.0', '3分前',
-    ]) {
-      if (!h.includes(want)) throw new Error(`dev board missing ${want}`);
-    }
-    return h;
-  });
-  run('_renderDevBoard escaping + safe urls', () => {
-    const h = db._renderDevBoard({
-      specs: [{ id: 's1', title: '<b>spec</b>', version: '2.0', status: 'draft', path: 'docs/specs/s1.md', url: 'javascript:alert(1)' }],
-      issues: [{ repo: 'hachi-core', number: 9, title: '<img src=x onerror=1>', stage: 'ready-for-ai', proj: 'p1', url: 'javascript:alert(2)', specDrift: true }],
-    }, now);
-    if (h.includes('javascript:') || h.includes('<img ') || h.includes('<b>spec</b>')) {
-      throw new Error('unsafe URL or raw HTML leaked into dev board');
-    }
-    if (!h.includes('https://github.com/hachi-admin/hachi-core/issues/9') || !h.includes('仕様が更新済み')) {
-      throw new Error('fallback GitHub URL or explicit specDrift flag missing');
-    }
-    return h;
-  });
-  run('_renderDevBoard specDrift object from API', () => {
-    const h = db._renderDevBoard({
-      specs: [],
-      issues: [{ repo: 'hachi-core', number: 10, title: 'drift', stage: 'ready-for-ai', proj: 'p1', specRef: 'docs/specs/p1.md@v1.0', specDrift: { pinned: '1.0', current: '1.1' } }],
-    }, now);
-    if (!h.includes('仕様が更新済み') || !h.includes('title="v1.0 → v1.1"')) {
-      throw new Error('object specDrift must show the chip with a v<pinned> → v<current> tooltip');
-    }
-    return h;
-  });
-  run('dash/index.html + app.js dev board wiring', () => {
     const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
-    const devScript = html.indexOf('src="dev-board.js');
-    const appScript = html.indexOf('src="app.js');
-    if (!html.includes('id="page-dev" data-dest="ops"') || !html.includes('id="dev-board-body"')) {
-      throw new Error('dash/index.html missing #page-dev or #dev-board-body');
+    for (const banned of ['page-dev', 'dev-board-body', 'dev-board.js', 'office.js']) {
+      if (html.includes(banned)) throw new Error(`dash/index.html still references ${banned}`);
     }
-    if (devScript < 0 || appScript < 0 || devScript > appScript) {
-      throw new Error('dev-board.js must load before app.js in dash/index.html');
+    for (const banned of ["['dev','開発']", '_loadDevBoard', 'HachiOffice']) {
+      if (src.includes(banned)) throw new Error(`dash/app.js still references ${banned}`);
     }
-    if (!src.includes("['dev','開発']") || !src.includes('_loadDevBoard()')) {
-      throw new Error('dash/app.js missing 運用 › 開発 registration or _loadDevBoard hook');
+    const cpSrc = fs.readFileSync(path.join(root, 'dash/control-plane.js'), 'utf8');
+    for (const banned of ['setOpsView', 'cp-office', 'オフィス']) {
+      if (cpSrc.includes(banned)) throw new Error(`dash/control-plane.js still references ${banned}`);
     }
-    return 'ok';
-  });
-  run('_renderDevBoard 判断待ち read-only rows + Tandem link (no inline form)', () => {
-    const h = db._renderDevBoard({
-      viewer: 'lucasmasuno',
-      specs: [{ id: 'dash-theme', title: 'dash-theme', version: '1.2', status: 'approved', path: 'docs/specs/dash-theme.md' }],
-      issues: [
-        {
-          repo: 'hachi-public',
-          number: 95,
-          title: '画面のテーマ',
-          stage: 'blocked-decision',
-          proj: 'governance',
-          specRef: 'docs/specs/dash-theme.md@v1.2',
-          createdAt: '2026-12-06T08:00:00Z',
-          decision: {
-            question: '画面のテーマはどちらにしますか？',
-            options: [
-              { label: 'フラット', effect: '軽いが、全画面の調整が必要' },
-              { label: 'ガラス風', effect: '今のDashに近い。追加作業が少ない', recommended: true },
-            ],
-            decider: '@lucasmasuno',
-            spec: 'docs/specs/dash-theme.md@v1.2',
-          },
-        },
-        {
-          repo: 'hachi-core',
-          number: 203,
-          title: 'Mac の作業ユーザー設定',
-          stage: 'blocked-decision',
-          proj: 'agent-control',
-          decision: {
-            question: '作業ユーザーはどれにしますか？',
-            options: [{ label: 'A' }, { label: 'B' }],
-            decider: 'dev2',
-          },
-        },
-        {
-          repo: 'hachi-core',
-          number: 210,
-          title: 'すでに決まった課題',
-          stage: 'decided',
-          proj: 'governance',
-        },
-      ],
-    }, now);
-    for (const want of [
-      '画面のテーマはどちらにしますか？',
-      '作業ユーザーはどれにしますか？',
-      'public #95 · governance · 決める人 @lucasmasuno',
-      'core #203 · agent-control · 決める人 @dev2',
-      'https://github.com/hachi-admin/hachi-core/blob/main/docs/specs/dash-theme.md',
-      '仕様 v1.2',
-      '起票 2日前',
-      'https://github.com/hachi-admin/hachi-public/issues/95',
-      'https://github.com/hachi-admin/hachi-core/issues/203',
-      'Tandem で回答 ↗',
-      'href="https://hachi-org.github.io/tandem/?board=hachi" target="_blank" rel="noopener"',
-      'すでに決まった課題',
-      '決定済み',
-    ]) {
-      if (!h.includes(want)) throw new Error(`read-only blocked card missing ${want}`);
-    }
-    if ((h.match(/Tandem で回答 ↗/g) || []).length !== 2) {
-      throw new Error('every active 判断待ち row must link to Tandem');
-    }
-    for (const banned of [
-      '<input', 'type="radio"', '<textarea', 'その他（自由に書く）',
-      '決定して GitHub に反映', '今回は見送る', '⭐ おすすめ',
-      '判断待ち · あなたの担当', '判断待ち · ほかの人',
-    ]) {
-      if (h.includes(banned)) throw new Error(`inline decision form remnant found: ${banned}`);
-    }
-    if (devSrc.includes('/api/dev/decisions')) {
-      throw new Error('dash/dev-board.js must not call /api/dev/decisions');
-    }
-    return h;
-  });
-  run('_renderDevBoard shows 決定済み when label is gone + escapes decision fields', () => {
-    const h = db._renderDevBoard({
-      viewer: 'lucasmasuno',
-      specs: [],
-      issues: [
-        {
-          repo: 'hachi-public',
-          number: 96,
-          title: 'label gone',
-          stage: 'blocked-decision',
-          labels: ['stage:decided', 'proj:governance'],
-          decision: {
-            question: '<b>どの案にしますか？</b>',
-            options: [{ label: '<img src=x>', effect: '<script>1</script>' }, { label: 'B' }],
-            decider: '<lucas>',
-          },
-        },
-      ],
-    }, now);
-    if (!h.includes('決定済み') || h.includes('Tandem で回答 ↗')) {
-      throw new Error('issue without stage:blocked-decision label must show 決定済み without Tandem answer link');
-    }
-    if (h.includes('<b>どの案にしますか？</b>') || h.includes('<img src=x>') || h.includes('<script>')) {
-      throw new Error('raw HTML leaked into decision row');
-    }
-    return h;
-  });
-  run('dev-board _loadDevBoard fetches /api/dev/board read-only', () => {
-    const calls = [];
-    const host = { innerHTML: '' };
-    const fakeDoc = { getElementById: (id) => (id === 'dev-board-body' ? host : null) };
-    const boardPayload = {
-      specs: [{ id: 'dash-refresh', title: 'dash-refresh', version: '1.0', status: 'approved', path: 'docs/specs/dash-refresh.md' }],
-      issues: [
-        {
-          repo: 'hachi-public',
-          number: 95,
-          title: 'テーマ選択',
-          stage: 'blocked-decision',
-          proj: 'dash-refresh',
-          decision: { question: 'テーマはどれ？', decider: 'lucasmasuno' },
-        },
-      ],
+    const page = { firstChild: null, inserted: null, insertBefore(node) { this.inserted = node; } };
+    const created = [];
+    const fakeDoc = {
+      getElementById: (id) => (id === 'page-overview' ? page : null),
+      createElement: (tag) => { const el = { tag, id: '', className: '', innerHTML: '' }; created.push(el); return el; },
     };
-    const fakeFetch = async (url, opts = {}) => {
-      calls.push({ url, opts });
-      if (url.endsWith('/api/dev/board')) {
-        return { ok: true, status: 200, json: async () => boardPayload };
-      }
-      return { ok: false, status: 404, json: async () => ({ error: 'not found' }) };
-    };
-    const rt = new Function(
-      'esc', 'apiUrl', '_authHeaders', '_handleUnauthorized', 'fetch', 'document',
-      `${devSrc}\nreturn { _loadDevBoard };`
-    )(esc, (p) => `https://api.test${p}`, () => ({ Authorization: 'Bearer test' }), () => {}, fakeFetch, fakeDoc);
-    _devBoardLoadTest = async () => {
-      await rt._loadDevBoard();
-      if (calls.length !== 1 || calls[0].url !== 'https://api.test/api/dev/board') {
-        throw new Error('_loadDevBoard must only GET /api/dev/board');
-      }
-      if (!host.innerHTML.includes('Tandem で回答 ↗') || !host.innerHTML.includes('https://hachi-org.github.io/tandem/?board=hachi')) {
-        throw new Error('_loadDevBoard did not render Tandem link');
-      }
-      if (host.innerHTML.includes('<input') || host.innerHTML.includes('決定して GitHub に反映')) {
-        throw new Error('_loadDevBoard rendered removed inline decision controls');
-      }
-    };
+    const cp = new Function('esc', 'document', `${cpSrc}\nreturn { _cpMount };`)(esc, fakeDoc);
+    const mounted = cp._cpMount();
+    if (!mounted || mounted !== page.inserted || !mounted.innerHTML.includes('id="cp-body"') || !mounted.innerHTML.includes('onclick="_loadPipelines(true)"')) {
+      throw new Error('_cpMount did not mount pipeline bar and #cp-body');
+    }
+    if (mounted.innerHTML.includes('オフィス') || mounted.innerHTML.includes('setOpsView')) {
+      throw new Error('_cpMount still renders removed office toggle');
+    }
     return 'ok';
   });
 }
@@ -2132,16 +1930,6 @@ if (typeof _nbFlowTest === 'function') {
     console.log('\u2713 note-batches async export & cancel assertions');
   } catch (err) {
     console.log(`\u2717 note-batches async export & cancel assertions: ${err.message}`);
-    fail++;
-  }
-}
-
-if (typeof _devBoardLoadTest === 'function') {
-  try {
-    await _devBoardLoadTest();
-    console.log('\u2713 dev-board async load assertions');
-  } catch (err) {
-    console.log(`\u2717 dev-board async load assertions: ${err.message}`);
     fail++;
   }
 }
