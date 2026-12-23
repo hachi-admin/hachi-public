@@ -98,7 +98,7 @@ const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_T
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
-const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayTandemHtml','_todayUpcomingHtml','_jstDay','_todayRecentHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_renderRoutingTable','_renderRegisteredChannels','_showAssignAgentForm','_renderAssignAgentList','_toggleAgentOnChannel','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
+const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayTandemHtml','_todayUpcomingHtml','_jstDay','_todayRecentHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_freshChip','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_renderRoutingTable','_renderRegisteredChannels','_showAssignAgentForm','_renderAssignAgentList','_toggleAgentOnChannel','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
   // Helpers the editor renderers call, listed for the same reason as the consts above.
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
@@ -303,6 +303,20 @@ run('_renderFactChecks remfailed', () => { sandbox.window._factChecks = [{id:'d3
 run('_buildSourceRows',        () => api._buildSourceRows([{id:'s1',name:'ITmedia AI+',type:'rss',domain:'news',url:'https://www.itmedia.co.jp/news/rss.xml',enabled:true},{id:'s2',name:'停止中ソース',type:'url',domain:'web',url:'not a url',enabled:false}]));
 run('_buildSourceRows empty',  () => api._buildSourceRows([]));
 run('_buildArticleRows empty', () => api._buildArticleRows());
+// 賞味期限 chips: expired, last day, soon, far, evergreen, and none once published.
+run('_freshChip states', () => {
+  const now = Date.parse('2026-12-24T03:00:00Z');   // 12:00 JST on the 24th
+  const chip = (freshUntil, status = 'draft') => api._freshChip({ freshUntil, status }, now);
+  const want = [['2026-12-23', '期限切れ'], ['2026-12-24', '今日まで'], ['2026-12-26', 'あと2日'], ['2027-01-10', 'あと17日']];
+  for (const [d, label] of want) if (!chip(d).includes(label)) throw new Error(`${d}: expected ${label}, got ${chip(d)}`);
+  if (chip('') || chip(undefined) || chip('2026-12-23', 'published')) throw new Error('evergreen or published article got a chip');
+  return want.map(([d]) => chip(d)).join('');
+});
+run('_buildArticleRows fresh', () => {
+  sandbox.CAT_ARTICLES.splice(0, sandbox.CAT_ARTICLES.length, { id:'a1', title:'大雪の備え', status:'draft', categoryId:'c1', freshUntil:'2000-01-01' });
+  try { const out = api._buildArticleRows(); if (!out.includes('期限切れ')) throw new Error('expired draft row has no chip'); return out; }
+  finally { sandbox.CAT_ARTICLES.splice(0); }
+});
 run('_wikiCard full',          () => api._wikiCard({ slug:'ai-agents', title:'AIエージェントの設計', category:'技術', summary:'エージェントの責務分割について。', concepts:['責務分割','権限'], updatedAt:new Date().toISOString() }));
 // Older pages predate the summary field; the card must degrade rather than render a blank block.
 run('_wikiCard no summary',    () => api._wikiCard({ slug:'old', title:'古いページ' }));
