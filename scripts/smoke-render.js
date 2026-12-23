@@ -56,7 +56,13 @@ const sandbox = {
   _catFlaggedOnly:false,
   _wikiSelectMode:false, _wikiSelected:new Set(),
   CAT_META:{ heroTemplates:[{id:'dark_flat',label:'黒地・白抜き'},{id:'colour_block',label:'色地・白文字'}] },
-  _guildsData:[], _selectedGuildId:null,
+  _discordChannels:[],
+  _chHooks: { saveAgentChannel: async () => {}, _loadDiscordChannels: async () => {} },
+  saveAgentChannel: (...a) => sandbox._chHooks.saveAgentChannel(...a),
+  _loadDiscordChannels: (...a) => sandbox._chHooks._loadDiscordChannels(...a),
+  apiUrl: (p) => p,
+  _authHeaders: () => ({}),
+  fetch: async () => ({ ok: true, json: async () => ({}) }),
   PROJECT_LANG:'JP', _I18N:{ JP:{ 'empty-factchecks':'なし','empty-sources':'なし','empty-blocked':'なし',
     'stat-agents':'エージェント','kpi-running':'実行中','kpi-completed':'完了','kpi-failed':'失敗',
     'inbox-pending':'未対応','inbox-done':'対応済み','ignored':'無視','act-done':'対応済み','act-ignore':'無視' } },
@@ -86,13 +92,13 @@ const sandbox = {
    evaluating to undefined — so the check fails for a reason unrelated to what it guards. That is
    how this suite went quietly red: the editor grew helpers, these lists did not, and thirteen
    checks reported a missing name instead of the behaviour they were written to catch. */
-const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','hostOf','TAG_VOCAB','_SRC_USE','_WIKI_CAT_JA','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
+const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','hostOf','_SRC_USE','_WIKI_CAT_JA','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
   '_hpNum','_hpIsStopList','_IP_KIND','_IP_SOURCE','_ALIGN_H','_ALIGN_V','_CAL_KIND_JA',
   '_CAT_STATUS','_CAT_QUICK','_CAT_DOT','_MONEY_LABEL','_CAT_FMT','_CAT_FLAG','_CAT_MIN_SETTLED','_catFlag','_catNum','_opts',
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
-const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayTandemHtml','_todayUpcomingHtml','_jstDay','_todayRecentHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_tagSuggestions','_tagVocabFor','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
+const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayTandemHtml','_todayUpcomingHtml','_jstDay','_todayRecentHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_renderRoutingTable','_renderRegisteredChannels','_showAssignAgentForm','_renderAssignAgentList','_toggleAgentOnChannel','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
   // Helpers the editor renderers call, listed for the same reason as the consts above.
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
@@ -128,7 +134,7 @@ for (const n of fns) {
   while (/\s/.test(src[j] || '')) j++;
   // Brace-match to the end of the function body.
   let d = 0;
-  const start = i;
+  const start = src.slice(Math.max(0, i - 6), i) === 'async ' ? i - 6 : i;
   for (let k = j; k < src.length; k++) {
     if (src[k] === '{') d++;
     else if (src[k] === '}') { d--; if (d === 0) { code += src.slice(start, k + 1) + '\n'; break; } }
@@ -298,18 +304,64 @@ run('_fmtBytes scales',            () => [0, 512, 4096, 5.2e6, 3.8e9].map(api._f
 // _loadConnections, which is stubbed here since the assertion is about the synchronous summary.
 run('_renderSettingsOverview',     () => { api._renderSettingsOverview(); return String(store['settings-summary'] ?? store.last ?? 'ok'); });
 
-// Tag suggestions must produce something for a channel with no tags anywhere on the server —
-// the case the old copy-from-elsewhere version could not handle at all.
-run('_tagSuggestions bare forum',  () => {
-  const out = api._tagSuggestions({ id:'c1', name:'bug-reports', availableTags:[] }, ['log-monitor-agent'], ['log_monitor']);
-  if (!out.length) throw new Error('no suggestions for an untagged forum');
-  if (!out.some(t => t.name === '緊急')) throw new Error('triage vocabulary not matched for a bug channel');
-  return out.map(t => t.name).join(' ');
+// Channels page must work without /api/discord/* or _guildsData (DSC1 M2.4a).
+run('dash has no /api/discord/ calls', () => {
+  const dashDir = path.join(root, 'dash');
+  for (const name of fs.readdirSync(dashDir)) {
+    const content = fs.readFileSync(path.join(dashDir, name), 'utf8');
+    if (content.includes('/api/discord/')) throw new Error(`${name} still calls /api/discord/`);
+  }
+  return 'ok';
 });
-run('_tagSuggestions excludes existing', () => {
-  const out = api._tagSuggestions({ id:'c1', name:'bug-reports', availableTags:[{name:'緊急'}] }, [], ['log_monitor']);
-  if (out.some(t => t.name === '緊急')) throw new Error('suggested a tag the channel already has');
-  return out.map(t => t.name).join(' ');
+run('_renderRoutingTable rows + empty', () => {
+  const host = { innerHTML: '' };
+  _dom = { 'routing-table': host };
+  api._renderRoutingTable(
+    [{ taskType: 'log_monitor', agentId: 'log-monitor-agent', channelKey: 'log-monitoring', overridden: true }],
+    [{ key: 'alerts' }],
+  );
+  if (!host.innerHTML.includes('_saveRouting(\'log_monitor\'')) throw new Error('routing select handler missing');
+  if (!host.innerHTML.includes('alerts')) throw new Error('custom channel key missing from routing select');
+  api._renderRoutingTable([], []);
+  if (!host.innerHTML.includes('送り先の設定はまだありません')) throw new Error('empty routing message missing');
+  _dom = null;
+  return 'ok';
+});
+run('_renderRegisteredChannels + assign form without _guildsData', () => {
+  sandbox._discordChannels.splice(0, sandbox._discordChannels.length,
+    { key: 'log-monitoring', id: '12345', agents: ['log-monitor-agent'] },
+    { key: 'releases', id: '67890', agents: [] },
+  );
+  sandbox.REGISTRY.splice(0, sandbox.REGISTRY.length,
+    { id: 'log-monitor-agent', name: 'Log Monitor', nameJp: '監視', descJp: '障害を監視' },
+  );
+  const listHost = { innerHTML: '' };
+  const formHost = { style: { display: 'none' }, scrollIntoView() {} };
+  const selHost = { innerHTML: '', value: '12345' };
+  const boxHost = { innerHTML: '' };
+  _dom = {
+    'registered-channel-list': listHost,
+    'assign-agent-form': formHost,
+    'assign-agent-channel': selHost,
+    'assign-agent-list': boxHost,
+  };
+  try {
+    api._renderRegisteredChannels(sandbox._discordChannels);
+    if (!listHost.innerHTML.includes('# log-monitoring')) throw new Error('registered channel card missing');
+    if (!listHost.innerHTML.includes('>監視<')) throw new Error('assigned agent name missing from card');
+    if (!listHost.innerHTML.includes('まだありません')) throw new Error('empty agent text missing from card');
+    api._showAssignAgentForm();
+    if (formHost.style.display !== 'block') throw new Error('assign form did not open');
+    if (!selHost.innerHTML.includes('# log-monitoring')) throw new Error('registered channel missing from assign select');
+    if (!boxHost.innerHTML.includes('_toggleAgentOnChannel(\'log-monitor-agent\',\'12345\',\'log-monitoring\'')) {
+      throw new Error('assign list did not bind _toggleAgentOnChannel');
+    }
+  } finally {
+    sandbox._discordChannels.length = 0;
+    sandbox.REGISTRY.length = 0;
+    _dom = null;
+  }
+  return 'ok';
 });
 // The docs renderer had no table or image support; documents using them rendered as literal
 // pipes and stray "!". These assert the output actually contains the elements.
@@ -366,11 +418,6 @@ run('_inline link still works', () => {
   const out = api._inline('[t](https://x)');
   if (!/<a href="https:\/\/x"/.test(out)) throw new Error('link broken');
   return 'ok';
-});
-run('_tagVocabFor unknown channel', () => {
-  const out = api._tagVocabFor({ name:'random-channel' }, [], []);
-  if (!out.length) throw new Error('no fallback vocabulary');
-  return out.map(t => t.name).join(' ');
 });
 
 /* The hero preset editor's collapsed sections.
@@ -2069,6 +2116,37 @@ if (typeof _devBoardLoadTest === 'function') {
     console.log(`\u2717 dev-board async load assertions: ${err.message}`);
     fail++;
   }
+}
+
+try {
+  const calls = [];
+  sandbox._discordChannels.splice(0, sandbox._discordChannels.length,
+    { key: 'log-monitoring', id: '12345', agents: [] },
+  );
+  sandbox.REGISTRY.splice(0, sandbox.REGISTRY.length,
+    { id: 'log-monitor-agent', name: 'Log Monitor' },
+  );
+  sandbox._chHooks.saveAgentChannel = async (agentId, key) => { calls.push(['saveAgentChannel', agentId, key]); };
+  sandbox._chHooks._loadDiscordChannels = async () => { calls.push(['_loadDiscordChannels']); };
+  _dom = { 'assign-agent-channel': { value: '12345' }, 'assign-agent-list': { innerHTML: '' } };
+  const cb = { checked: true, disabled: false };
+  try {
+    await api._toggleAgentOnChannel('log-monitor-agent', '12345', 'log-monitoring', cb);
+    if (cb.disabled !== false) throw new Error('checkbox remained disabled');
+    if (calls.length !== 2 || calls[0][0] !== 'saveAgentChannel' || calls[0][2] !== 'log-monitoring' || calls[1][0] !== '_loadDiscordChannels') {
+      throw new Error(`unexpected call sequence: ${JSON.stringify(calls)}`);
+    }
+  } finally {
+    sandbox._discordChannels.length = 0;
+    sandbox.REGISTRY.length = 0;
+    sandbox._chHooks.saveAgentChannel = async () => {};
+    sandbox._chHooks._loadDiscordChannels = async () => {};
+    _dom = null;
+  }
+  console.log('\u2713 _toggleAgentOnChannel works without _guildsData');
+} catch (err) {
+  console.log(`\u2717 _toggleAgentOnChannel works without _guildsData: ${err.message}`);
+  fail++;
 }
 
 if (missing) console.log(`\n${missing} function(s) missing from app.js — update scripts/smoke-render.js`);
