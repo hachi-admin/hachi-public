@@ -2,8 +2,8 @@
   "name": "hachi-public",
   "private": true,
   "scripts": {
-    "lint": "eslint dash/ shared/ sites/ studio/ scripts/",
-    "test": "node --test studio/*.test.mjs",
+    "lint": "eslint dash/ shared/ sites/ studio/ knowledge/ scripts/",
+    "test": "node --test studio/*.test.mjs knowledge/*.test.mjs",
     "smoke": "node scripts/smoke-render.js"
   },
   "devDependencies": {
