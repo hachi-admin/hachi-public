@@ -7464,17 +7464,12 @@ function _renderKnowledge() {
   const kd = (window._knowledgeData || {});
   document.getElementById('k-followups').innerHTML = _buildSuggestedFollowupRows(kd.suggestedFollowups || []);
   document.getElementById('k-merges').innerHTML    = _buildMergeSuggestionRows(kd.mergeSuggestions || []);
-  document.getElementById('k-vaults').innerHTML    = _buildVaultRows(kd.vaults || [], kd.pendingVaultTasks || []);
-  document.getElementById('k-bases').innerHTML     = _buildBasesRows(kd.bases || []);
-  /* Six tabs, four of them empty on any normal day, read as six things to look after. A tab only
+  /* Four tabs, three of them empty on any normal day, read as four things to look after. A tab only
      appears when it holds something, and says how much; 情報源 is always there. */
   const counts = {
     blocked: SOURCES.filter((x) => x.blocked).length,
     followups: (kd.suggestedFollowups || []).length,
     merges: (kd.mergeSuggestions || []).length,
-    // The single default vault is the normal state, not something to visit.
-    vaults: (kd.vaults || []).length > 1 || (kd.pendingVaultTasks || []).length ? (kd.vaults || []).length : 0,
-    bases: (kd.bases || []).length,
   };
   for (const [tab, n] of Object.entries(counts)) {
     const b = document.querySelector(`.tab-btn[data-ktab="${tab}"]`);
@@ -7572,40 +7567,6 @@ function _buildSuggestedFollowupRows(items) {
         <button class="ws-x" aria-label="閉じる" title="閉じる" onclick="dismissFollowup('${esc(slug)}','${esc(it.question).replace(/'/g,'')}',this)"><i class="ni ni-close" aria-hidden="true"></i></button>
       </div>
     </div>`).join('')}
-  </div>`).join('');
-}
-
-function _buildVaultRows(vaults, pendingVaultTasks) {
-  const pending = (pendingVaultTasks || []).map(p => `<div class="src-card">
-    <div class="src-name">${esc(p.vaultId)} → ${esc(p.repoName)}</div>
-    <div class="src-meta"><span class="st-dot is-warn" aria-hidden="true"></span>承認待ち · ${esc(p.visibility)}</div>
-  </div>`).join('');
-  if (!vaults || !vaults.length) return pending + `<div class="an-empty">${(_I18N[PROJECT_LANG]||_I18N.JP)['empty-vaults']}</div>`;
-  return pending + vaults.slice().sort((a,b) => (b.is_default?1:0)-(a.is_default?1:0)).map(v => {
-    /* Visibility is the vault's state, so it is the one coloured dot: red confidential, amber internal, green public. */
-    const vc = v.visibility === 'confidential' ? 'is-bad' : v.visibility === 'internal' ? 'is-warn' : 'is-ok';
-    const db = v.is_default ? `<span class="src-tag">デフォルト</span>` : '';
-    return `<div class="src-card">
-      <div class="src-card-row">
-        <div class="src-card-body"><div class="src-name">${esc(v.id)}${db}</div>
-          <div class="src-meta"><span class="st-dot ${vc}" title="${esc(v.visibility || '')}" aria-hidden="true"></span>${esc(v.categories?.join(', ') || '(任意)')} · ${v.pageCount||0} ページ</div></div>
-        ${!v.is_default ? `<div class="src-card-acts"><button class="ws-x" aria-label="削除" title="削除" onclick="deleteVault('${esc(v.id)}')"><i class="ni ni-close" aria-hidden="true"></i></button></div>` : ''}
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function _buildBasesRows(bases) {
-  const t=_I18N[PROJECT_LANG]||_I18N.JP; if (!bases || !bases.length) return `<div style="color:var(--m);font-size:11px;padding:8px 0">${t['empty-bases']}</div>`;
-  return bases.map(b => `<div class="src-card base-row" data-base-slug="${esc(b.id)}">
-    <div class="src-card-row">
-      <div class="src-card-body"><div class="src-name">${esc(b.name)}</div>${b.description?`<div class="src-meta">${esc(b.description)}</div>`:''}</div>
-      <div class="src-card-acts">
-        <button class="ws-btn is-pri" onclick="runBase('${esc(b.id)}')">${t['act-run']}</button>
-        <button class="ws-x" aria-label="削除" title="削除" onclick="deleteBase('${esc(b.id)}')"><i class="ni ni-close" aria-hidden="true"></i></button>
-      </div>
-    </div>
-    <div class="base-result" id="baseResult-${esc(b.id)}" style="display:none;margin-top:8px"></div>
   </div>`).join('');
 }
 
@@ -8586,8 +8547,6 @@ const _I18N = {
     'src-blocked':       'ブロック済み',
     'src-followups':     '追いかける候補',
     'src-merges':        '重複ページ',
-    'src-vaults':        '保存先',
-    'src-bases':         'ベース',
     'src-from':          '出典:',
     // channels page
     'ch-routing':        'ルーティング',
@@ -8604,8 +8563,6 @@ const _I18N = {
     'empty-channels':    'チャンネルなし',
     'empty-blocked':     'ブロック済みのソースはありません',
     'empty-merges':      '重複フラグなし',
-    'empty-vaults':      'ヴォールト未登録',
-    'empty-bases':       '保存済みのベースはありません',
     'empty-cost':        'データなし',
     'empty-repos':       'リポジトリなし',
     // agent detail overlay labels
@@ -8701,8 +8658,6 @@ const _I18N = {
     'src-blocked':       'Blocked',
     'src-followups':     'Follow-ups',
     'src-merges':        'Merges',
-    'src-vaults':        'Vaults',
-    'src-bases':         'Bases',
     'ch-routing':        'Routing',
     'set-save':          'Save',
     'set-cancel':        'Cancel',
@@ -8724,8 +8679,6 @@ const _I18N = {
     'src-from':          'from',
     'empty-blocked':     'No blocked sources.',
     'empty-merges':      'No flagged duplicates.',
-    'empty-vaults':      'No vaults registered.',
-    'empty-bases':       'No saved bases.',
     'empty-cost':        'No data yet.',
     'empty-repos':       'No repositories found.',
     'lbl-description':   'Description',
@@ -9052,33 +9005,6 @@ async function dismissFollowup(pageSlug, question, btn) {
   });
   if (res.ok) btn.closest('div').parentElement?.remove();
   else { btn.disabled = false; btn.textContent = '✕'; }
-}
-
-function deleteVault(id) {
-  const row = document.querySelector(`[data-vault-id="${id}"]`);
-  showConfirm(`ヴォールト「${id}」を削除しますか？GitHubリポジトリは削除されません。`, async () => {
-    const res = await fetch(apiUrl(`/api/vaults/${encodeURIComponent(id)}`), { method:'DELETE', headers:_authHeaders() });
-    if (res.ok) row?.remove();
-    else showToast('削除できませんでした（' + res.status + '）', 'error');
-  }, row);
-}
-
-async function runBase(id) {
-  const resEl = document.getElementById('baseResult-' + id); if (resEl) { resEl.style.display = 'block'; resEl.textContent = 'Running…'; }
-  const res = await fetch(apiUrl(`/api/bases/${encodeURIComponent(id)}/run`), { method:'POST', headers:_authHeaders() }).catch(()=>null);
-  if (!resEl) return;
-  if (!res || !res.ok) { resEl.textContent = 'Run failed: ' + (res?.status || 'error'); return; }
-  const data = await res.json().catch(()=>({}));
-  resEl.textContent = JSON.stringify(data, null, 2);
-}
-
-function deleteBase(id) {
-  const row = document.querySelector(`[data-base-slug="${id}"]`);
-  showConfirm(`ベース「${id}」を削除しますか？`, async () => {
-    const res = await fetch(apiUrl(`/api/bases/${encodeURIComponent(id)}`), { method:'DELETE', headers:_authHeaders() });
-    if (res.ok) row?.remove();
-    else showToast('削除できませんでした（' + res.status + '）', 'error');
-  }, row);
 }
 
 /* ═══════════════════════════════════════════════════════════

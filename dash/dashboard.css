@@ -912,10 +912,6 @@ body:has(.mob-more-sheet.open) .page-area{
 .inbox-cmd{font-size:10px;font-family:ui-monospace,monospace;background:var(--d-sh);padding:5px 9px;border-radius:6px;margin-top:6px;color:var(--m);word-break:break-all}
 .inbox-foot{display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap}
 .inbox-time{font-size:10px;color:var(--m2);margin-left:auto}
-.vault-row{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--m2) 25%,transparent);font-size:12px}
-.vault-row:last-child{border:none}
-.vault-name{font-weight:600;color:var(--txt);flex:1}
-.vault-meta{font-size:10px;color:var(--m)}
 .base-row{background:var(--bg);box-shadow:var(--sh);border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .base-name{font-size:13px;font-weight:600;color:var(--txt)}
 .base-desc{font-size:11px;color:var(--m);margin-top:2px}
