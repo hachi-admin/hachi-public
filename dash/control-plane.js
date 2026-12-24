@@ -1,5 +1,5 @@
 /* global apiUrl, _authHeaders, _handleUnauthorized, esc, _currentUser */
-/* exported _loadPipelines, setOpsView, _cpPause, _cpRunNow, _wsAct, _wsSetViewport, _wsOpen, _loadTodayHealth */
+/* exported _loadPipelines, _cpPause, _cpRunNow, _wsAct, _wsSetViewport, _wsOpen, _loadTodayHealth */
 /* ═══════════════════════════════════════════════════════════
    control-plane.js — パイプライン cards on top of 運用 › エージェント.
 
@@ -9,18 +9,12 @@
    spend in yen, and the jobs and agents behind it. Here each row is a compact card; the jobs and
    agents sit in a drawer under the card, closed by default.
 
-   The pixel office (office.js) stays one toggle away: the toggle sets a class on the page and CSS
-   hides whichever view is off, so the office's own draw loop stops while it is hidden (its
-   IntersectionObserver sees it leave the screen). The choice is remembered per browser.
-
    Pipeline cards can pause/resume via POST /api/pipelines/:id/pause and run once via
    POST /api/pipelines/:id/run-now; the ワークステーション card
    below them (second half of this file) acts on the Mac runner. Uses app.js's apiUrl, _authHeaders,
    _handleUnauthorized and shared/ui.js esc, only when called; _cpRender is pure so
    scripts/smoke-render.js can run it against stub data.
    ═══════════════════════════════════════════════════════════ */
-
-const _CP_VIEW_KEY = 'dash-ops-view';
 
 // The API's titles and cadences are English; the dashboard reads Japanese. Unknown ids fall back
 // to what the API sent, so a sixth pipeline shows up without a change here.
@@ -186,7 +180,7 @@ function _cpRender(data, now = Date.now(), ui = {}) {
       ? ` · どのパイプラインにも入っていないエージェント: <span class="mono">${loose.map(esc).join(', ')}</span>` : ''}</div>`;
 }
 
-/* ── mount, toggle, load ─────────────────────────────────── */
+/* ── mount, load ─────────────────────────────────────────── */
 
 function _cpMount() {
   const page = document.getElementById('page-overview');
@@ -197,27 +191,13 @@ function _cpMount() {
     root.id = 'control-plane';
     root.className = 'cp';
     root.innerHTML = `<div class="cp-bar">
-        <div class="cp-toggle" role="tablist" aria-label="表示">
-          <button type="button" role="tab" data-view="cards" onclick="setOpsView('cards')">パイプライン</button>
-          <button type="button" role="tab" data-view="office" onclick="setOpsView('office')">オフィス</button>
-        </div>
+        <div class="ws-title cp-title">パイプライン</div>
         <button type="button" class="cp-refresh" onclick="_loadPipelines(true)" aria-label="更新">更新</button>
       </div>
       <div id="cp-body"></div>`;
     page.insertBefore(root, page.firstChild);
-    setOpsView(localStorage.getItem(_CP_VIEW_KEY) || 'cards');
   }
   return root;
-}
-
-function setOpsView(view) {
-  const v = view === 'office' ? 'office' : 'cards';
-  localStorage.setItem(_CP_VIEW_KEY, v);
-  document.getElementById('page-overview')?.classList.toggle('cp-office', v === 'office');
-  document.querySelectorAll('#control-plane .cp-toggle button').forEach((b) => {
-    const on = b.dataset.view === v;
-    b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
-  });
 }
 
 const _cpUi = { busyId: '', error: '', errorId: '' };

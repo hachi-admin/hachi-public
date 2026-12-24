@@ -399,7 +399,7 @@ const DESTINATIONS = {
   articles:  { label: '記事', pages: [ ['articles','マガジン'], ['held','確認待ち'], ['note-batches','バッチ'], ['note-import','noteインポート'], ['hero-presets','文字スタイル'], ['image-prompts','画風'] ] },
   knowledge: { label: '知識', pages: [ ['knowledge','情報源'], ['wiki','Wiki'] ] },
   // X BOT is a page of 運用 (outline P4); x-affiliate.js owns its #xentry route and sign-in.
-  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['dev','開発'], ['analytics','分析'], ['calendar','予定'], ['x-affiliate','X BOT'] ] },
+  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['analytics','分析'], ['calendar','予定'], ['x-affiliate','X BOT'] ] },
   system:    { label: '設定', pages: [ ['settings','設定'], ['budget','月間予算'], ['docs','ドキュメント'] ] },
 };
 
@@ -504,7 +504,6 @@ window._markScrollEdges = _markScrollEdges;
 /* global _loadPipelines */ // dash/control-plane.js, loaded before this file
 /* global _loadHeld */ // dash/held.js, loaded before this file
 /* global _loadNoteBatches */ // dash/note-batches.js, loaded before this file
-/* global _loadDevBoard */ // dash/dev-board.js, loaded before this file
 function _initPage(pageId) {
   if (pageId === 'analytics') { _initCharts(); _loadAnalytics(); }
   if (pageId === 'docs') _initDocsIfNeeded();
@@ -519,7 +518,6 @@ function _initPage(pageId) {
   if (pageId === 'held') _loadHeld();                // dash/held.js
   if (pageId === 'note-batches') _loadNoteBatches(); // dash/note-batches.js
   if (pageId === 'tasks') _loadTodaySummary();
-  if (pageId === 'dev') _loadDevBoard();             // dash/dev-board.js
   // 概要 is the section the page opens on, so it has to be populated here too — setSettingsSection
   // only fires when a nav button is clicked.
   if (pageId === 'settings') { _renderSettingsOverview(); _loadContextSettings(); _loadAccessUsers(); _loadAssistantAccess(); _renderSettingsLocation(); }
@@ -1078,7 +1076,6 @@ function _renderAgentGrid() {
 
   _startAvatarAnimations();
   _applyAgentFilters();
-  window.HachiOffice?.render();   // the pixel office above the roster (office.js)
 }
 
 function _startAvatarAnimations() {

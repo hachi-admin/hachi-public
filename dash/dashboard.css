@@ -3398,22 +3398,6 @@ body.sheet-open{overflow:hidden}
 .set-note,.conn-detail,.conn-hint{font-size:11px}
 .conn-name{font-size:13px;white-space:normal}
 
-/* ── Hachi オフィス (office.js) ── a raised panel holding a scrolling building. */
-.office{background:var(--bg);box-shadow:var(--d-raise);border-radius:18px;padding:10px;margin-bottom:16px}
-.office-hud{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--txt);padding:2px 4px 8px}
-.office-hud b{font-size:13px}
-.office-time{color:var(--m);font-size:11px}
-.office-counts{margin-left:auto;display:flex;gap:8px;font-size:11px;font-weight:700}
-.oc.work{color:#2f80ed}.oc.done{color:#1f9d55}.oc.error{color:var(--red)}.oc.idle{color:var(--m)}
-.office-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 8px}
-.office-chips::-webkit-scrollbar{display:none}
-.office-chip{flex:none;border:0;background:var(--bg);color:var(--m);font:inherit;font-size:12px;padding:6px 12px;border-radius:12px;cursor:pointer}
-.office-chip.on{box-shadow:var(--d-on);color:var(--acc);font-weight:700}
-.office-chip.bad{color:var(--red)}
-.office-chip.bad::after{content:'！';margin-left:2px}
-.office-box{height:min(62vh,560px);overflow-y:auto;border-radius:12px;box-shadow:var(--d-well);background:#e7eaf1;overscroll-behavior:contain}
-.office-box canvas{display:block;image-rendering:pixelated;cursor:pointer}
-
 /* ── Calendar, 2026-10-06 ──
    One compact control row (週/月 · ‹ range › · 定期ジョブ); the week lists every day under the strip;
    each day is split into colour-keyed sections in the order you act on them. */
@@ -3918,15 +3902,14 @@ body.sheet-open{overflow:hidden}
   .bud-chart{height:110px}
 }
 
-/* ── パイプライン (control-plane.js) ── one raised card per business pipeline above the office.
-   The toggle hides whichever view is off; the office's draw loop stops while it is hidden. */
+/* ── パイプライン (control-plane.js) ── one raised card per business pipeline above the roster. */
 .cp-bar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.cp-bar .cp-title{margin:0}
 .cp-toggle{display:flex;gap:4px;background:var(--bg);box-shadow:var(--d-well);border-radius:12px;padding:4px}
 .cp-toggle button{border:0;background:transparent;color:var(--m);font:inherit;font-size:12px;padding:6px 14px;border-radius:9px;cursor:pointer}
 .cp-toggle button.on{background:var(--bg);box-shadow:var(--d-raise);color:var(--acc);font-weight:700}
 .cp-refresh{margin-left:auto;border:0;background:var(--bg);box-shadow:var(--d-raise);color:var(--m);font:inherit;font-size:12px;padding:6px 12px;border-radius:12px;cursor:pointer}
 .bud-notice .cp-refresh{margin-left:8px}
-#page-overview.cp-office #cp-body,#page-overview:not(.cp-office) #hachi-office{display:none}
 .cp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px;align-items:start}
 .cp-card{background:var(--bg);box-shadow:var(--sh);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .cp-card.is-off{opacity:.7}
@@ -3954,7 +3937,6 @@ body.sheet-open{overflow:hidden}
 .cp-row-meta em{font-style:normal;color:var(--yel)}
 .cp-foot{font-size:11px;color:var(--m);margin:12px 0 16px;line-height:1.6}
 /* ワークステーション card + detail sheet (control-plane.js, second half) */
-#page-overview.cp-office #ws-body{display:none}
 .ws{margin:4px 0 20px}
 .ws-title{font-size:13px;font-weight:700;color:var(--txt);margin:0 0 10px}
 .ws-card{max-width:480px;gap:10px}
@@ -4031,46 +4013,6 @@ body.sheet-open{overflow:hidden}
 .held-bar span{flex:1;font-size:13px;font-weight:700;color:var(--txt)}
 @media(max-width:768px){
   .held-bar{bottom:calc(var(--mob-tab-h) + 12px)}
-}
-
-/* ══════════════════════════════════════════════════════════════
-   開発 (dash/dev-board.js)
-   Read-only board of active specs, stage-labelled GitHub issues grouped by proj:*, and PR check
-   status. 判断待ち sits on top; tapping any row opens GitHub.
-══════════════════════════════════════════════════════════════ */
-.dev-board{display:flex;flex-direction:column;gap:14px;padding-bottom:24px}
-.dev-card{background:var(--bg);box-shadow:var(--sh);border-radius:16px;padding:14px 16px}
-.dev-card-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--div)}
-.dev-card-title{font-size:14px;font-weight:700;color:var(--txt)}
-.dev-card-count{font-size:12px;font-weight:700;color:var(--m);font-variant-numeric:tabular-nums}
-.dev-spec-badge,.dev-ver{flex:none;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;box-shadow:var(--sh-in);color:var(--m);text-decoration:none;font-variant-numeric:tabular-nums}
-.dev-rows{display:flex;flex-direction:column}
-.dev-row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-top:1px solid var(--div);text-decoration:none;color:inherit}
-.dev-row:first-child{border-top:0}
-.dev-row:focus-visible,.dev-spec-badge:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:12px}
-.dev-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.dev-title{font-size:14px;font-weight:600;color:var(--txt);line-height:1.35;overflow-wrap:anywhere}
-.dev-meta{font-size:12px;color:var(--m);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.dev-chips{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
-.dev-chip{flex:none;font-size:11px;font-weight:600;padding:3px 10px;border-radius:999px;box-shadow:var(--sh-in);color:var(--m);white-space:nowrap}
-.dev-chip.is-warn{color:var(--yel)}
-.dev-chip.is-ok{color:var(--grn)}
-.dev-chip.is-bad{color:var(--red)}
-.dev-foot{font-size:11px;color:var(--m2);text-align:right;padding:0 4px}
-.dev-row-blocked{align-items:center}
-.dev-title-link{color:inherit;text-decoration:none}
-.dev-title-link:hover{text-decoration:underline}
-.dev-title-link:focus-visible,.dev-meta-link:focus-visible,.dev-tandem-link:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:8px}
-.dev-meta-link{color:inherit;text-decoration:none;font-weight:600}
-.dev-meta-link:hover{text-decoration:underline}
-.dev-tandem-link{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:32px;padding:4px 12px;border-radius:999px;background:var(--surf);box-shadow:var(--sh-sm);color:var(--txt);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;transition:opacity .15s,transform .14s}
-.dev-tandem-link:hover{opacity:.85}
-.dev-tandem-link:active{transform:scale(.98)}
-@media(max-width:520px){
-  .dev-row-blocked{flex-wrap:wrap;align-items:flex-start;row-gap:8px}
-  .dev-row-blocked .dg-dot{margin-top:6px}
-  .dev-row-blocked .dev-main{flex:1 1 calc(100% - 24px)}
-  .dev-blocked-acts{width:100%;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;padding-left:20px;box-sizing:border-box}
 }
 
 /* ══════════════════════════════════════════════════════════════
