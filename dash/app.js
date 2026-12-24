@@ -3686,6 +3686,18 @@ const srcChip = (text, tone) => `<span class="s-chip${tone ? ' ' + tone : ''}">$
 // The host is the part that identifies the source; the whole URL stays on the link itself.
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u || ''; } };
 
+/* 賞味期限 (NoteR M4.3): a date-bound draft carries freshUntil, the last JST day it is worth
+   reading. Unpublished ones get a chip so a stale 「大雪」 draft is seen before it is imported.
+   Same rule as hachi-core's freshnessOf: 3 days or fewer is "soon", day 0 is the last good day. */
+function _freshChip(a, now = Date.now()) {
+  const until = a?.freshUntil;
+  if (a?.status === 'published' || !/^\d{4}-\d{2}-\d{2}$/.test(until || '')) return '';
+  const days = Math.round((Date.parse(until + 'T00:00:00Z') - Date.parse(_jstDay(now) + 'T00:00:00Z')) / 86400e3);
+  if (days < 0) return srcChip('期限切れ', 'bad');
+  if (days === 0) return srcChip('今日まで', 'amber');
+  return srcChip(`あと${days}日`, days <= 3 ? 'amber' : '');
+}
+
 function _buildArticleRows() {
   if (!CAT_ARTICLES.length) return `<div style="color:var(--m);font-size:11px;padding:8px 0">記事がまだありません。</div>`;
   const catName = (id) => CATEGORIES.find(c => c.id === id)?.name || (id ? '(削除済みカテゴリ)' : 'URL考察');
@@ -3698,6 +3710,7 @@ function _buildArticleRows() {
         ${srcChip(catName(a.categoryId), 'purple')}
         ${a.articleKind ? srcChip(a.articleKind, 'blue') : ''}
         ${a.status !== 'published' ? srcChip(a.status, 'bad') : ''}
+        ${_freshChip(a)}
         ${a.charCount ? srcChip(`約${a.charCount.toLocaleString()}字`) : ''}
         ${a.imageCount ? srcChip(`画像${a.imageCount}（web${a.webImageCount ?? 0}）`) : ''}
         ${srcChip(_catDate(a.publishedAt || a.createdAt))}
