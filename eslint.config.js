@@ -15,7 +15,7 @@
  */
 export default [
   {
-    files: ['dash/*.js', 'shared/*.js', 'quiz/*.js', 'vocab/*.js', 'sites/*.js', 'scripts/*.js'],
+    files: ['dash/*.js', 'shared/*.js', 'quiz/*.js', 'vocab/*.js', 'sites/*.js', 'ops/*.js', 'scripts/*.js'],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: 'script',
