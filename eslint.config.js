@@ -42,8 +42,8 @@ export default [
     },
   },
   {
-    // studio/ is ES modules (loaded with type="module"); its tests run under node --test
-    files: ['studio/*.js', 'studio/*.mjs'],
+    // studio/ and knowledge/ are ES modules (loaded with type="module"); their tests run under node --test
+    files: ['studio/*.js', 'studio/*.mjs', 'knowledge/*.js', 'knowledge/*.mjs'],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: 'module',
@@ -54,6 +54,11 @@ export default [
       'no-undef': 'error',
       'no-unused-vars': ['warn', { args: 'none', varsIgnorePattern: '^_' }],
     },
+  },
+  {
+    // knowledge/app.js is the one module here that touches the page itself
+    files: ['knowledge/app.js'],
+    languageOptions: { globals: { document: 'readonly', location: 'readonly' } },
   },
   {
     // scripts/ are ESM and run under node
