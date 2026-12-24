@@ -2033,10 +2033,9 @@ body:has(.mob-more-sheet.open) .page-area{
 }
 
 /* ── ACTION CARDS ─────────────────────────────────────────────
-   "カテゴリを探す" and "URLから書く" were two identical pill buttons side by side, and the one
-   explanatory line under them described only the first. They do unrelated things — one starts a
-   background scout that proposes recurring themes, the other writes a single article from a URL
-   you supply — so each now carries its own icon and its own sentence. */
+   Each toolbar action does an unrelated thing (scout recurring themes, create a magazine by
+   hand), so each carries its own icon and its own sentence. "URLから書く" stood here too until
+   AGT1 removed the ad-hoc article-from-URL path (D6). */
 .cat-toolbar-actions{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 .act-card{
   display:flex;align-items:flex-start;gap:12px;text-align:left;

@@ -1390,13 +1390,6 @@ function _renderTopics() {
           <span class="ac-desc">note のトレンドを調べ、続けて書けるテーマを提案します。承認するとそのテーマで定期的に記事が生成されます。</span>
         </span>
       </button>
-      <button class="act-card" onclick="showArticleFromUrl()" title="URL の内容を踏まえた考察記事を1本だけ書きます">
-        <span class="ac-ico"><i class="ni ni-articles" aria-hidden="true"></i></span>
-        <span class="ac-txt">
-          <span class="ac-title">URLから書く</span>
-          <span class="ac-desc">記事や動画の URL を渡すと、その内容を踏まえた考察記事を1本だけ書きます。カテゴリには属しません。</span>
-        </span>
-      </button>
       <button class="act-card" onclick="showNewCategory()" title="テーマを書いてマガジンを1つ作ります">
         <span class="ac-ico"><i class="ni ni-articles" aria-hidden="true"></i></span>
         <span class="ac-txt">
@@ -4501,39 +4494,6 @@ async function scoreArticleRow(id, score) {
   const out = await res.json().catch(() => ({}));
   showToast(out.average ? `${score}点を記録（カテゴリ平均 ${out.average}）` : `${score}点を記録しました`, 'success');
   _loadTopics();
-}
-
-// Ad-hoc article from any URL — the dashboard twin of the /article Discord command.
-function showArticleFromUrl() {
-  document.getElementById('article-url-modal')?.remove();
-  const modal = document.createElement('div');
-  modal.id = 'article-url-modal';
-  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)';
-  modal.innerHTML = `
-    <div style="background:var(--bg);box-shadow:var(--sh-lg);border-radius:16px;width:min(520px,95vw);display:flex;flex-direction:column;padding:20px;gap:12px">
-      <div style="font-weight:700;font-size:14px;color:var(--txt,var(--fg))">📝 URLから考察記事を書く</div>
-      <div style="font-size:11px;color:var(--m)">YouTube動画・記事・論文など、URLなら何でも。題材を読み込んで背景を調べ、考察記事にします。</div>
-      <input class="form-input" id="afu-url" placeholder="https://www.youtube.com/watch?v=…" style="font-size:12px">
-      <input class="form-input" id="afu-note" placeholder="補足指示（任意）例: 日本の事例と比較して" style="font-size:12px">
-      <div style="display:flex;gap:8px">
-        <button class="save-btn" onclick="submitArticleFromUrl()">書き始める</button>
-        <button class="act-btn" onclick="document.getElementById('article-url-modal').remove()">キャンセル</button>
-      </div>
-    </div>`;
-  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
-  document.body.appendChild(modal);
-  document.getElementById('afu-url').focus();
-}
-
-async function submitArticleFromUrl() {
-  const url = _catVal('afu-url').trim();
-  if (!/^https?:\/\//i.test(url)) { showToast('http(s) で始まるURLを入れてください', 'error'); return; }
-  const res = await fetch(apiUrl('/api/articles/from-url'), {
-    method: 'POST', headers: { ..._authHeaders(), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url, note: _catVal('afu-note').trim() }),
-  }).catch(() => null);
-  document.getElementById('article-url-modal')?.remove();
-  showToast(res?.ok ? '記事を書き始めました。完成すると #articles に投稿されます。' : '起動に失敗しました', res?.ok ? 'success' : 'error');
 }
 
 /* A magazine typed in by hand (POST /api/article-categories). It starts paused and in `hold`, so
