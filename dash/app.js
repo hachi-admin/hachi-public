@@ -399,7 +399,7 @@ const DESTINATIONS = {
   articles:  { label: '記事', pages: [ ['articles','マガジン'], ['held','確認待ち'], ['note-batches','バッチ'], ['note-import','noteインポート'], ['hero-presets','文字スタイル'], ['image-prompts','画風'] ] },
   knowledge: { label: '知識', pages: [ ['knowledge','情報源'], ['wiki','Wiki'] ] },
   // X BOT is a page of 運用 (outline P4); x-affiliate.js owns its #xentry route and sign-in.
-  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['dev','開発'], ['analytics','分析'], ['calendar','予定'], ['x-affiliate','X BOT'] ] },
+  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['analytics','分析'], ['calendar','予定'], ['x-affiliate','X BOT'] ] },
   system:    { label: '設定', pages: [ ['settings','設定'], ['budget','月間予算'], ['docs','ドキュメント'] ] },
 };
 
@@ -504,7 +504,6 @@ window._markScrollEdges = _markScrollEdges;
 /* global _loadPipelines */ // dash/control-plane.js, loaded before this file
 /* global _loadHeld */ // dash/held.js, loaded before this file
 /* global _loadNoteBatches */ // dash/note-batches.js, loaded before this file
-/* global _loadDevBoard */ // dash/dev-board.js, loaded before this file
 function _initPage(pageId) {
   if (pageId === 'analytics') { _initCharts(); _loadAnalytics(); }
   if (pageId === 'docs') _initDocsIfNeeded();
@@ -519,10 +518,9 @@ function _initPage(pageId) {
   if (pageId === 'held') _loadHeld();                // dash/held.js
   if (pageId === 'note-batches') _loadNoteBatches(); // dash/note-batches.js
   if (pageId === 'tasks') _loadTodaySummary();
-  if (pageId === 'dev') _loadDevBoard();             // dash/dev-board.js
   // 概要 is the section the page opens on, so it has to be populated here too — setSettingsSection
   // only fires when a nav button is clicked.
-  if (pageId === 'settings') { _renderSettingsOverview(); _loadContextSettings(); _loadAccessUsers(); _renderSettingsLocation(); }
+  if (pageId === 'settings') { _renderSettingsOverview(); _loadContextSettings(); _loadAccessUsers(); _loadAssistantAccess(); _renderSettingsLocation(); }
   if (pageId === 'channels') { _initChannelsPage(); _loadContextSettings(); _renderChannelCtxList(); }
 }
 
@@ -1078,7 +1076,6 @@ function _renderAgentGrid() {
 
   _startAvatarAnimations();
   _applyAgentFilters();
-  window.HachiOffice?.render();   // the pixel office above the roster (office.js)
 }
 
 function _startAvatarAnimations() {
@@ -3679,6 +3676,18 @@ const srcChip = (text, tone) => `<span class="s-chip${tone ? ' ' + tone : ''}">$
 // The host is the part that identifies the source; the whole URL stays on the link itself.
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u || ''; } };
 
+/* 賞味期限 (NoteR M4.3): a date-bound draft carries freshUntil, the last JST day it is worth
+   reading. Unpublished ones get a chip so a stale 「大雪」 draft is seen before it is imported.
+   Same rule as hachi-core's freshnessOf: 3 days or fewer is "soon", day 0 is the last good day. */
+function _freshChip(a, now = Date.now()) {
+  const until = a?.freshUntil;
+  if (a?.status === 'published' || !/^\d{4}-\d{2}-\d{2}$/.test(until || '')) return '';
+  const days = Math.round((Date.parse(until + 'T00:00:00Z') - Date.parse(_jstDay(now) + 'T00:00:00Z')) / 86400e3);
+  if (days < 0) return srcChip('期限切れ', 'bad');
+  if (days === 0) return srcChip('今日まで', 'amber');
+  return srcChip(`あと${days}日`, days <= 3 ? 'amber' : '');
+}
+
 function _buildArticleRows() {
   if (!CAT_ARTICLES.length) return `<div style="color:var(--m);font-size:11px;padding:8px 0">記事がまだありません。</div>`;
   const catName = (id) => CATEGORIES.find(c => c.id === id)?.name || (id ? '(削除済みカテゴリ)' : 'URL考察');
@@ -3691,6 +3700,7 @@ function _buildArticleRows() {
         ${srcChip(catName(a.categoryId), 'purple')}
         ${a.articleKind ? srcChip(a.articleKind, 'blue') : ''}
         ${a.status !== 'published' ? srcChip(a.status, 'bad') : ''}
+        ${_freshChip(a)}
         ${a.charCount ? srcChip(`約${a.charCount.toLocaleString()}字`) : ''}
         ${a.imageCount ? srcChip(`画像${a.imageCount}（web${a.webImageCount ?? 0}）`) : ''}
         ${srcChip(_catDate(a.publishedAt || a.createdAt))}
@@ -8388,6 +8398,46 @@ async function removeDashboardUser(login) {
       if (statusEl) statusEl.textContent = `${login} を削除しました。`;
       _loadAccessUsers();
     } catch (e) { if (statusEl) statusEl.textContent = e.message; }
+  });
+}
+
+// ── Assistant key (hachi-core routes/assistant-access.js) ─────────────────────
+// The assistant asks for a key and shows a 6-letter code; approving that code here hands the key
+// straight to it. Nobody sees the key. Revoking stops it within 30 seconds.
+async function _loadAssistantAccess() {
+  const w = document.getElementById('assistant-waiting');
+  if (!w) return;
+  const k = document.getElementById('assistant-keys'), c = document.getElementById('assistant-changes');
+  try {
+    const res = await fetch(apiUrl('/api/assistant-access'), { headers: _authHeaders() });
+    if (!res.ok) { w.innerHTML = `<div style="color:var(--error);font-size:11px">読み込めませんでした（${res.status}）</div>`; return; }
+    const { waiting, keys, changes } = await res.json();
+    const day = (iso) => iso ? new Date(iso).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : '';
+    const time = (iso) => iso ? new Date(iso).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    w.innerHTML = waiting.map(x => `<div class="set-user"><span>コード <b style="letter-spacing:.12em">${esc(x.code)}</b>（${esc(x.label || 'assistant')}）</span>
+      <button class="save-btn" onclick="approveAssistant('${esc(x.code)}')">承認</button></div>`).join('');
+    k.innerHTML = keys.length ? keys.map(x => `<div class="set-user"><span>${esc(x.label || 'assistant')} · ${day(x.expiresAt)}まで</span>
+      <button class="ws-x" aria-label="取り消す" title="取り消す" onclick="revokeAssistant('${esc(x.jti)}')"><i class="ni ni-close" aria-hidden="true"></i></button></div>`).join('')
+      : (waiting.length ? '' : '<div style="font-size:11px;color:var(--m)">いま使える鍵はありません。</div>');
+    c.innerHTML = changes.length ? changes.map(x => `<div>${time(x.at)} · ${esc(x.method)} ${esc(x.path)} · ${x.status}</div>`).join('') : '<div>まだありません。</div>';
+  } catch (e) { w.innerHTML = `<div style="color:var(--error);font-size:11px">${esc(e.message)}</div>`; }
+}
+
+async function approveAssistant(code) {
+  const st = document.getElementById('assistant-status');
+  showConfirm(`コード ${code} を承認しますか？アシスタントが示したコードと同じか確かめてください。`, async () => {
+    const res = await fetch(apiUrl('/api/assistant-access/approve'), { method: 'POST', headers: { ..._authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    if (st) st.textContent = res.ok ? '承認しました。アシスタントに鍵が渡ります。' : `うまくいきませんでした（${res.status}）`;
+    _loadAssistantAccess();
+  });
+}
+
+async function revokeAssistant(jti) {
+  const st = document.getElementById('assistant-status');
+  showConfirm('この鍵を取り消しますか？アシスタントは30秒以内に Dash を編集できなくなります。', async () => {
+    const res = await fetch(apiUrl('/api/assistant-access/revoke'), { method: 'POST', headers: { ..._authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ jti }) });
+    if (st) st.textContent = res.ok ? '取り消しました。' : `うまくいきませんでした（${res.status}）`;
+    _loadAssistantAccess();
   });
 }
 
