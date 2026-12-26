@@ -149,6 +149,9 @@ await check('empty answers', EMPTY, ({ home, cost, monitor }) => {
   assert.match(home, /¥0/);
   assert.match(home, /未実行/);
   assert.match(home, /未登録/);
+  assert.match(home, /確認できません/);
+  assert.match(home, /未実行の点検 4 件/);
+  assert.ok(!/>正常</.test(home), 'no check has run, so the home must not say healthy');
   assert.match(cost, /今月の利用はまだありません/);
   assert.match(cost, /この期間の公開はありません/);
   assert.match(monitor, /登録された Mac はありません/);

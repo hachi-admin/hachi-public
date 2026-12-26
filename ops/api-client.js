@@ -374,6 +374,7 @@ const OpsClient = (function () {
     let okCount = 0;
     let warnCount = 0;
     let badCount = 0;
+    let neverCount = 0;
 
     const items = orderedTypes.map((type) => {
       const def = defByType.get(type);
@@ -406,6 +407,7 @@ const OpsClient = (function () {
       if (tone === 'ok') okCount += 1;
       else if (tone === 'warn') warnCount += 1;
       else if (tone === 'bad') badCount += 1;
+      else if (status === 'never') neverCount += 1;
 
       const summary = typeof raw?.result === 'string' && raw.result.trim()
         ? raw.result.trim()
@@ -430,6 +432,7 @@ const OpsClient = (function () {
       okCount,
       warnCount,
       badCount,
+      neverCount,
       unavailable,
       items,
     };
@@ -746,6 +749,8 @@ const OpsClient = (function () {
     if (mac?.state === 'warn' || mac?.state === 'off') return 'warn';
     if (agentBadge?.state === 'bad') return 'warn';
     if (Array.isArray(errors) && errors.length > 0) return 'warn';
+    // A check that never ran (or a checks API we cannot read) is not "healthy": say we cannot tell.
+    if (checks?.unavailable || (checks?.neverCount ?? 0) > 0) return 'unknown';
 
     return 'ok';
   }

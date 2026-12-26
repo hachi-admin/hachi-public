@@ -113,6 +113,7 @@ const OpsUI = (function () {
     ok: { word: '正常', cls: 'ok' },
     warn: { word: '注意あり', cls: 'warn' },
     bad: { word: '異常あり', cls: 'bad' },
+    unknown: { word: '確認できません', cls: 'unknown' },
   };
 
   const MAC_STATE = {
@@ -166,7 +167,7 @@ const OpsUI = (function () {
     return `<section class="screen">`
       + header('Hachi 運用', `${fmtWhen(vm.fetchedAt)} 更新 · 見るだけ`, links)
       + `<div class="card sig"><div class="dot ${sig.cls}"></div><div><div class="big">${sig.word}</div>`
-      + `<div class="m">注意 ${num(warnN)} 件 · 異常 ${num(badN)} 件</div></div></div>`
+      + `<div class="m">注意 ${num(warnN)} 件 · 異常 ${num(badN)} 件${vm.signal === 'unknown' ? (checks.unavailable ? ' · 点検の結果を取れません' : ` · 未実行の点検 ${num(checks.neverCount)} 件`) : ''}</div></div></div>`
       + errorsCard(vm.errors)
       + `<a class="card" href="#cost"><div class="row"><span class="lb">今月の AI 費用</span><span class="lb2">${capLine}</span></div>`
       + `<div class="num">${yen(b.spentJpy)}<small> / 予測 ${yen(b.projectedJpy)}</small></div>`
