@@ -445,7 +445,8 @@ test('Empty: all empty/null API payloads normalize cleanly without NaN or crashe
     client.fetchMonitoringAndMac(),
   ]);
 
-  assert.equal(home.signal, 'ok');
+  assert.equal(home.signal, 'unknown'); // no check has run yet: not "healthy"
+  assert.equal(home.checks.neverCount, 4);
   assert.equal(home.budget.spentJpy, 0);
   assert.equal(home.budget.searchLimit, 4800);
   assert.equal(home.checks.items.length, 4);
@@ -534,6 +535,9 @@ test('/api/workstations 403 is isolated as { forbidden: true } and never trigger
     '/api/ops/checks': jsonResponse({
       checks: [
         { type: 'log_monitor', status: 'completed', updatedAt: '2026-12-24T09:00:00.000Z', failed24h: 0 },
+        { type: 'integrity_audit', status: 'completed', updatedAt: '2026-12-24T03:00:00.000Z', failed24h: 0 },
+        { type: 'feed_health_check', status: 'completed', updatedAt: '2026-12-24T04:00:00.000Z', failed24h: 0 },
+        { type: 'system_audit', status: 'completed', updatedAt: '2026-12-22T05:00:00.000Z', failed24h: 0 },
       ],
     }),
     '/api/job-schedules': jsonResponse({ jobs: [] }),
@@ -597,7 +601,7 @@ test('/api/ops/checks 404 falls back safely with unavailable=true without breaki
   assert.equal(home.checks.items.length, 4);
   assert.equal(home.checks.items.every((c) => c.status === 'unavailable'), true);
   assert.deepEqual(home.errors, []);
-  assert.equal(home.signal, 'ok');
+  assert.equal(home.signal, 'unknown'); // checks cannot be read: we cannot say healthy
 
   const mon = await client.fetchMonitoringAndMac();
   assert.equal(mon.checksUnavailable, true);
