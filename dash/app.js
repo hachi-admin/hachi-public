@@ -804,7 +804,7 @@ const TASK_TYPE_LABELS = {
   category_backfill: 'マガジンの見た目の補完', integrity_audit: '記録の整合性チェック',
   advisor_review: '週次のアドバイス', article_generate: '記事を書く', article_ideas: '記事案を出す',
   article_url_ideas: 'URLから記事案', design_audit: 'デザイン点検', experiment_check: 'A/Bテストの確認',
-  efficiency_audit: '費用対効果の点検', topic_scout: 'マガジン候補の調査', import_scout: '海外ネタの調査',
+  efficiency_audit: '費用対効果の点検', import_scout: '海外ネタの調査',
   proposal_expiry: '承認カードの期限処理', news_digest: 'ニュースダイジェスト', visionary: '新しい構想',
 };
 
@@ -1383,13 +1383,6 @@ function _renderTopics() {
   // inside each other's clearance — the crowding was the shadows overlapping, not the labels.
   const toolbar = `<div class="qs-card cat-toolbar">
     <div class="cat-toolbar-actions">
-      <button class="act-card" onclick="scoutTopicsNow()" title="note のトレンドを調べ、続けて書けるテーマを提案します">
-        <span class="ac-ico"><i class="ni ni-sources" aria-hidden="true"></i></span>
-        <span class="ac-txt">
-          <span class="ac-title">マガジンを探す</span>
-          <span class="ac-desc">note のトレンドを調べ、続けて書けるテーマを提案します。承認するとそのテーマで定期的に記事が生成されます。</span>
-        </span>
-      </button>
       <button class="act-card" onclick="showNewCategory()" title="テーマを書いてマガジンを1つ作ります">
         <span class="ac-ico"><i class="ni ni-articles" aria-hidden="true"></i></span>
         <span class="ac-txt">
@@ -1762,7 +1755,7 @@ const _CAL_CONT = new Set(['article_ideas', 'article_generate', 'article_url_ide
 const _CAL_KIND_JA = { appr: '記事', cont: '記事', res: '調査', job: 'ジョブ', fail: '失敗', bg: '裏方' };
 // One line under a job's name: what it does.
 const _CAL_DESC = {
-  topic_scout: 'noteの流行りから新しいマガジン候補を探す', note_study: '伸びているnote記事の傾向を調べる',
+  note_study: '伸びているnote記事の傾向を調べる',
   note_stats: '公開した記事の反応を集める', advisor_review: '1週間の動きを見て助言する', design_audit: 'ダッシュボードの見た目を点検',
   efficiency_audit: '使った費用と効果を点検', infer_location: '最近の様子から現在地を推定', visionary_review: '先の構想を考える',
   channel_audit: 'Discordのチャンネル構成を点検', news_digest: '朝のニュースをまとめて配信', scout: '国内外のトレンドを調べて報告',
@@ -1894,7 +1887,7 @@ function _calEvents(d) {
    note article, an emoji per job — and the time sits at the right edge. Under the name, only
    what you would otherwise have to open the card for: the ideas, what a job does, the article. */
 const _CAL_ICON = {
-  topic_scout: '🧭', note_study: '📊', note_stats: '📈', advisor_review: '🧑‍🏫', design_audit: '🎨', efficiency_audit: '💰',
+  note_study: '📊', note_stats: '📈', advisor_review: '🧑‍🏫', design_audit: '🎨', efficiency_audit: '💰',
   infer_location: '📍', visionary_review: '🔭', channel_audit: '🗂️', news_digest: '📰', scout: '🔍', fact_check_news: '✅',
   deep_context: '📚', import_scout: '🌏', wiki_lint: '🧹', log_monitor: '🚨',
   x_plan: '𝕏', x_post: '𝕏', x_sum: '𝕏',
@@ -4541,12 +4534,6 @@ async function submitNewCategory() {
   showToast(held?.ok ? '作りました（停止中・下書きで止める）' : '作りましたが「下書きで止める」にできませんでした。始め方を確かめてください',
     held?.ok ? 'success' : 'error');
   _loadTopics();
-}
-
-async function scoutTopicsNow() {
-  showToast('マガジンを探しています…（数十秒かかります）', 'info');
-  await fetch(apiUrl('/api/article-categories/scout'), { method: 'POST', headers: _authHeaders() }).catch(() => {});
-  setTimeout(_loadTopics, 8000);
 }
 
 // ─── Hero Image Presets ───────────────────────────────────────────────────────

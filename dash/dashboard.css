@@ -3087,10 +3087,10 @@ input::placeholder,textarea::placeholder{color:var(--m2);opacity:1}
 .cat-gal-attrs{font-size:10px;color:var(--m);line-height:1.35}
 .cat-gal-tile.is-picked .cat-gal-attrs{color:var(--acc)}
 
-/* Phone: the two toolbar actions sit side by side as compact buttons; their sentences are for the
+/* Phone: the toolbar actions sit side by side as compact buttons (one fills the row); their sentences are for the
    desk, where there is room (the title attribute keeps them reachable). */
 @media (max-width:768px){
-  .cat-toolbar-actions{grid-template-columns:1fr 1fr;gap:12px}
+  .cat-toolbar-actions{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
   .cat-toolbar-actions .act-card{padding:10px 12px;align-items:center;gap:10px}
   .cat-toolbar-actions .ac-desc{display:none}
   .cat-toolbar-actions .ac-title{font-size:13px}
