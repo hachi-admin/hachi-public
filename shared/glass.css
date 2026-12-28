@@ -585,8 +585,8 @@ html.dg .nb-cap-rem.is-bad{color:var(--dg-err)}
 html.dg .nb-summary-sub,html.dg .nb-card-sub,html.dg .nb-card-meta,html.dg .nb-card-note,html.dg .nb-cap-sub,html.dg .nb-field-lbl,html.dg .nb-field-count,html.dg .nb-field-hint,html.dg .nb-adv summary{color:var(--dg-ink-2)}
 html.dg .nb-field-hint.is-bad{color:var(--dg-err)}
 html.dg .nb-cap-box{background:rgba(255,255,255,.52);box-shadow:var(--sh-in);border-radius:16px}
-html.dg .nb-mode-tabs,html.dg .nb-sub-toggle{border-radius:999px;background:rgba(60,60,67,.06);box-shadow:none;padding:3px}
-html.dg .nb-mode-tabs button,html.dg .nb-sub-toggle button{border-radius:999px;padding:6px 12px;color:var(--dg-ink-2)}
+html.dg .nb-sub-toggle{border-radius:999px;background:rgba(60,60,67,.06);box-shadow:none;padding:3px}
+html.dg .nb-sub-toggle button{border-radius:999px;padding:6px 12px;color:var(--dg-ink-2)}
 html.dg .nb-cat-chip,html.dg .nb-preset{
   background:var(--dg-glass-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2);
   transition:transform .5s var(--dg-spring),background .15s,box-shadow .18s
