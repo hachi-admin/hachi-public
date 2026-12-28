@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=201">
-<link rel="stylesheet" href="dashboard.css?v=201">
-<link rel="stylesheet" href="../shared/glass.css?v=201">
+<link rel="stylesheet" href="../shared/neu.css?v=202">
+<link rel="stylesheet" href="dashboard.css?v=202">
+<link rel="stylesheet" href="../shared/glass.css?v=202">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -165,12 +165,6 @@
   </section>
 
   <!-- ── DOCS ───────────────────────────────────── -->
-  <!-- 月間予算 — the Gemini monthly cap hachi-core enforces before every call (dash/budget.js). -->
-  <section class="page" id="page-budget" data-dest="system">
-    <div class="page-hd"><div class="page-title">月間予算</div></div>
-    <div id="budget-body"></div>
-  </section>
-
   <!-- 確認待ち — drafts a `hold` magazine wrote and stopped before publishing (dash/held.js). -->
   <section class="page" id="page-held" data-dest="articles">
     <div class="page-hd"><div class="page-title">確認待ち</div></div>
@@ -820,13 +814,13 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=201"></script>
-<script src="x-affiliate.js?v=201"></script>
-<!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=201"></script>
-<script src="control-plane.js?v=201"></script>
-<script src="held.js?v=201"></script>
-<script src="note-batches.js?v=201"></script>
-<script src="app.js?v=201"></script>
+<script src="../shared/ui.js?v=202"></script>
+<script src="x-affiliate.js?v=202"></script>
+<!-- note-import.js before app.js: app.js opens the page in the URL hash (#note-import) while it loads. -->
+<script src="note-import.js?v=202"></script>
+<script src="control-plane.js?v=202"></script>
+<script src="held.js?v=202"></script>
+<script src="note-batches.js?v=202"></script>
+<script src="app.js?v=202"></script>
 </body>
 </html>
