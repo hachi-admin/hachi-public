@@ -817,10 +817,10 @@ html.dg .row-menu-list{
   border-radius:18px;background:rgba(246,249,252,.96);box-shadow:var(--sh-lg);min-width:140px
 }
 html.dg .row-menu-list .ws-btn{justify-content:flex-start;white-space:nowrap}
-html.dg #page-analytics .section-hd,html.dg #page-knowledge .section-hd{
+html.dg #page-analytics .section-hd{
   font-size:15px;font-weight:700;color:var(--dg-ink);text-transform:none;letter-spacing:0;margin:24px 4px 12px;border:0
 }
-html.dg #page-analytics .section-hd::after,html.dg #page-knowledge .section-hd::after{display:none}
+html.dg #page-analytics .section-hd::after{display:none}
 
 /* 分析: KPI cards as glass; the charts keep their own colours */
 html.dg .analytics-kpi-row{grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:8px}
@@ -866,20 +866,6 @@ html.dg .pm-acts{display:flex;flex-wrap:wrap;gap:6px}
 html.dg .pm-act{font-size:11px;padding:3px 9px;border-radius:999px;box-shadow:var(--sh-in);color:var(--dg-ink-3)}
 html.dg .pm-act.on{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-weight:600}
 
-/* 情報源: one glass card per list, the switch is the row's one action */
-html.dg #page-knowledge .feed-box{min-height:0;border-radius:22px;padding:4px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh)}
-html.dg #page-knowledge .feed-box:has(> .src-card),html.dg #page-knowledge .feed-box:has(> .an-empty:only-child){
-  background:transparent;box-shadow:none;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none
-}
-html.dg #page-knowledge .src-row{align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid rgba(60,60,67,.1)}
-html.dg #page-knowledge .src-row:last-child{border-bottom:0}
-html.dg #page-knowledge .src-name{font-size:15px;font-weight:600;color:var(--dg-ink)}
-html.dg #page-knowledge .src-meta,html.dg #page-knowledge .src-meta-line{font-size:12px;color:var(--dg-ink-3);gap:0}
-html.dg #page-knowledge .src-off{color:var(--dg-ink-2);font-weight:600;margin-left:8px}
-html.dg #page-knowledge .src-off::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--dg-off)}
-html.dg #page-knowledge .src-actions{gap:2px}
-html.dg #page-knowledge .src-row.off .src-name{opacity:.6}
-html.dg #page-knowledge .src-row.is-blocked .src-name{color:var(--dg-ink-2)}
 html.dg .src-card{
   display:flex;flex-direction:column;gap:6px;border-radius:22px;padding:14px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh);margin-bottom:12px;
   -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
@@ -887,43 +873,12 @@ html.dg .src-card{
 html.dg .src-card-row{display:flex;align-items:center;gap:10px}
 html.dg .src-card-body{flex:1;min-width:0}
 html.dg .src-card-acts{display:flex;align-items:center;gap:4px;flex:none}
-html.dg .src-fu{padding-top:8px;border-top:1px solid rgba(60,60,67,.1)}
-html.dg .src-fu-q{font-size:14px;color:var(--dg-ink);line-height:1.45}
 html.dg .src-tag{
   margin-left:8px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;vertical-align:2px;
   background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2)
 }
 
-/* Wiki: glass cards, ink tags, the search as a glass pill */
-html.dg .wiki-search-input{
-  border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-size:14px;min-height:40px;padding:0 16px
-}
-html.dg .wiki-search-input:focus{box-shadow:var(--sh-sm),0 0 0 2px var(--focus)}
-html.dg #page-wiki .docs-tree-panel{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-html.dg #page-wiki .docs-reader{border-radius:22px;-webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
-html.dg .wiki-count{font-size:12px;color:var(--dg-ink-3);opacity:1;padding:2px 4px 10px}
-html.dg #page-wiki .docs-section-label{font-size:15px;font-weight:700;color:var(--dg-ink);text-transform:none;letter-spacing:0;padding:8px 4px 10px}
-html.dg .wiki-cat-group > summary::before{color:var(--dg-ink-3)}
-html.dg .wiki-cat-count{font-size:12px;color:var(--dg-ink-3)}
-html.dg .wiki-card{
-  border-radius:22px;padding:14px 16px;background:var(--dg-glass-bg);box-shadow:var(--sh);text-align:left;
-  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur);transition:transform .5s var(--dg-spring),box-shadow .2s
-}
-html.dg .wiki-card:hover{transform:none;box-shadow:var(--sh-lg)}
-html.dg .wiki-card:active{transform:scale(.98);box-shadow:var(--sh);transition-duration:.14s}
-html.dg .wiki-card:focus-visible{outline:2px solid var(--focus)}
-html.dg .wiki-card.wiki-sel-active{box-shadow:var(--sh),inset 0 0 0 2px var(--dg-ink)}
-html.dg .wc-title{font-size:15px;color:var(--dg-ink)}
-html.dg .wc-sum{font-size:12px;color:var(--dg-ink-2)}
-html.dg .wc-sum.wc-empty{color:var(--dg-ink-3)}
-html.dg .wc-cat,html.dg .wc-tag{
-  font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2)
-}
-html.dg .wc-date{font-size:11px;color:var(--dg-ink-3)}
-html.dg .wiki-fab{background:var(--dg-ink);color:#fff;box-shadow:var(--sh-lg)}
-html.dg .wiki-fab:hover{box-shadow:var(--sh-lg);transform:none}
-html.dg .wiki-fab:active{transform:scale(.94)}
-html.dg .wiki-select-bar{border-radius:999px;background:rgba(246,249,252,.96);box-shadow:var(--sh-lg)}
+/* Docs back pill (shared by #page-docs) */
 html.dg .wiki-back{border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink)}
 @media (max-width:640px){
   html.dg .analytics-kpi-row{grid-template-columns:repeat(2,1fr);gap:10px}

@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=198">
-<link rel="stylesheet" href="dashboard.css?v=198">
-<link rel="stylesheet" href="../shared/glass.css?v=198">
+<link rel="stylesheet" href="../shared/neu.css?v=199">
+<link rel="stylesheet" href="dashboard.css?v=199">
+<link rel="stylesheet" href="../shared/glass.css?v=199">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -32,7 +32,7 @@
   <nav class="nav-pills" role="tablist">
     <button class="nav-pill active" data-dest="today" role="tab">今日<span id="tasks-badge" class="nav-badge" style="display:none"></span><span id="inbox-badge" class="nav-badge warn" style="display:none"></span></button>
     <button class="nav-pill" data-dest="articles" role="tab">記事</button>
-    <button class="nav-pill" data-dest="knowledge" role="tab">知識</button>
+    <a class="nav-pill" href="../knowledge/">知識</a>
     <button class="nav-pill" data-dest="ops" role="tab">運用</button>
     <button class="nav-pill" data-dest="system" role="tab">設定</button>
   </nav>
@@ -453,59 +453,6 @@
     </div>
   </section>
 
-  <!-- ── WIKI VIEWER ──────────────────────────── -->
-  <section class="page" id="page-wiki" data-dest="knowledge">
-    <div class="page-hd">
-      <div class="page-title">Wiki</div>
-      <input class="wiki-search-input" id="wiki-search" type="text" placeholder="Wikiを検索…" oninput="_wikiSearchInput(this.value)" />
-    </div>
-    <!-- Tab bar: Wiki pages (Firestore) | Files (GitHub raw) -->
-    <div class="tab-bar" role="tablist" style="margin-bottom:10px">
-      <button class="tab-btn active" id="wiki-tab-pages" onclick="setWikiTab('pages')" data-i18n="wiki-pages-tab">Wikiページ</button>
-      <button class="tab-btn" id="wiki-tab-files" onclick="setWikiTab('files')" data-i18n="wiki-files-tab">ファイル</button>
-    </div>
-    <div class="docs-layout">
-      <div class="docs-tree-panel" id="wiki-tree">
-        <!-- Floating multi-select button -->
-        <button class="wiki-fab" id="wiki-fab" onclick="toggleWikiSelect()" title="Select multiple files for quiz/vocab prompt">＋</button>
-      </div>
-      <div class="docs-reader" id="wiki-reader">
-        <button class="wiki-back" id="wiki-back" onclick="closeWikiPage()">一覧にもどる</button>
-        <div id="wiki-reader-body">
-          <div class="docs-welcome" data-i18n="wiki-welcome">Wikiページを左から選択</div>
-        </div>
-      </div>
-    </div>
-    <!-- Multi-select toolbar (hidden by default) -->
-    <div class="wiki-select-bar" id="wiki-select-bar" style="display:none">
-      <span id="wiki-select-count">0件選択</span>
-      <button class="save-btn" onclick="showWikiMultiPrompt('quiz')">クイズプロンプト</button>
-      <button class="save-btn" onclick="showWikiMultiPrompt('vocab')">単語プロンプト</button>
-      <button class="refresh-btn" onclick="toggleWikiSelect()">キャンセル</button>
-    </div>
-  </section>
-
-  <!-- ── SOURCES (was Knowledge) ───────────────── -->
-  <section class="page" id="page-knowledge" data-dest="knowledge">
-    <div class="page-hd">
-      <div class="page-title">ソース</div>
-    </div>
-
-    <div class="tab-bar" role="tablist">
-      <button class="tab-btn active" data-ktab="sources" onclick="setKTab(this,'sources')" data-i18n="src-sources">情報源</button>
-      <button class="tab-btn" data-ktab="blocked" onclick="setKTab(this,'blocked')" data-i18n="src-blocked">ブロック済み</button>
-      <button class="tab-btn" data-ktab="followups" onclick="setKTab(this,'followups')" data-i18n="src-followups">追いかける候補</button>
-      <button class="tab-btn" data-ktab="merges" onclick="setKTab(this,'merges')" data-i18n="src-merges">重複ページ</button>
-    </div>
-
-    <div class="tab-content">
-      <div id="k-sources" class="feed-box"></div>
-      <div id="k-blocked" class="feed-box hidden"></div>
-      <div id="k-followups" class="feed-box hidden"></div>
-      <div id="k-merges" class="feed-box hidden"></div>
-    </div>
-  </section>
-
   <!-- ── ANALYTICS ──────────────────────────────── -->
   <section class="page" id="page-analytics" data-dest="ops">
     <div class="page-hd">
@@ -825,10 +772,10 @@
     <i class="ni ni-articles" aria-hidden="true"></i>
     <span>記事</span>
   </button>
-  <button class="mob-tab" data-dest="knowledge" onclick="navTo('knowledge')">
+  <a class="mob-tab" href="../knowledge/">
     <i class="ni ni-book" aria-hidden="true"></i>
     <span>知識</span>
-  </button>
+  </a>
   <button class="mob-tab" data-dest="ops" onclick="navTo('ops')">
     <i class="ni ni-pulse" aria-hidden="true"></i>
     <span>運用</span>
@@ -873,13 +820,13 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=198"></script>
-<script src="x-affiliate.js?v=198"></script>
+<script src="../shared/ui.js?v=199"></script>
+<script src="x-affiliate.js?v=199"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=198"></script>
-<script src="control-plane.js?v=198"></script>
-<script src="held.js?v=198"></script>
-<script src="note-batches.js?v=198"></script>
-<script src="app.js?v=198"></script>
+<script src="budget.js?v=199"></script>
+<script src="control-plane.js?v=199"></script>
+<script src="held.js?v=199"></script>
+<script src="note-batches.js?v=199"></script>
+<script src="app.js?v=199"></script>
 </body>
 </html>
