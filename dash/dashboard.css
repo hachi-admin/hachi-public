@@ -3052,9 +3052,9 @@ select.is-chip{width:auto;min-height:28px!important;padding:3px 24px 3px 11px!im
 .cat-hint,.cat-row .cat-hint{font-size:var(--fs-xs)}
 
 /* 4 — large surfaces stay still */
-.acard,.card,.wiki-card,.rt-tile,.act-card,.hp-card,.cat-gal-tile,.wiki-flat-item,.kpi,.ch-tree-item,#task-feed .feed-item,.wiki-fab{transition:box-shadow .15s}
+.acard,.card,.wiki-card,.rt-tile,.act-card,.hp-card,.cat-gal-tile,.wiki-flat-item,.kpi,.ch-tree-item,#task-feed .feed-item{transition:box-shadow .15s}
 .acard:hover,.acard:active,.card:hover,.card:active,.wiki-card:hover,.wiki-card:active,.rt-tile:hover,.rt-tile:active,
-.act-card:hover,.act-card:active,.wiki-flat-item:active,.kpi:active,.ch-tree-item:active,#task-feed .feed-item:hover,.wiki-fab:hover,
+.act-card:hover,.act-card:active,.wiki-flat-item:active,.kpi:active,.ch-tree-item:active,#task-feed .feed-item:hover,
 .hp-card:active,.cat-gal-tile:active{transform:none!important}
 .acard:active,.card:active,.wiki-card:active,.rt-tile:active,.hp-card:active,.kpi:active,.wiki-flat-item:active{box-shadow:var(--sh)!important}
 .acard:hover,.card:hover,.wiki-card:hover{box-shadow:var(--sh)}

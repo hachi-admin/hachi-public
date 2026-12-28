@@ -314,6 +314,16 @@ run('_buildArticleRows fresh', () => {
   try { const out = api._buildArticleRows(); if (!out.includes('期限切れ')) throw new Error('expired draft row has no chip'); return out; }
   finally { sandbox.CAT_ARTICLES.splice(0); }
 });
+run('dash wiki has no quiz/vocab prompt controls', () => {
+  const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
+  for (const removed of ['wiki-fab', 'wiki-select-bar', 'showWikiMultiPrompt']) {
+    if (html.includes(removed)) throw new Error(`dash/index.html still contains ${removed}`);
+  }
+  for (const removed of ['showWikiPrompt', 'showWikiMultiPrompt', 'toggleWikiSelect']) {
+    if (src.includes(removed)) throw new Error(`dash/app.js still contains ${removed}`);
+  }
+  return 'ok';
+});
 
 // _renderUsageKpis writes through _setText/DOM rather than returning markup, so the assertion is
 // that it does not throw. The never-measured path is the one that ships broken: storageUsage is
