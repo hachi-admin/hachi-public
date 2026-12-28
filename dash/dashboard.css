@@ -1099,23 +1099,6 @@ body:has(.mob-more-sheet.open) .page-area{
   border:none;color:var(--m);cursor:pointer;font-family:inherit;transition:box-shadow .15s,color .15s;text-decoration:none;
 }
 .wiki-open-btn:hover{box-shadow:var(--sh);color:var(--acc)}
-/* Wiki FAB + multi-select */
-.wiki-fab{
-  position:sticky;bottom:12px;float:right;width:36px;height:36px;border-radius:50%;
-  background:var(--acc);color:#fff;font-size:20px;font-weight:700;border:none;cursor:pointer;
-  box-shadow:4px 4px 12px color-mix(in srgb,var(--acc) 38%,transparent),-4px -4px 12px var(--l-sh);
-  display:flex;align-items:center;justify-content:center;
-  transition:box-shadow .15s,transform .15s;z-index:10;clear:both;margin-top:8px;
-}
-.wiki-fab:hover{box-shadow:6px 6px 18px color-mix(in srgb,var(--acc) 50%,transparent),-6px -6px 18px var(--l-sh);transform:scale(1.08)}
-.wiki-select-bar{
-  position:sticky;bottom:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  padding:10px 12px;background:var(--bg);box-shadow:0 -6px 14px var(--d-sh),0 -2px 5px var(--l-sh);
-  border-top:1px solid var(--div);border-radius:0 0 14px 14px;z-index:20;
-  font-size:11px;color:var(--m);
-}
-.wiki-sel-cb{width:14px;height:14px;cursor:pointer;flex-shrink:0;accent-color:var(--acc)}
-.wiki-sel-active{background:color-mix(in srgb,var(--acc) 8%,var(--bg))!important;color:var(--acc)!important}
 .wiki-count{font-size:10px;color:var(--m);padding:2px 4px 8px;opacity:.7}
 .wiki-flat-item{
   display:flex;align-items:center;justify-content:space-between;gap:6px;
@@ -2097,7 +2080,6 @@ body:has(.mob-more-sheet.open) .page-area{
 .wiki-card:hover{transform:translateY(-2px)}
 .wiki-card:active{box-shadow:var(--sh-press);transform:none}
 .wiki-card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.wiki-card.wiki-sel-active{box-shadow:var(--sh-press)}
 
 .wc-head{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
 .wc-title{
@@ -3186,9 +3168,9 @@ select.is-chip{width:auto;min-height:28px!important;padding:3px 24px 3px 11px!im
 .cat-hint,.cat-row .cat-hint{font-size:var(--fs-xs)}
 
 /* 4 — large surfaces stay still */
-.acard,.card,.wiki-card,.rt-tile,.act-card,.hp-card,.cat-gal-tile,.wiki-flat-item,.kpi,.ch-tree-item,#task-feed .feed-item,.wiki-fab{transition:box-shadow .15s}
+.acard,.card,.wiki-card,.rt-tile,.act-card,.hp-card,.cat-gal-tile,.wiki-flat-item,.kpi,.ch-tree-item,#task-feed .feed-item{transition:box-shadow .15s}
 .acard:hover,.acard:active,.card:hover,.card:active,.wiki-card:hover,.wiki-card:active,.rt-tile:hover,.rt-tile:active,
-.act-card:hover,.act-card:active,.wiki-flat-item:active,.kpi:active,.ch-tree-item:active,#task-feed .feed-item:hover,.wiki-fab:hover,
+.act-card:hover,.act-card:active,.wiki-flat-item:active,.kpi:active,.ch-tree-item:active,#task-feed .feed-item:hover,
 .hp-card:active,.cat-gal-tile:active{transform:none!important}
 .acard:active,.card:active,.wiki-card:active,.rt-tile:active,.hp-card:active,.kpi:active,.wiki-flat-item:active{box-shadow:var(--sh)!important}
 .acard:hover,.card:hover,.wiki-card:hover{box-shadow:var(--sh)}

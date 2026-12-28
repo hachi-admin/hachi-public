@@ -1,138 +1,76 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="ja" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>hachi vocab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>hachi vocab — 新しいアプリへ引っ越しました</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link href="../shared/neu.css" rel="stylesheet">
 <style>
-em{color:var(--pur);font-style:normal;font-family:monospace;font-size:.95em}
-
-/* ── LAYOUT ───────────────────────────────────────────── */
-main{max-width:1020px;margin:0 auto;padding:28px 18px 100px}
-.hero{text-align:center;padding:24px 0 16px}
-.hero h2{font-size:1.6rem;font-weight:800;margin-bottom:8px}
-.hero p{color:var(--m);font-size:.9rem;max-width:560px;margin:0 auto}
-
-/* ── CONTROLS ─────────────────────────────────────────── */
-.controls{position:sticky;top:70px;background:var(--bg);padding:14px 0 10px;z-index:50}
-.searchbox{
-  width:100%;background:var(--card);border:1px solid var(--div);border-radius:10px;
-  padding:11px 14px;color:var(--txt);font-size:.92rem
+body{min-height:100vh;display:flex;flex-direction:column}
+main{flex:1;max-width:560px;width:100%;margin:0 auto;padding:28px 18px 48px;display:flex;flex-direction:column;gap:18px}
+.notice-card{
+  background:var(--card);border-radius:18px;padding:26px 22px;
+  box-shadow:var(--sh);display:flex;flex-direction:column;gap:14px
 }
-.searchbox:focus{outline:none;border-color:var(--acc)}
-.ndrop{margin-top:11px}
-.count{font-size:.74rem;color:var(--m2);margin-top:9px}
-
-/* ── VOCAB ENTRIES ────────────────────────────────────── */
-.group{margin-top:26px}
-.group-h{font-size:.82rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
-  color:var(--acc);margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--div)}
-.vlist{display:grid;gap:18px}
-.vcard{background:var(--card);border:none;border-radius:16px;padding:16px 18px;box-shadow:var(--sh)}
-.vtop{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:5px}
-.vterm{font-size:1rem;font-weight:700}
-.vfull{font-size:.78rem;color:var(--m2)}
-.vbadge{margin-left:auto;font-size:.64rem;padding:2px 8px;border-radius:10px;
-  background:var(--bg);border:1px solid var(--brd);color:var(--m);font-weight:600;
-  white-space:nowrap;box-shadow:var(--sh-sm)}
-[data-theme="dark"] .vbadge{background:var(--surf)}
-.vdef{font-size:.84rem;color:var(--m);line-height:1.6}
-.vwiki{display:inline-block;margin-top:8px;font-size:.7rem;color:var(--m2);
-  text-decoration:underline;text-underline-offset:2px}
-.vwiki:hover{color:var(--acc)}
-.empty{text-align:center;color:var(--m2);font-size:.9rem;padding:40px 0}
-mark{background:rgba(245,158,11,.35);color:inherit;border-radius:3px;padding:0 1px}
-
-/* ── QUIZ FAB ─────────────────────────────────────────── */
-.quiz-fab{
-  position:fixed;bottom:24px;right:20px;z-index:100;
-  --tc:var(--acc);
-  display:flex;align-items:center;gap:8px;
-  padding:0 22px;height:52px;border-radius:99px;
-  font-size:.88rem;font-weight:800;font-family:inherit;
-  white-space:nowrap;
-  transition:box-shadow .18s cubic-bezier(.22,1,.36,1),transform .12s
+.notice-kicker{font-size:.75rem;font-weight:800;letter-spacing:.06em;color:var(--acc)}
+.notice-card h1{font-size:1.35rem;font-weight:800;line-height:1.45;color:var(--txt)}
+.notice-card p{font-size:.95rem;color:var(--m);line-height:1.7}
+.notice-card h2{font-size:1.05rem;font-weight:800;color:var(--txt)}
+.notice-url{
+  display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.84rem;
+  color:var(--txt);background:var(--surf);box-shadow:var(--sh-in);
+  border-radius:12px;padding:10px 14px;word-break:break-all
 }
-.quiz-fab:disabled{opacity:.45;cursor:default;transform:none !important}
-@media(max-width:480px){.quiz-fab{bottom:16px;right:14px;padding:0 18px;height:48px;font-size:.82rem}}
-
-/* ── VOCAB QUIZ MODE ──────────────────────────────────── */
-.vq-hint{font-size:.72rem;color:var(--m2)}
-.vq-card{background:var(--card);border:1px solid var(--brd);border-radius:14px;
-  padding:24px;box-shadow:var(--sh-lg);margin-top:8px;animation:popIn .4s cubic-bezier(.22,1,.36,1)}
-.vq-bar{display:flex;align-items:center;gap:10px;margin-bottom:16px;font-size:.78rem;color:var(--m)}
-.vq-prog{flex:1;height:4px;background:var(--div);border-radius:2px;overflow:hidden}
-.vq-pf{height:100%;background:var(--acc);border-radius:2px;transition:width .4s}
-.vq-term{font-size:1.45rem;font-weight:800;margin-bottom:3px}
-.vq-full{font-size:.8rem;color:var(--m2);margin-bottom:16px;font-family:monospace}
-.vq-q{font-size:.8rem;color:var(--m);margin-bottom:14px}
-.vq-opts{display:grid;gap:8px}
-.vq-opt{
-  text-align:left;background:var(--bg);border:1px solid var(--div);border-radius:9px;
-  padding:11px 14px;color:var(--txt);cursor:pointer;font-size:.82rem;line-height:1.55;
-  min-height:48px;box-shadow:var(--sh-sm);
-  transition:box-shadow .18s cubic-bezier(.22,1,.36,1),transform .12s,color .15s
+.action-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:48px;padding:0 20px;border-radius:14px;width:100%;
+  font-size:.95rem;font-family:inherit;text-decoration:none
 }
-[data-theme="dark"] .vq-opt{background:var(--surf)}
-.vq-opt:hover:not(:disabled){box-shadow:var(--sh);border-color:var(--acc)}
-.vq-opt:active:not(:disabled){box-shadow:var(--sh-press);transform:scale(.985)}
-.vq-opt.correct{box-shadow:var(--sh-press);background:rgba(16,185,129,.12);color:#0f7a5a;border-color:transparent}
-.vq-opt.wrong{box-shadow:var(--sh-press);background:rgba(239,68,68,.12);color:#b3261e;border-color:transparent}
-[data-theme="dark"] .vq-opt.correct{color:#6ee7b7}
-[data-theme="dark"] .vq-opt.wrong{color:#fca5a5}
-.vq-foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:10px}
-/* neu-btn handles pattern; these set sizing */
-.vq-btn{--tc:var(--acc);padding:9px 18px;border-radius:12px;font-size:.84rem;
-  min-height:44px;font-family:inherit}
-.vq-btn.sec{--tc:transparent;border-color:var(--div) !important;color:var(--m)}
-.vq-btn.sec::after{display:none}
+.steps{padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:.88rem;color:var(--m);line-height:1.65}
+.status-text{font-size:.9rem;font-weight:600;color:var(--txt);line-height:1.6}
+.feedback-text{font-size:.85rem;color:var(--grn);font-weight:600;line-height:1.6;min-height:1.4em}
+.note-muted{font-size:.8rem;color:var(--m2);line-height:1.6}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em;background:var(--surf);padding:1px 6px;border-radius:6px}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="logo">hachi <span>Vocabulary</span></div>
-  <a class="hbtn" href="../quiz/" title="Back to quiz" aria-label="Back to quiz">←</a>
-  <a class="hbtn" href="flashcards.html" title="Flashcards (spaced repetition)" aria-label="Flashcards">🃏</a>
-  <a class="hbtn" href="../quiz/requests.html" title="Learning requests" aria-label="Learning requests">📥</a>
-  <button class="hbtn" id="theme-btn" onclick="toggleTheme()" title="Toggle light/dark" aria-label="Toggle light/dark">🌙</button>
+  <a href="../" class="logo">⬡ hachi <span>単語帳</span></a>
 </header>
 
 <main>
-  <div class="hero">
-    <h2>📚 Vocabulary Dictionary</h2>
-    <p>Key terms from the <a href="https://github.com/hachi-admin/hachi-wiki" target="_blank">knowledge wiki</a> — finance, market infrastructure, and AI/LLM. Search or filter, and follow any term back to its source page.</p>
-  </div>
+  <section class="notice-card">
+    <div class="notice-kicker">お知らせ</div>
+    <h1>クイズと単語帳は新しいアプリへ引っ越しました</h1>
+    <p>これまでの単語帳・辞書・クイズは、新しい独立アプリ <strong>Hachi Study</strong> でまとめて使えます。</p>
+    <div class="notice-url">https://hachi-org.github.io/study/</div>
+    <a class="action-btn neu-btn" href="https://hachi-org.github.io/study/" rel="noopener noreferrer">新しいアプリを開く</a>
+  </section>
 
-  <div class="controls">
-    <input class="searchbox" id="search" type="search" placeholder="🔍 Search terms and definitions…" oninput="render()" autocomplete="off">
-    <div class="ndrop" id="catDrop">
-      <button class="ndrop-btn" type="button" onclick="toggleDrop(event)" aria-haspopup="listbox">
-        <span class="ndrop-label" id="catLabel">All</span><span class="ndrop-chev">▼</span>
-      </button>
-      <div class="ndrop-panel" id="catPanel" role="listbox"></div>
-    </div>
-    <div class="count" id="count"></div>
-  </div>
-
-  <button class="quiz-fab neu-btn" id="quizBtn" onclick="startQuiz()">🎯 Quiz me (<span id="quizN">0</span>)</button>
-
-  <div id="quiz" style="display:none"></div>
-  <div id="results"></div>
+  <section class="notice-card" aria-labelledby="export-heading">
+    <h2 id="export-heading">このブラウザの単語の記録を引き継ぐ</h2>
+    <p>旧単語帳の進み具合は、このブラウザの中（<code>sb-srs-v1</code>）にだけ保存されています。下のボタンで JSON ファイルを書き出し、新しいアプリへ取り込んでください。</p>
+    <p class="status-text" id="export-status">記録を確認しています…</p>
+    <button type="button" class="action-btn neu-btn" id="export-btn" disabled>記録を書き出す</button>
+    <p class="feedback-text" id="export-feedback" aria-live="polite"></p>
+    <ol class="steps">
+      <li>「記録を書き出す」で JSON ファイルを保存します。</li>
+      <li>新しいアプリを開いてログインします。</li>
+      <li>上部の「データ管理」から、保存したファイルを取り込みます。</li>
+    </ol>
+    <p class="note-muted">書き出しても、このブラウザの中の記録は消えません。取り込みを確認したあと、この旧ページは終了します。</p>
+  </section>
 </main>
 
 <footer>
-  Pulled from the <a href="https://github.com/hachi-admin/hachi-wiki" target="_blank">knowledge wiki</a> ·
-  Add terms via <a href="vocab.js" target="_blank">vocab.js</a> ·
-  Back to the <a href="../quiz/">Quiz</a> · <a href="flashcards.html">Flashcards 🃏</a>
+  <a href="../">hachi public へ戻る</a>
 </footer>
 
-<script src="vocab.js"></script>
 <script src="../shared/ui.js"></script>
-<script src="dict.js"></script>
+<script src="export.js"></script>
 </body>
 </html>

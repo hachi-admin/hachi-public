@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=199">
-<link rel="stylesheet" href="dashboard.css?v=199">
-<link rel="stylesheet" href="../shared/glass.css?v=199">
+<link rel="stylesheet" href="../shared/neu.css?v=200">
+<link rel="stylesheet" href="dashboard.css?v=200">
+<link rel="stylesheet" href="../shared/glass.css?v=200">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -465,23 +465,13 @@
       <button class="tab-btn" id="wiki-tab-files" onclick="setWikiTab('files')" data-i18n="wiki-files-tab">ファイル</button>
     </div>
     <div class="docs-layout">
-      <div class="docs-tree-panel" id="wiki-tree">
-        <!-- Floating multi-select button -->
-        <button class="wiki-fab" id="wiki-fab" onclick="toggleWikiSelect()" title="Select multiple files for quiz/vocab prompt">＋</button>
-      </div>
+      <div class="docs-tree-panel" id="wiki-tree"></div>
       <div class="docs-reader" id="wiki-reader">
         <button class="wiki-back" id="wiki-back" onclick="closeWikiPage()">一覧にもどる</button>
         <div id="wiki-reader-body">
           <div class="docs-welcome" data-i18n="wiki-welcome">Wikiページを左から選択</div>
         </div>
       </div>
-    </div>
-    <!-- Multi-select toolbar (hidden by default) -->
-    <div class="wiki-select-bar" id="wiki-select-bar" style="display:none">
-      <span id="wiki-select-count">0件選択</span>
-      <button class="save-btn" onclick="showWikiMultiPrompt('quiz')">クイズプロンプト</button>
-      <button class="save-btn" onclick="showWikiMultiPrompt('vocab')">単語プロンプト</button>
-      <button class="refresh-btn" onclick="toggleWikiSelect()">キャンセル</button>
     </div>
   </section>
 
@@ -873,13 +863,13 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=199"></script>
-<script src="x-affiliate.js?v=199"></script>
+<script src="../shared/ui.js?v=200"></script>
+<script src="x-affiliate.js?v=200"></script>
 <!-- budget.js before app.js: app.js opens the page in the URL hash (#budget) while it loads. -->
-<script src="budget.js?v=199"></script>
-<script src="control-plane.js?v=199"></script>
-<script src="held.js?v=199"></script>
-<script src="note-batches.js?v=199"></script>
-<script src="app.js?v=199"></script>
+<script src="budget.js?v=200"></script>
+<script src="control-plane.js?v=200"></script>
+<script src="held.js?v=200"></script>
+<script src="note-batches.js?v=200"></script>
+<script src="app.js?v=200"></script>
 </body>
 </html>

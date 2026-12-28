@@ -54,7 +54,6 @@ const sandbox = {
   },
   window:{}, console, relTime:(d)=>'3分前', fmtDate:(d)=>'08-19', _catDate:(d)=>'08-19',
   _catFlaggedOnly:false,
-  _wikiSelectMode:false, _wikiSelected:new Set(),
   CAT_META:{ heroTemplates:[{id:'dark_flat',label:'黒地・白抜き'},{id:'colour_block',label:'色地・白文字'}] },
   _discordChannels:[],
   _chHooks: { saveAgentChannel: async () => {}, _loadDiscordChannels: async () => {} },
@@ -320,6 +319,16 @@ run('_buildArticleRows fresh', () => {
 run('_wikiCard full',          () => api._wikiCard({ slug:'ai-agents', title:'AIエージェントの設計', category:'技術', summary:'エージェントの責務分割について。', concepts:['責務分割','権限'], updatedAt:new Date().toISOString() }));
 // Older pages predate the summary field; the card must degrade rather than render a blank block.
 run('_wikiCard no summary',    () => api._wikiCard({ slug:'old', title:'古いページ' }));
+run('dash wiki has no quiz/vocab prompt controls', () => {
+  const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
+  for (const removed of ['wiki-fab', 'wiki-select-bar', 'showWikiMultiPrompt']) {
+    if (html.includes(removed)) throw new Error(`dash/index.html still contains ${removed}`);
+  }
+  for (const removed of ['showWikiPrompt', 'showWikiMultiPrompt', 'toggleWikiSelect']) {
+    if (src.includes(removed)) throw new Error(`dash/app.js still contains ${removed}`);
+  }
+  return 'ok';
+});
 
 // _renderUsageKpis writes through _setText/DOM rather than returning markup, so the assertion is
 // that it does not throw. The never-measured path is the one that ships broken: storageUsage is
