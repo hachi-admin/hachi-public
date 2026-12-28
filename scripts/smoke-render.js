@@ -62,10 +62,10 @@ const sandbox = {
   apiUrl: (p) => p,
   _authHeaders: () => ({}),
   fetch: async () => ({ ok: true, json: async () => ({}) }),
-  PROJECT_LANG:'JP', _I18N:{ JP:{ 'empty-factchecks':'なし','empty-sources':'なし','empty-blocked':'なし',
+  PROJECT_LANG:'JP', _I18N:{ JP:{ 'empty-factchecks':'なし',
     'stat-agents':'エージェント','kpi-running':'実行中','kpi-completed':'完了','kpi-failed':'失敗',
     'inbox-pending':'未対応','inbox-done':'対応済み','ignored':'無視','act-done':'対応済み','act-ignore':'無視' } },
-  CATEGORIES:[{id:'c1',name:'AI活用'}], CAT_ARTICLES:[], SOURCES:[], REGISTRY:[],
+  CATEGORIES:[{id:'c1',name:'AI活用'}], CAT_ARTICLES:[], REGISTRY:[],
   COSTS:{ 'article-writer':{ tokensUsed:120000, calls:14, estimatedCost:0.42 } },
   _setText:(id,v)=>{ store[id] = v; },
   INTENSITY_MODE:'balanced', FORCE_FLASH:false, ACTIVE_PROVIDER:'gemini',
@@ -91,13 +91,13 @@ const sandbox = {
    evaluating to undefined — so the check fails for a reason unrelated to what it guards. That is
    how this suite went quietly red: the editor grew helpers, these lists did not, and thirteen
    checks reported a missing name instead of the behaviour they were written to catch. */
-const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','hostOf','_SRC_USE','_WIKI_CAT_JA','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
+const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
   '_hpNum','_hpIsStopList','_IP_KIND','_IP_SOURCE','_ALIGN_H','_ALIGN_V','_CAL_KIND_JA',
   '_CAT_STATUS','_CAT_QUICK','_CAT_DOT','_MONEY_LABEL','_CAT_FMT','_CAT_FLAG','_CAT_MIN_SETTLED','_catFlag','_catNum','_opts','_SKELETON_FALLBACK',
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
-const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayTandemHtml','_todayUpcomingHtml','_jstDay','_todayRecentHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildSourceRows','_buildArticleRows','_freshChip','_wikiCard','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_renderRoutingTable','_renderRegisteredChannels','_showAssignAgentForm','_renderAssignAgentList','_toggleAgentOnChannel','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
+const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayTandemHtml','_todayUpcomingHtml','_jstDay','_todayRecentHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildArticleRows','_freshChip','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_renderRoutingTable','_renderRegisteredChannels','_showAssignAgentForm','_renderAssignAgentList','_toggleAgentOnChannel','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
   // Helpers the editor renderers call, listed for the same reason as the consts above.
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
@@ -299,8 +299,6 @@ run('_renderFactChecks bad',   () => { sandbox.window._factChecks = [{id:'2026-0
 run('_renderFactChecks corrected', () => { sandbox.window._factChecks = [{id:'d1',newsDate:'2026-08-19',counts:{unsupported:1,verified:9},remediation:{action:'corrected',corrected:1},verdicts:[{verdict:'unsupported',headline:'A',reason:'r'}]}]; api._renderFactChecks(); const out = String(store.last); if (!/対応が必要な指摘はありません/.test(out)) throw new Error('corrected day still shown as actionable'); return out; });
 run('_renderFactChecks escalated', () => { sandbox.window._factChecks = [{id:'d2',newsDate:'2026-08-18',counts:{unsupported:3},remediation:{action:'approval_requested',approvalId:'a1'},verdicts:[{verdict:'unsupported',headline:'B',reason:'r'}]}]; api._renderFactChecks(); const out = String(store.last); if (!/承認待ち/.test(out)) throw new Error('escalated day does not say it is waiting on approval'); return out; });
 run('_renderFactChecks remfailed', () => { sandbox.window._factChecks = [{id:'d3',newsDate:'2026-08-17',counts:{unsupported:1},remediation:{action:'failed',detail:'github 403'},verdicts:[{verdict:'unsupported',headline:'C',reason:'r'}]}]; api._renderFactChecks(); const out = String(store.last); if (!/自動訂正に失敗/.test(out)) throw new Error('failed remediation not surfaced'); return out; });
-run('_buildSourceRows',        () => api._buildSourceRows([{id:'s1',name:'ITmedia AI+',type:'rss',domain:'news',url:'https://www.itmedia.co.jp/news/rss.xml',enabled:true},{id:'s2',name:'停止中ソース',type:'url',domain:'web',url:'not a url',enabled:false}]));
-run('_buildSourceRows empty',  () => api._buildSourceRows([]));
 run('_buildArticleRows empty', () => api._buildArticleRows());
 // 賞味期限 chips: expired, last day, soon, far, evergreen, and none once published.
 run('_freshChip states', () => {
@@ -316,9 +314,6 @@ run('_buildArticleRows fresh', () => {
   try { const out = api._buildArticleRows(); if (!out.includes('期限切れ')) throw new Error('expired draft row has no chip'); return out; }
   finally { sandbox.CAT_ARTICLES.splice(0); }
 });
-run('_wikiCard full',          () => api._wikiCard({ slug:'ai-agents', title:'AIエージェントの設計', category:'技術', summary:'エージェントの責務分割について。', concepts:['責務分割','権限'], updatedAt:new Date().toISOString() }));
-// Older pages predate the summary field; the card must degrade rather than render a blank block.
-run('_wikiCard no summary',    () => api._wikiCard({ slug:'old', title:'古いページ' }));
 run('dash wiki has no quiz/vocab prompt controls', () => {
   const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
   for (const removed of ['wiki-fab', 'wiki-select-bar', 'showWikiMultiPrompt']) {
@@ -1793,6 +1788,33 @@ let _nbFlowTest = null;
     }
     if (mounted.innerHTML.includes('オフィス') || mounted.innerHTML.includes('setOpsView')) {
       throw new Error('_cpMount still renders removed office toggle');
+    }
+    return 'ok';
+  });
+  run('old knowledge/wiki screens removed and nav switched to ../knowledge/ (KNW1 M4.7 / D6)', () => {
+    const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
+    for (const banned of ['page-wiki', 'page-knowledge', 'k-sources', 'k-blocked', 'k-followups', 'k-merges', 'wiki-tree', 'setKTab', 'setWikiTab', 'data-dest="knowledge"']) {
+      if (html.includes(banned)) throw new Error(`dash/index.html still references ${banned}`);
+    }
+    if (!html.includes('<a class="nav-pill" href="../knowledge/">知識</a>')) {
+      throw new Error('dash/index.html desktop nav 知識 must link to ../knowledge/');
+    }
+    if (!html.includes('<a class="mob-tab" href="../knowledge/">')) {
+      throw new Error('dash/index.html mobile tab 知識 must link to ../knowledge/');
+    }
+    for (const banned of ['/api/wiki', '/api/merges', '/api/sources', '_renderKnowledge', '_initWikiIfNeeded', 'toggleSource', 'blockSource', 'unblockSource', 'markMerged', 'dismissMerge', 'researchFollowup', 'dismissFollowup']) {
+      if (src.includes(banned)) throw new Error(`dash/app.js still references ${banned}`);
+    }
+    if (!src.includes("if (target === 'knowledge' || target === 'wiki') { location.href = '../knowledge/'; return; }")) {
+      throw new Error('dash/app.js navTo must redirect old knowledge/wiki targets to ../knowledge/');
+    }
+    const dashCss = fs.readFileSync(path.join(root, 'dash/dashboard.css'), 'utf8');
+    const glassCss = fs.readFileSync(path.join(root, 'shared/glass.css'), 'utf8');
+    for (const [name, css] of [['dash/dashboard.css', dashCss], ['shared/glass.css', glassCss]]) {
+      for (const banned of ['#page-wiki', '#page-knowledge']) {
+        if (css.includes(banned)) throw new Error(`${name} still references ${banned}`);
+      }
+      if (!css.includes('.wiki-back')) throw new Error(`${name} lost .wiki-back needed by #page-docs`);
     }
     return 'ok';
   });

@@ -251,5 +251,6 @@ test('dash/ removes wiki quiz/vocab prompt buttons and handlers', () => {
   for (const removed of ['showWikiPrompt', 'showWikiMultiPrompt', 'toggleWikiSelect', '_wikiToggleSel']) {
     assert.equal(appJs.includes(removed), false, `dash/app.js must not contain ${removed}`);
   }
-  assert.equal(html.includes('?v=200'), true, 'dash/index.html asset version must be bumped');
+  const versions = [...html.matchAll(/\?v=(\d+)/g)].map((m) => Number(m[1]));
+  assert.equal(versions.length > 0 && Math.min(...versions) >= 200, true, 'dash/index.html asset version must be bumped');
 });

@@ -1,5 +1,5 @@
 /* Bumped with every change to a cached asset — see scripts/check-asset-version.js. */
-const DASH_BUILD = '199';
+const DASH_BUILD = '200';
 
 /* ═══════════════════════════════════════════════════════════
    app.js — hachi Dashboard (static GitHub Pages edition)
@@ -115,7 +115,7 @@ function _handleUnauthorized(isCurrent = () => true) {
 /* ── Global state (populated after fetch) ─────────────────── */
 let AVATARS = {}, DQ_AVATARS = {}, DQ_TYPE_MAP = {}, DQ_COLORS = {};
 let REGISTRY = [], DETAIL_DATA = {}, TASK_STATS = { recent:[], upcoming:[], byDay:{}, byType:{} };
-let ALL_BY_STATUS = {}, SOURCES = [], COSTS = {}, PRIVILEGE_MATRIX = {}, LEVEL_OVERRIDES = {};
+let ALL_BY_STATUS = {}, COSTS = {}, PRIVILEGE_MATRIX = {}, LEVEL_OVERRIDES = {};
 let FORCE_FLASH = false, INTENSITY_MODE = 'balanced', ACTIVE_PROVIDER = 'gemini', PROJECT_LANG = 'JP';
 let PANEL_PREFS = {}, COST_BY_DAY = {}, LAST_7_KEYS = [], COST_BY_AGENT_7D = {};
 let LOCATION_PROFILE = null;
@@ -297,7 +297,6 @@ function _applyData(d) {
   DETAIL_DATA      = d.detailData      || {};
   TASK_STATS       = d.taskStats       || { recent:[], upcoming:[], byDay:{}, byType:{} };
   ALL_BY_STATUS    = d.allByStatus     || {};
-  SOURCES          = d.sources         || [];
   COSTS            = d.costs           || {};
   PRIVILEGE_MATRIX = d.privilegeMatrix || {};
   LEVEL_OVERRIDES  = d.levelOverrides  || {};
@@ -316,7 +315,6 @@ function _applyData(d) {
   window._factChecks     = d.factChecks    || [];
   // Measured daily by the cost report; null until it has run at least once.
   window._storageUsage   = d.storageUsage  || null;
-  window._knowledgeData  = d.knowledgeData || {};
   window._routingRows    = d.routing?.rows || [];
   // /api/channels can answer before this data: redraw the channel cards now that agent names are known.
   if (_discordChannels.length) _renderRegisteredChannels(_discordChannels);
@@ -348,7 +346,6 @@ function _renderAll(d) {
   _renderCostStrip();
   _renderTaskFeed();
   if (_activePage === 'tasks') _loadTodaySummary();
-  _renderKnowledge();
   _renderInbox();
   _renderAnalytics();
   _renderSettings(d.channels || []);
@@ -397,7 +394,7 @@ const DESTINATIONS = {
   // lives on as 運用 › 予定 because its schedule edits exist nowhere else (D4).
   today:     { label: '今日', pages: [ ['tasks','ホーム'] ] },
   articles:  { label: '記事', pages: [ ['articles','マガジン'], ['held','確認待ち'], ['note-batches','バッチ'], ['note-import','noteインポート'], ['hero-presets','文字スタイル'], ['image-prompts','画風'] ] },
-  knowledge: { label: '知識', pages: [ ['knowledge','情報源'], ['wiki','Wiki'] ] },
+  // 知識 is a direct link to the standalone knowledge browser (../knowledge/, KNW1 D6).
   // X BOT is a page of 運用 (outline P4); x-affiliate.js owns its #xentry route and sign-in.
   ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['analytics','分析'], ['calendar','予定'], ['x-affiliate','X BOT'] ] },
   system:    { label: '設定', pages: [ ['settings','設定'], ['budget','月間予算'], ['docs','ドキュメント'] ] },
@@ -424,6 +421,8 @@ const _destOf = (pageId) =>
 function navTo(target, asPage = false) {
   // 受信箱 was a page of 今日 and is now a fold on its home; old links and #inbox open the fold.
   if (target === 'inbox') { navTo('tasks', true); _todayOpenLog(); return; }
+  // 旧「知識」画面（情報源・Wiki）は新閲覧1画面へ切替済み（KNW1 D6）。
+  if (target === 'knowledge' || target === 'wiki') { location.href = '../knowledge/'; return; }
   const returningFromX = window.HachiXAffiliate?.isActive();
   { const sub = document.getElementById('dest-sub'); if (sub) sub.style.display = ''; }
   // A detail sheet belongs to the page it was opened from; it stayed on top of the next page.
@@ -508,7 +507,6 @@ function _initPage(pageId) {
   if (pageId === 'analytics') { _initCharts(); _loadAnalytics(); }
   if (pageId === 'docs') _initDocsIfNeeded();
   if (pageId === 'calendar') _loadCalendar();
-  if (pageId === 'wiki') _initWikiIfNeeded();
   if (pageId === 'articles') _loadTopics();
   if (pageId === 'hero-presets') _loadHeroPresets();
   if (pageId === 'image-prompts') _loadImagePrompts();
@@ -1312,18 +1310,6 @@ function _routineGrid(rows) {
     <div class="feed-group-hint">決まった時間に自動で走るもの。タップすると最新の実行結果を開きます。</div>
     <div class="rt-grid">${tiles}</div>
   </div>`;
-}
-
-/* ═══════════════════════════════════════════════════════════
-   KNOWLEDGE PAGE
-══════════════════════════════════════════════════════════════ */
-let _kTab = 'sources';
-
-function setKTab(el, tab) {
-  _kTab = tab;
-  document.querySelectorAll('.tab-btn[data-ktab]').forEach(b => b.classList.toggle('active', b === el));
-  document.querySelectorAll('#page-knowledge .tab-content > div').forEach(d => d.classList.add('hidden'));
-  document.getElementById('k-' + tab)?.classList.remove('hidden');
 }
 
 // ─── Topic categories + articles (Note article pipeline) ─────────────────────
@@ -3665,9 +3651,6 @@ function _buildExperiment() {
    source list to it rather than the other way round. */
 const SRC_CHIP = { rss: 'blue', url: 'purple', news: 'amber', web: 'teal', wiki: 'purple' };
 const srcChip = (text, tone) => `<span class="s-chip${tone ? ' ' + tone : ''}">${esc(String(text))}</span>`;
-// A full URL in a metadata row is unreadable and pushes the useful attributes off the line.
-// The host is the part that identifies the source; the whole URL stays on the link itself.
-const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u || ''; } };
 
 /* 賞味期限 (NoteR M4.3): a date-bound draft carries freshUntil, the last JST day it is worth
    reading. Unpublished ones get a chip so a stale 「大雪」 draft is seen before it is imported.
@@ -4665,9 +4648,6 @@ function _hpSetFaceFilter(face) {
   _hpFaceFilter = _hpFaceFilter === face ? '' : face;
   _renderHeroPresets();   // re-render clears the cached panels, then the observer redraws them
 }
-
-// Wiki folders are stored as English keys; the operator reads Japanese.
-const _WIKI_CAT_JA = { finance: 'コスト・財務', news: 'ニュース', report: 'レポート', note_article: 'note記事', general: 'その他' };
 
 function _hpFaceBar(presets) {
   const faces = [...new Set(presets.map((p) => p.styleSpec?.face).filter(Boolean))];
@@ -7445,118 +7425,6 @@ async function _submitNewRecipe() {
   _loadImagePrompts();
 }
 
-function _renderKnowledge() {
-  document.getElementById('k-sources').innerHTML   = _buildSourceRows(SOURCES.filter(s => !s.blocked));
-  document.getElementById('k-blocked').innerHTML   = _buildBlockedSourceRows(SOURCES.filter(s => s.blocked));
-  const kd = (window._knowledgeData || {});
-  document.getElementById('k-followups').innerHTML = _buildSuggestedFollowupRows(kd.suggestedFollowups || []);
-  document.getElementById('k-merges').innerHTML    = _buildMergeSuggestionRows(kd.mergeSuggestions || []);
-  /* Four tabs, three of them empty on any normal day, read as four things to look after. A tab only
-     appears when it holds something, and says how much; 情報源 is always there. */
-  const counts = {
-    blocked: SOURCES.filter((x) => x.blocked).length,
-    followups: (kd.suggestedFollowups || []).length,
-    merges: (kd.mergeSuggestions || []).length,
-  };
-  for (const [tab, n] of Object.entries(counts)) {
-    const b = document.querySelector(`.tab-btn[data-ktab="${tab}"]`);
-    if (!b) continue;
-    b.style.display = n ? '' : 'none';
-    b.dataset.n = n || '';
-    if (!n && _kTab === tab) setKTab(document.querySelector('.tab-btn[data-ktab="sources"]'), 'sources');
-  }
-  // Only 情報源 left: the tab bar would be a bar with one tab in it.
-  const bar = document.querySelector('#page-knowledge .tab-bar');
-  if (bar) bar.style.display = Object.values(counts).some(Boolean) ? '' : 'none';
-}
-
-// What a source feeds: the daily news digest, or trend scouting.
-const _SRC_USE = { news: 'ニュース', scout: 'トレンド調査' };
-function _buildSourceRows(sources) {
-  if (!sources || !sources.length) { const t=_I18N[PROJECT_LANG]||_I18N.JP; return `<div style="color:var(--m);font-size:11px;padding:8px 0">${t['empty-sources']}</div>`; }
-  return sources.map(s => {
-    return `<div class="src-row${s.enabled ? '' : ' off'}" data-domain="${s.domain}" data-id="${s.id}">
-      <div class="src-body">
-        <div class="src-name">
-          <a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(s.name)}</a>
-        </div>
-        ${/* One quiet line: the coloured words (RSS / news / …) looked like tags to press. */ ''}
-        <div class="src-meta src-meta-line">${esc([
-          (s.type || '').toUpperCase(), _SRC_USE[s.domain] || s.domain, s.genre, hostOf(s.url),
-        ].filter(Boolean).join('・'))}${s.enabled ? '' : '<span class="src-off">停止中</span>'}</div>
-      </div>
-      <div class="src-actions">
-        ${/* The green dot was this switch — it read as a status light, not something to press. */ ''}
-        <label class="cat-switch" title="${s.enabled ? '取り込み中（タップで停止）' : '停止中（タップで再開）'}">
-          <input type="checkbox"${s.enabled ? ' checked' : ''} aria-label="${esc(s.name)} から取り込む"
-            onchange="toggleSource('${s.id}',this.checked)">
-          <span class="cat-switch-track" aria-hidden="true"></span>
-        </label>
-        ${/* ブロック is rare and final: behind ⋯ so the switch is the one thing on the row. */ ''}
-        <details class="row-menu">
-          <summary class="ws-more" aria-label="${esc(s.name)} のその他の操作">⋯</summary>
-          <div class="row-menu-list">
-            <button class="ws-btn is-danger src-block-btn" onclick="blockSource('${s.id}')"
-              title="今後この情報源を使わない">ブロック</button>
-          </div>
-        </details>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-// P5: the API stores the reason in English ('manually blocked'); show plain Japanese, and the
-// user's own words as they are.
-function _blockedReasonJa(reason) {
-  const r = String(reason || '').trim();
-  const known = { 'manually blocked': '手動でブロック', 'blocked': 'ブロック中', 'manual': '手動でブロック' };
-  return known[r.toLowerCase()] || r || 'ブロック中';
-}
-
-function _buildBlockedSourceRows(blocked) {
-  const t=_I18N[PROJECT_LANG]||_I18N.JP; if (!blocked || !blocked.length) return `<div style="color:var(--m);font-size:11px;padding:8px 0">${t['empty-blocked']}</div>`;
-  return blocked.map(s => `<div class="src-row is-blocked" data-id="${s.id}">
-    <div class="src-body">
-      <div class="src-name">${esc(s.name)}</div>
-      <div class="src-meta"><span class="st-dot is-bad" aria-hidden="true"></span>${esc(_blockedReasonJa(s.blockedReason))}</div>
-    </div>
-    <button class="ws-btn" onclick="unblockSource('${s.id}')" title="ブロックを解除">解除</button>
-  </div>`).join('');
-}
-
-function _buildMergeSuggestionRows(items) {
-  const t=_I18N[PROJECT_LANG]||_I18N.JP; if (!items || !items.length) return `<div style="color:var(--m);font-size:11px;padding:8px 0">${t['empty-merges']}</div>`;
-  return items.map(m => {
-    const pct = (Number(m.similarity) * 100).toFixed(1);
-    return `<div class="src-card" data-merge-id="${esc(m.id)}">
-      <div class="src-card-row">
-        <div class="src-card-body"><div class="src-name">${esc(m.slugAName||m.slugA)} ⇔ ${esc(m.slugBName||m.slugB)}</div>
-          <div class="src-meta">${pct}${(_I18N[PROJECT_LANG]||_I18N.JP)['lbl-similar']}</div></div>
-        <div class="src-card-acts">
-          <button class="ws-btn is-pri" onclick="markMerged('${esc(m.id)}')">${(_I18N[PROJECT_LANG]||_I18N.JP)['act-merged']}</button>
-          <button class="ws-x" aria-label="閉じる" title="閉じる" onclick="dismissMerge('${esc(m.id)}')"><i class="ni ni-close" aria-hidden="true"></i></button>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function _buildSuggestedFollowupRows(items) {
-  if (!items || !items.length) { const t=_I18N[PROJECT_LANG]||_I18N.JP; return `<div style="color:var(--m);font-size:11px;padding:8px 0">${t['empty-followups']}</div>`; }
-  const byPage = {};
-  for (const it of items) (byPage[it.pageSlug] ??= { pageName: it.pageName, items:[] }).items.push(it);
-  return Object.entries(byPage).map(([slug, g]) => `<div class="src-card">
-    <div class="src-name">${(_I18N[PROJECT_LANG]||_I18N.JP)['src-from']} <b>${esc(g.pageName)}</b></div>
-    ${g.items.map(it => `<div class="src-card-row src-fu">
-      <div class="src-card-body src-fu-q">${esc(it.question)}</div>
-      <div class="src-card-acts">
-        <button class="ws-btn" onclick="researchFollowup('${esc(slug)}','${esc(it.question).replace(/'/g,'')}',this)">${(_I18N[PROJECT_LANG]||_I18N.JP)['act-research']}</button>
-        <button class="ws-x" aria-label="閉じる" title="閉じる" onclick="dismissFollowup('${esc(slug)}','${esc(it.question).replace(/'/g,'')}',this)"><i class="ni ni-close" aria-hidden="true"></i></button>
-      </div>
-    </div>`).join('')}
-  </div>`).join('');
-}
-
 /* ═══════════════════════════════════════════════════════════
    INBOX PAGE
 ══════════════════════════════════════════════════════════════ */
@@ -8511,29 +8379,10 @@ const _I18N = {
     'analytics-agent':   'エージェント',
     'analytics-tokens':  'トークン',
     'analytics-cost':    'コスト (概算)',
-    // wiki page
-    'wiki-pages-tab':    'Wikiページ',
-    'wiki-files-tab':    'ファイル',
-    'wiki-welcome':      'Wikiページを左から選択',
-    'wiki-search':       '検索…',
-    'wiki-no-pages':     'ページが見つかりません',
-    'wiki-no-files':     'ファイルが見つかりません',
-    'wiki-pages-label':  'ページ',
-    'wiki-cats-label':   'カテゴリ',
-    'wiki-recent-label': '最近',
-    'wiki-files-label':  'ファイル',
-    'wiki-types-label':  '種別',
-    'wiki-results-label':'件',
     // docs page
     'docs-welcome':      'ドキュメントをツリーから選択',
     // inbox
     'inbox-sub':         '自動では実行できず、手元での対応に回されたもの',
-    // sources/knowledge
-    'src-sources':       '情報源',
-    'src-blocked':       'ブロック済み',
-    'src-followups':     '追いかける候補',
-    'src-merges':        '重複ページ',
-    'src-from':          '出典:',
     // channels page
     'ch-routing':        'ルーティング',
     // settings
@@ -8544,11 +8393,7 @@ const _I18N = {
     'empty-inbox':       '手元で対応するものはありません',
     'empty-items':       'アイテムなし',
     'empty-factchecks':  'ファクトチェックの実行記録がありません',
-    'empty-sources':     'ソースなし',
-    'empty-followups':   'フォローアップなし',
     'empty-channels':    'チャンネルなし',
-    'empty-blocked':     'ブロック済みのソースはありません',
-    'empty-merges':      '重複フラグなし',
     'empty-cost':        'データなし',
     'empty-repos':       'リポジトリなし',
     // agent detail overlay labels
@@ -8580,13 +8425,8 @@ const _I18N = {
     'act-stop':          '⏹ 停止',
     'act-resume':        '↻ 再開',
     'act-run':           '実行',
-    'act-queuing':       '…追加中',
-    'act-queued':        '✓ 追加済み',
-    'act-research':      '🔬 調査',
-    'act-merged':        '✓ マージ済み',
     'act-done':          '✓ 処理済み',
     'act-ignore':        '✕ 無視',
-    'lbl-similar':       '% 類似度',
     // agent card chips
     'idle':              '待機中',
     'cat-intelligence':  '情報',
@@ -8598,10 +8438,6 @@ const _I18N = {
     'trig-queued':       'タスクで起動',
     'trig-interactive':  '会話で起動',
     'trig-inline':       '他のエージェントから',
-    // wiki file type group labels
-    'ext-txt':           'テキスト',
-    'ext-scripts':       'スクリプト',
-    'ext-other':         'その他',
   },
   EN: {
     'all':               'All',
@@ -8633,16 +8469,8 @@ const _I18N = {
     'analytics-agent':   'Agent',
     'analytics-tokens':  'Tokens',
     'analytics-cost':    'Cost (est.)',
-    'wiki-pages-tab':    'Wiki pages',
-    'wiki-files-tab':    'Raw files',
-    'wiki-welcome':      'Select a page from the wiki',
-    'wiki-search':       'Search…',
     'docs-welcome':      'Select a document from the tree',
     'inbox-sub':         'What the system could not do on its own and handed to you',
-    'src-sources':       'Sources',
-    'src-blocked':       'Blocked',
-    'src-followups':     'Follow-ups',
-    'src-merges':        'Merges',
     'ch-routing':        'Routing',
     'set-save':          'Save',
     'set-cancel':        'Cancel',
@@ -8650,20 +8478,7 @@ const _I18N = {
     'empty-inbox':       'No pending items — orchestrator is unblocked.',
     'empty-items':       'No items.',
     'empty-factchecks':  'No fact-check runs yet.',
-    'empty-sources':     'No sources yet.',
-    'empty-followups':   'No pending follow-ups.',
     'empty-channels':    'No channels found.',
-    'wiki-no-pages':     'No pages found.',
-    'wiki-no-files':     'No files found.',
-    'wiki-pages-label':  'pages',
-    'wiki-cats-label':   'categories',
-    'wiki-recent-label': 'Recent',
-    'wiki-files-label':  'files',
-    'wiki-types-label':  'types',
-    'wiki-results-label':'result(s)',
-    'src-from':          'from',
-    'empty-blocked':     'No blocked sources.',
-    'empty-merges':      'No flagged duplicates.',
     'empty-cost':        'No data yet.',
     'empty-repos':       'No repositories found.',
     'lbl-description':   'Description',
@@ -8692,13 +8507,8 @@ const _I18N = {
     'act-stop':          '⏹ Stop',
     'act-resume':        '↻ Resume',
     'act-run':           'Run',
-    'act-queuing':       '…queuing',
-    'act-queued':        '✓ queued',
-    'act-research':      '🔬 Research',
-    'act-merged':        '✓ Merged',
     'act-done':          '✓ Done',
     'act-ignore':        '✕ Ignore',
-    'lbl-similar':       '% similar',
     // agent card chips
     'idle':              'idle',
     'cat-intelligence':  'Intelligence',
@@ -8709,10 +8519,6 @@ const _I18N = {
     'trig-queued':       'Queued',
     'trig-interactive':  'Manual',
     'trig-inline':       'Sub-agent',
-    // wiki file type group labels
-    'ext-txt':           'Text',
-    'ext-scripts':       'Scripts',
-    'ext-other':         'Other',
   },
 };
 
@@ -8904,37 +8710,6 @@ async function toggleAgent(agentId, e) {
   loadDashboard();
 }
 
-async function toggleSource(id, enabled) {
-  const row = document.querySelector(`.src-row[data-id="${id}"]`);
-  const dot = row?.querySelector('.src-toggle');
-  if (dot) { dot.classList.toggle('on', enabled); dot.classList.toggle('off', !enabled); }
-  await fetch(apiUrl(`/api/sources/${id}`), {
-    method:'PATCH', headers:{..._authHeaders(),'Content-Type':'application/json'}, body:JSON.stringify({ enabled })
-  }).catch(()=>{});
-}
-
-function blockSource(id) {
-  const row = document.querySelector(`.src-row[data-id="${id}"]`);
-  showConfirm('このソースをブロックしますか？', async () => {
-    if (row) row.style.opacity = '0.3';
-    await fetch(apiUrl(`/api/sources/${id}/block`), {
-      method:'POST', headers:{..._authHeaders(),'Content-Type':'application/json'},
-      body: JSON.stringify({ reason: 'manually blocked' })
-    }).catch(()=>{});
-    showToast('ソースをブロックしました。', 'success');
-    loadDashboard();
-  }, row);
-}
-
-function unblockSource(id) {
-  const row = document.querySelector(`.src-row[data-id="${id}"]`);
-  showConfirm('このソースのブロックを解除しますか？', async () => {
-    await fetch(apiUrl(`/api/sources/${id}/unblock`), { method:'POST', headers:_authHeaders() }).catch(()=>{});
-    showToast('ソースのブロックを解除しました。', 'success');
-    loadDashboard();
-  }, row);
-}
-
 async function inboxDone(id) {
   const row = document.querySelector(`[data-id="${id}"]`); if (row) row.style.opacity = '0.3';
   await fetch(apiUrl(`/api/inbox/${id}/done`), { method:'POST', headers:_authHeaders() }).catch(()=>{});
@@ -8956,40 +8731,6 @@ function inboxIgnore(id) {
     if (!window._inboxData?.pending?.length && _iTab === 'pending') _renderInboxList('pending');
     if (document.querySelector(`#inbox-sheet[data-inbox-id="${id}"]`)) closeDetail();
   }, row);
-}
-
-function markMerged(id) {
-  const row = document.querySelector(`[data-merge-id="${id}"]`);
-  showConfirm('マージ済みとしてマークしますか？', async () => {
-    const res = await fetch(apiUrl(`/api/merges/${encodeURIComponent(id)}/mark-merged`), { method:'POST', headers:_authHeaders() });
-    if (res.ok) row?.remove();
-  }, row);
-}
-
-function dismissMerge(id) {
-  const row = document.querySelector(`[data-merge-id="${id}"]`);
-  showConfirm('この提案を無視しますか？', async () => {
-    const res = await fetch(apiUrl(`/api/merges/${encodeURIComponent(id)}/dismiss`), { method:'POST', headers:_authHeaders() });
-    if (res.ok) row?.remove();
-  }, row);
-}
-
-async function researchFollowup(pageSlug, question, btn) {
-  btn.disabled = true; btn.textContent = '…';
-  const res = await fetch(apiUrl('/api/wiki/followup'), {
-    method:'POST', headers:{..._authHeaders(),'Content-Type':'application/json'}, body:JSON.stringify({ pageSlug, question, mode:'queue' })
-  });
-  if (res.ok) { btn.textContent = '✓ Queued'; btn.closest('div').parentElement?.style.setProperty('opacity','0.4'); }
-  else { btn.disabled = false; btn.textContent = '🔬 Research'; }
-}
-
-async function dismissFollowup(pageSlug, question, btn) {
-  btn.disabled = true; btn.textContent = '…';
-  const res = await fetch(apiUrl('/api/wiki/followup'), {
-    method:'POST', headers:{..._authHeaders(),'Content-Type':'application/json'}, body:JSON.stringify({ pageSlug, question, mode:'dismiss' })
-  });
-  if (res.ok) btn.closest('div').parentElement?.remove();
-  else { btn.disabled = false; btn.textContent = '✕'; }
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -9278,283 +9019,9 @@ async function loadDoc(btn, path, label) {
   }
 }
 
-/* ═══════════════════════════════════════════════════════════
-   WIKI VIEWER
-══════════════════════════════════════════════════════════════ */
-let _wikiInited = false, _wikiPages = [], _wikiFiles = [], _wikiQuery = '';
-let _wikiTab = 'pages'; // 'pages' | 'files'
-
-async function _initWikiIfNeeded() {
-  if (_wikiInited || !API_BASE) return;
-  _wikiInited = true;
-  const treeEl = document.getElementById('wiki-tree');
-  if (treeEl) treeEl.innerHTML = '<div class="docs-welcome" style="font-size:11px">読み込み中…</div>';
-  try {
-    const res = await fetch(apiUrl('/api/wiki/pages'), { headers: _authHeaders() });
-    if (res.status === 401) { _handleUnauthorized(); return; }
-    const data = await res.json();
-    _wikiPages = data.pages || [];
-    _renderWikiTree(_wikiPages);
-  } catch (e) {
-    if (treeEl) treeEl.innerHTML = `<div class="docs-welcome" style="font-size:11px;color:var(--error)">Wikiを読み込めませんでした</div>`;
-  }
-}
-
-async function _loadWikiFiles() {
-  const treeEl = document.getElementById('wiki-tree'); if (!treeEl) return;
-  if (_wikiFiles.length) { _renderWikiFiles(_wikiFiles); return; }
-  treeEl.innerHTML = '<div class="docs-welcome" style="font-size:11px">Loading files…</div>';
-  try {
-    const res = await fetch(apiUrl('/api/wiki/files'), { headers: _authHeaders() });
-    if (!res.ok) throw new Error(res.status);
-    const data = await res.json();
-    _wikiFiles = data.files || [];
-    _renderWikiFiles(_wikiFiles);
-  } catch (e) {
-    treeEl.innerHTML = `<div class="docs-welcome" style="font-size:11px;color:var(--error)">ファイルを読み込めませんでした: ${esc(e.message)}</div>`;
-  }
-}
-
-function setWikiTab(tab) {
-  _wikiTab = tab;
-  _wikiQuery = '';
-  const searchEl = document.getElementById('wiki-search');
-  if (searchEl) searchEl.value = '';
-  document.getElementById('wiki-tab-pages')?.classList.toggle('active', tab === 'pages');
-  document.getElementById('wiki-tab-files')?.classList.toggle('active', tab === 'files');
-  if (tab === 'pages') _renderWikiTree(_wikiPages);
-  else _loadWikiFiles();
-}
-
-function _wikiSearchInput(q) {
-  _wikiQuery = (q || '').toLowerCase().trim();
-  if (_wikiTab === 'pages') {
-    _renderWikiTree(_wikiQuery
-      ? _wikiPages.filter(p =>
-          p.title.toLowerCase().includes(_wikiQuery) ||
-          (p.category || '').toLowerCase().includes(_wikiQuery) ||
-          (p.tags || []).some(t => t.toLowerCase().includes(_wikiQuery)))
-      : _wikiPages);
-  } else {
-    _renderWikiFiles(_wikiQuery
-      ? _wikiFiles.filter(f => f.path.toLowerCase().includes(_wikiQuery))
-      : _wikiFiles);
-  }
-}
-
-// keep old name working for any existing callers
-function filterWikiPages(q) { _wikiSearchInput(q); }
-
-/* A wiki page card, note.com's homepage shape: title, an excerpt of the actual writing, and the
-   concepts it covers. The tree only ever showed titles, which made the wiki a filing cabinet —
-   you had to open a page to find out whether it was the one you wanted. */
-function _wikiCard(p) {
-  const concepts = (p.concepts || []).slice(0, 3)
-    .map((c) => `<span class="wc-tag">${esc(c)}</span>`).join('');
-  // No summary is the honest case for older pages — say so rather than leaving a blank block,
-  // which reads as a loading failure.
-  const body = p.summary
-    ? `<div class="wc-sum">${esc(p.summary)}</div>`
-    : `<div class="wc-sum wc-empty">要約なし</div>`;
-
-  return `<button class="wiki-card"
-      onclick="loadWikiPage(this,'${esc(p.slug)}','${esc(p.title)}')">
-    <div class="wc-head">
-      <span class="wc-title">${esc(p.title)}</span>
-      ${p.category ? `<span class="wc-cat">${esc(_WIKI_CAT_JA[String(p.category).toLowerCase()] || p.category)}</span>` : ''}
-    </div>
-    ${body}
-    <div class="wc-foot">
-      ${concepts}
-      ${p.updatedAt ? `<span class="wc-date">${esc(relTime(p.updatedAt))}</span>` : ''}
-    </div>
-  </button>`;
-}
-
-function _wikiItemBtn(id, label, badge, isFile) {
-  const clickFn = isFile
-    ? `loadWikiFile(this,'${esc(id)}')`
-    : `loadWikiPage(this,'${esc(id)}','${esc(label)}')`;
-  return `<button class="wiki-flat-item" onclick="${clickFn}">
-    <span class="wiki-flat-title">${esc(label)}</span>${badge ? `<span class="wiki-cat-badge">${esc(badge)}</span>` : ''}
-  </button>`;
-}
-
-function _renderWikiTree(pages) {
-  const treeEl = document.getElementById('wiki-tree'); if (!treeEl) return;
-  if (!pages.length) {
-    treeEl.innerHTML = `<div class="docs-welcome" style="font-size:11px">${(_I18N[PROJECT_LANG]||_I18N.JP)['wiki-no-pages']}</div>`;
-    return;
-  }
-
-  if (_wikiQuery) {
-    treeEl.innerHTML = `<div class="wiki-count">${pages.length}${(_I18N[PROJECT_LANG]||_I18N.JP)['wiki-results-label']}</div>`
-      + `<div class="wiki-col">${pages.map(_wikiCard).join('')}</div>`;
-  } else {
-    const recent = pages.slice(0, 12);
-    const groups = {};
-    for (const p of pages) { const c = p.category||'General'; (groups[c]||(groups[c]=[])).push(p); }
-    const catCount = Object.keys(groups).length;
-    const _wt=_I18N[PROJECT_LANG]||_I18N.JP;
-    /* Recent pages scroll sideways, the way note's homepage puts its newest work in a rail: the
-       most recent handful is what you actually came for, and a rail shows more of them in the
-       height a stacked list spends on three. Categories below stay vertical, in two columns on a
-       wide screen, because those are browsed rather than skimmed. */
-    treeEl.innerHTML =
-      `<div class="wiki-count">${pages.length} ${_wt['wiki-pages-label']} · ${catCount} ${_wt['wiki-cats-label']}</div>` +
-      `<div class="docs-section">
-         <div class="docs-section-label">${_wt['wiki-recent-label']}</div>
-         <div class="wiki-rail">${recent.map(_wikiCard).join('')}</div>
-       </div>` +
-      Object.entries(groups).map(([cat,ps])=>`<details class="wiki-cat-group">
-        <summary class="docs-section-label wiki-cat-summary">${esc(_WIKI_CAT_JA[cat.toLowerCase()] || cat)} <span class="wiki-cat-count">${ps.length}</span></summary>
-        <div class="wiki-col">${ps.map(_wikiCard).join('')}</div>
-      </details>`).join('');
-  }
-}
-
-function _renderWikiFiles(files) {
-  const treeEl = document.getElementById('wiki-tree'); if (!treeEl) return;
-  if (!files.length) {
-    treeEl.innerHTML = `<div class="docs-welcome" style="font-size:11px">${(_I18N[PROJECT_LANG]||_I18N.JP)['wiki-no-files']}</div>`;
-    return;
-  }
-  // Group by ext type: md, json, other
-  const _xt = _I18N[PROJECT_LANG] || _I18N.JP;
-  const EXT_LABEL = { md:'Markdown', json:'JSON', txt:_xt['ext-txt'], yaml:'YAML', yml:'YAML', js:_xt['ext-scripts'], ts:_xt['ext-scripts'], py:'Python' };
-  const groups = {};
-  for (const f of files) {
-    const grp = EXT_LABEL[f.ext] || (f.dir ? f.dir.split('/')[0] : _xt['ext-other']);
-    (groups[grp]||(groups[grp]=[])).push(f);
-  }
-  const _wf=_I18N[PROJECT_LANG]||_I18N.JP;
-  treeEl.innerHTML =
-    `<div class="wiki-count">${files.length} ${_wf['wiki-files-label']} · ${Object.keys(groups).length} ${_wf['wiki-types-label']}</div>` +
-    Object.entries(groups).map(([grp,fs])=>`<details class="wiki-cat-group" ${grp==='Markdown'?'open':''}>
-      <summary class="docs-section-label wiki-cat-summary">${esc(grp)} <span class="wiki-cat-count">${fs.length}</span></summary>
-      ${fs.map(f=>_wikiItemBtn(f.path, f.name, f.dir||'', true)).join('')}
-    </details>`).join('');
-}
-
-/* On a phone the wiki was a 160px-tall list stacked above the article with no way back to it —
-   and the two panes overlapped, so the article showed through the list. It is now list → detail:
-   one pane at a time, with a back control. Desktop keeps both panes side by side, where having
-   the index permanently visible is the point. */
-function openWikiReading() {
-  document.querySelector('#page-wiki .docs-layout')?.classList.add('reading');
-  document.getElementById('wiki-reader')?.scrollTo({ top: 0 });
-  window.scrollTo({ top: 0, behavior: 'instant' });
-}
-
 function closeDocReading() {
   document.querySelector('#page-docs .docs-layout')?.classList.remove('reading');
   document.querySelectorAll('.docs-tree-item').forEach(b => b.classList.remove('active'));
-}
-
-function closeWikiPage() {
-  document.querySelector('#page-wiki .docs-layout')?.classList.remove('reading');
-  document.querySelectorAll('#wiki-tree .docs-tree-item').forEach(b => b.classList.remove('active'));
-}
-
-async function loadWikiFile(btn, path) {
-  if (!path) return;
-  openWikiReading();
-  const reader = document.getElementById('wiki-reader-body');
-  reader.innerHTML = '<div class="docs-loading">読み込み中…</div>';
-  try {
-    const res = await fetch(apiUrl(`/api/wiki/pages/${encodeURIComponent(path)}`), { headers: _authHeaders() });
-    if (!res.ok) {
-      // Fallback: try raw GitHub URL
-      reader.innerHTML = `<div class="docs-content"><p style="color:var(--m);font-size:12px">File: <code>${esc(path)}</code></p><p style="font-size:11px;color:var(--m2)">Raw preview not available for this file type.</p></div>`;
-      return;
-    }
-    const data = await res.json();
-    reader.innerHTML = `<div class="docs-content"><h1>${esc(data.title||path)}</h1>${
-      data.content ? _markdownToHtml(_stripLeadingTitle(data.content, data.title || path))
-                   : `<p class="wiki-nobody">本文を読み込めませんでした${data.contentError ? `（${esc(data.contentError)}）` : ''}。</p>`}</div>`;
-    if (window.mermaid) {
-      const nodes = reader.querySelectorAll('.mermaid');
-      if (nodes.length) mermaid.run({ nodes }).catch(()=>{});
-    }
-  } catch (e) {
-    reader.innerHTML = `<div class="docs-welcome" style="color:var(--error)">読み込めませんでした: ${esc(e.message)}</div>`;
-  }
-}
-
-async function loadWikiPage(btn, slug, title) {
-  if (!slug) return;
-  document.querySelectorAll('#wiki-tree .docs-tree-item').forEach(b => b.classList.toggle('active', b === btn));
-  openWikiReading();
-  const reader = document.getElementById('wiki-reader-body');
-  reader.innerHTML = '<div class="docs-loading">読み込み中…</div>';
-  try {
-    const res = await fetch(apiUrl(`/api/wiki/pages/${encodeURIComponent(slug)}`), { headers: _authHeaders() });
-    if (!res.ok) throw new Error(res.status);
-    const data = await res.json();
-    const tags = (data.tags || []).map(t => `<span class="wiki-tag">${esc(t)}</span>`).join('');
-    const qs = (data.suggestedQuestions || []).map(q =>
-      `<button class="wiki-q-btn" onclick="queueWikiFollowup('${esc(slug)}',this)" data-q="${esc(q)}" title="Queue as research task">${esc(q)}</button>`
-    ).join('');
-    const ghLink = data.wikiUrl ? `<a class="wiki-open-btn" href="${esc(data.wikiUrl)}" target="_blank" rel="noopener">↗ GitHub</a>` : '';
-    const storeTitle = data.title || title; const storeContent = data.content || '';
-    reader.innerHTML = `
-      <div class="docs-content">
-        <h1>${esc(data.title || title)}</h1>
-        ${tags || ghLink ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-          ${tags ? `<div class="wiki-tags" style="margin:0">${tags}</div>` : ''}
-          ${ghLink}
-        </div>` : ''}
-        ${storeContent ? _markdownToHtml(_stripLeadingTitle(storeContent, storeTitle))
-          : `<p class="wiki-nobody">本文を読み込めませんでした${data.contentError ? `（${esc(data.contentError)}）` : ''}。</p>`}
-        ${qs ? `<div style="margin-top:20px;border-top:1px solid var(--div);padding-top:12px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--m2);margin-bottom:6px">フォローアップ候補</div>${qs}</div>` : ''}
-      </div>`;
-    if (window.mermaid) {
-      const nodes = reader.querySelectorAll('.mermaid');
-      if (nodes.length) mermaid.run({ nodes }).catch(() => {});
-    }
-  } catch (e) {
-    reader.innerHTML = `<div class="docs-welcome" style="color:var(--error)">読み込めませんでした: ${esc(e.message)}</div>`;
-  }
-}
-
-async function queueWikiFollowup(pageSlug, btn) {
-  const q = btn.dataset.q;
-  if (!q) return;
-  btn.disabled = true; btn.textContent = (_I18N[PROJECT_LANG]||_I18N.JP)['act-queuing'];
-  try {
-    const res = await fetch(apiUrl('/api/wiki/followup'), {
-      method: 'POST', headers: { ..._authHeaders(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pageSlug, question: q, mode: 'queue' }),
-    });
-    if (!res.ok) throw new Error(res.status);
-    btn.textContent = (_I18N[PROJECT_LANG]||_I18N.JP)['act-queued'];
-  } catch { btn.disabled = false; btn.textContent = q; }
-}
-
-/* Wiki files repeat their title as the first heading of the body, so the reader rendered it
-   twice — once as the page header, once again immediately below.
-
-   The two are rarely byte-identical: the stored title is "2026-08-17 Daily News: AIインフラの…"
-   while the body heading is "2026-08-17 · AIインフラの…". What survives both is the Japanese
-   core, so that is what gets compared; a prefix test fails here because the differing part sits
-   in the middle. Pages with a genuinely different first heading keep it. */
-function _stripLeadingTitle(md, title) {
-  if (!md || !title) return md;
-  // Front matter comes off first, or the heading is never at the start and nothing matches.
-  // _markdownToHtml strips it again harmlessly.
-  md = String(md).replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
-  const squash = (x) => String(x).normalize('NFKC').replace(/[\s　]+/g, '')
-    .replace(/[「」『』【】（）()・:：\-—–_,、。]/g, '').toLowerCase();
-  const core = (x) => squash(x).replace(/[a-z0-9]/g, '');
-
-  return md.replace(/^\s*#\s+(.+?)\s*(?:\n|$)/, (whole, h1) => {
-    const a = squash(h1), b = squash(title);
-    if (a === b) return '';
-    const ca = core(h1), cb = core(title);
-    // Require a real core before trusting it — two Latin-only titles both reduce to ''.
-    if (ca.length >= 6 && (ca === cb || ca.includes(cb) || cb.includes(ca))) return '';
-    return whole;
-  });
 }
 
 function _markdownToHtml(md) {
@@ -9998,6 +9465,9 @@ async function saveContextSettings() {
 // X affiliate has an isolated entrypoint; never let its fragment start the Note dashboard flow.
 if (window.location.hash.startsWith('#xentry')) {
   // x-affiliate.js owns this route and will render its state after app.js is loaded.
+} else if (_openAt === 'knowledge' || _openAt === 'wiki') {
+  // Old #knowledge / #wiki bookmarks open the standalone knowledge browser (KNW1 D6).
+  location.replace('../knowledge/');
 } else {
 // Draw the sub-navigation for whichever destination we open on, so the strip is correct before
 // the first click rather than only after one.
