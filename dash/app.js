@@ -8515,7 +8515,6 @@ const _I18N = {
     'wiki-pages-tab':    'Wikiページ',
     'wiki-files-tab':    'ファイル',
     'wiki-welcome':      'Wikiページを左から選択',
-    'wiki-selected':     '件選択',
     'wiki-search':       '検索…',
     'wiki-no-pages':     'ページが見つかりません',
     'wiki-no-files':     'ファイルが見つかりません',
@@ -8637,7 +8636,6 @@ const _I18N = {
     'wiki-pages-tab':    'Wiki pages',
     'wiki-files-tab':    'Raw files',
     'wiki-welcome':      'Select a page from the wiki',
-    'wiki-selected':     ' selected',
     'wiki-search':       'Search…',
     'docs-welcome':      'Select a document from the tree',
     'inbox-sub':         'What the system could not do on its own and handed to you',
@@ -9285,7 +9283,6 @@ async function loadDoc(btn, path, label) {
 ══════════════════════════════════════════════════════════════ */
 let _wikiInited = false, _wikiPages = [], _wikiFiles = [], _wikiQuery = '';
 let _wikiTab = 'pages'; // 'pages' | 'files'
-let _wikiSelectMode = false, _wikiSelected = new Set();
 
 async function _initWikiIfNeeded() {
   if (_wikiInited || !API_BASE) return;
@@ -9352,11 +9349,6 @@ function filterWikiPages(q) { _wikiSearchInput(q); }
    concepts it covers. The tree only ever showed titles, which made the wiki a filing cabinet —
    you had to open a page to find out whether it was the one you wanted. */
 function _wikiCard(p) {
-  const selAttr = _wikiSelectMode ? `data-wiki-sel="${esc(p.slug)}"` : '';
-  const selBox = _wikiSelectMode
-    ? `<input type="checkbox" class="wiki-sel-cb" ${_wikiSelected.has(p.slug) ? 'checked' : ''}
-         onclick="event.stopPropagation();_wikiToggleSel('${esc(p.slug)}')">`
-    : '';
   const concepts = (p.concepts || []).slice(0, 3)
     .map((c) => `<span class="wc-tag">${esc(c)}</span>`).join('');
   // No summary is the honest case for older pages — say so rather than leaving a blank block,
@@ -9365,9 +9357,8 @@ function _wikiCard(p) {
     ? `<div class="wc-sum">${esc(p.summary)}</div>`
     : `<div class="wc-sum wc-empty">要約なし</div>`;
 
-  return `<button class="wiki-card${_wikiSelected.has(p.slug) ? ' wiki-sel-active' : ''}" ${selAttr}
+  return `<button class="wiki-card"
       onclick="loadWikiPage(this,'${esc(p.slug)}','${esc(p.title)}')">
-    ${selBox}
     <div class="wc-head">
       <span class="wc-title">${esc(p.title)}</span>
       ${p.category ? `<span class="wc-cat">${esc(_WIKI_CAT_JA[String(p.category).toLowerCase()] || p.category)}</span>` : ''}
@@ -9381,51 +9372,18 @@ function _wikiCard(p) {
 }
 
 function _wikiItemBtn(id, label, badge, isFile) {
-  const selAttr = _wikiSelectMode ? `data-wiki-sel="${esc(id)}"` : '';
-  const checked = _wikiSelected.has(id) ? 'checked' : '';
-  const selBox = _wikiSelectMode
-    ? `<input type="checkbox" class="wiki-sel-cb" ${checked} onclick="event.stopPropagation();_wikiToggleSel('${esc(id)}')">`
-    : '';
   const clickFn = isFile
     ? `loadWikiFile(this,'${esc(id)}')`
     : `loadWikiPage(this,'${esc(id)}','${esc(label)}')`;
-  return `<button class="wiki-flat-item${_wikiSelected.has(id)?' wiki-sel-active':''}" ${selAttr} onclick="${clickFn}">
-    ${selBox}<span class="wiki-flat-title">${esc(label)}</span>${badge ? `<span class="wiki-cat-badge">${esc(badge)}</span>` : ''}
+  return `<button class="wiki-flat-item" onclick="${clickFn}">
+    <span class="wiki-flat-title">${esc(label)}</span>${badge ? `<span class="wiki-cat-badge">${esc(badge)}</span>` : ''}
   </button>`;
-}
-
-function _wikiToggleSel(id) {
-  if (_wikiSelected.has(id)) _wikiSelected.delete(id);
-  else _wikiSelected.add(id);
-  const countEl = document.getElementById('wiki-select-count');
-  if (countEl) { const t=_I18N[PROJECT_LANG]||_I18N.JP; countEl.textContent = `${_wikiSelected.size}${t['wiki-selected']}`; }
-  document.querySelectorAll(`[data-wiki-sel="${CSS.escape(id)}"]`).forEach(el => {
-    el.classList.toggle('wiki-sel-active', _wikiSelected.has(id));
-    const cb = el.querySelector('.wiki-sel-cb');
-    if (cb) cb.checked = _wikiSelected.has(id);
-  });
-}
-
-function toggleWikiSelect() {
-  _wikiSelectMode = !_wikiSelectMode;
-  if (!_wikiSelectMode) _wikiSelected.clear();
-  const bar = document.getElementById('wiki-select-bar');
-  if (bar) bar.style.display = _wikiSelectMode ? 'flex' : 'none';
-  const fab = document.getElementById('wiki-fab');
-  if (fab) { fab.textContent = _wikiSelectMode ? '✕' : '＋'; fab.title = _wikiSelectMode ? 'Cancel selection' : 'Select multiple files'; }
-  const countEl = document.getElementById('wiki-select-count');
-  if (countEl) { const t=_I18N[PROJECT_LANG]||_I18N.JP; countEl.textContent = `0${t['wiki-selected']}`; }
-  if (_wikiTab === 'pages') _renderWikiTree(_wikiPages);
-  else _renderWikiFiles(_wikiFiles);
 }
 
 function _renderWikiTree(pages) {
   const treeEl = document.getElementById('wiki-tree'); if (!treeEl) return;
-  // Preserve fab button
-  const fab = document.getElementById('wiki-fab');
   if (!pages.length) {
     treeEl.innerHTML = `<div class="docs-welcome" style="font-size:11px">${(_I18N[PROJECT_LANG]||_I18N.JP)['wiki-no-pages']}</div>`;
-    if (fab) treeEl.appendChild(fab);
     return;
   }
 
@@ -9453,15 +9411,12 @@ function _renderWikiTree(pages) {
         <div class="wiki-col">${ps.map(_wikiCard).join('')}</div>
       </details>`).join('');
   }
-  if (fab) treeEl.appendChild(fab);
 }
 
 function _renderWikiFiles(files) {
   const treeEl = document.getElementById('wiki-tree'); if (!treeEl) return;
-  const fab = document.getElementById('wiki-fab');
   if (!files.length) {
     treeEl.innerHTML = `<div class="docs-welcome" style="font-size:11px">${(_I18N[PROJECT_LANG]||_I18N.JP)['wiki-no-files']}</div>`;
-    if (fab) treeEl.appendChild(fab);
     return;
   }
   // Group by ext type: md, json, other
@@ -9479,7 +9434,6 @@ function _renderWikiFiles(files) {
       <summary class="docs-section-label wiki-cat-summary">${esc(grp)} <span class="wiki-cat-count">${fs.length}</span></summary>
       ${fs.map(f=>_wikiItemBtn(f.path, f.name, f.dir||'', true)).join('')}
     </details>`).join('');
-  if (fab) treeEl.appendChild(fab);
 }
 
 /* On a phone the wiki was a 160px-tall list stacked above the article with no way back to it —
@@ -9542,16 +9496,14 @@ async function loadWikiPage(btn, slug, title) {
       `<button class="wiki-q-btn" onclick="queueWikiFollowup('${esc(slug)}',this)" data-q="${esc(q)}" title="Queue as research task">${esc(q)}</button>`
     ).join('');
     const ghLink = data.wikiUrl ? `<a class="wiki-open-btn" href="${esc(data.wikiUrl)}" target="_blank" rel="noopener">↗ GitHub</a>` : '';
-    const storeSlug = slug; const storeTitle = data.title || title; const storeContent = data.content || '';
+    const storeTitle = data.title || title; const storeContent = data.content || '';
     reader.innerHTML = `
       <div class="docs-content">
         <h1>${esc(data.title || title)}</h1>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+        ${tags || ghLink ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
           ${tags ? `<div class="wiki-tags" style="margin:0">${tags}</div>` : ''}
           ${ghLink}
-          <button class="wiki-open-btn" onclick="showWikiPrompt('quiz','${esc(storeSlug)}','${esc(storeTitle)}')">クイズ</button>
-          <button class="wiki-open-btn" onclick="showWikiPrompt('vocab','${esc(storeSlug)}','${esc(storeTitle)}')">単語</button>
-        </div>
+        </div>` : ''}
         ${storeContent ? _markdownToHtml(_stripLeadingTitle(storeContent, storeTitle))
           : `<p class="wiki-nobody">本文を読み込めませんでした${data.contentError ? `（${esc(data.contentError)}）` : ''}。</p>`}
         ${qs ? `<div style="margin-top:20px;border-top:1px solid var(--div);padding-top:12px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--m2);margin-bottom:6px">フォローアップ候補</div>${qs}</div>` : ''}
@@ -9577,146 +9529,6 @@ async function queueWikiFollowup(pageSlug, btn) {
     if (!res.ok) throw new Error(res.status);
     btn.textContent = (_I18N[PROJECT_LANG]||_I18N.JP)['act-queued'];
   } catch { btn.disabled = false; btn.textContent = q; }
-}
-
-function showWikiPrompt(type, slug, title) {
-  const isQuiz = type === 'quiz';
-  const prompt = isQuiz
-    ? `You are an expert educator. Using the wiki page titled "${title}" (slug: ${slug}), create a quiz topic JSON for the hachi quiz app.
-
-The format must match this schema:
-{
-  "id": "${slug}-quiz",
-  "title": "${title}",
-  "emoji": "💎",
-  "slides": [
-    { "title": "...", "bullets": ["...", "..."], "note": "..." }
-  ],
-  "quiz": [
-    { "q": "Question?", "options": ["A", "B", "C", "D"], "answer": 0, "explanation": "..." }
-  ]
-}
-
-Rules:
-- 5–8 slides covering key concepts from the page
-- 8–12 quiz questions, multiple choice, 4 options each
-- answer is the index (0-3) of the correct option
-- explanations should reference the source material
-- Output only valid JSON, no markdown fencing`
-    : `You are an expert educator. Using the wiki page titled "${title}" (slug: ${slug}), create vocabulary flashcard entries for the hachi vocab app.
-
-The format must match this schema (array of entries):
-[
-  {
-    "term": "Term or concept",
-    "reading": "pronunciation or abbreviation (optional)",
-    "definition": "Clear 1-2 sentence definition",
-    "example": "Example sentence or use case",
-    "tags": ["tag1", "tag2"]
-  }
-]
-
-Rules:
-- Extract 10–20 key terms, acronyms, or concepts from the page
-- Definitions should be precise and self-contained
-- Tags should reflect the category/domain (e.g. "finance", "AI", "market")
-- Output only valid JSON array, no markdown fencing`;
-
-  const existingModal = document.getElementById('wiki-prompt-modal');
-  if (existingModal) existingModal.remove();
-
-  const modal = document.createElement('div');
-  modal.id = 'wiki-prompt-modal';
-  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)';
-  modal.innerHTML = `
-    <div style="background:var(--bg);box-shadow:var(--sh-lg);border-radius:16px;width:min(640px,95vw);max-height:85vh;display:flex;flex-direction:column;padding:20px;gap:12px;position:relative">
-      <div style="font-weight:700;font-size:14px;color:var(--txt)">${isQuiz ? '✏️ クイズプロンプト' : '📖 ボキャブラリープロンプト'} — ${esc(title)}</div>
-      <div style="font-size:11px;color:var(--m)">このプロンプトをコピーして Gemini CLI または Claude Code で実行してください。</div>
-      <textarea id="wiki-prompt-text" style="flex:1;min-height:280px;background:var(--bg);box-shadow:var(--sh-in);border:none;border-radius:10px;padding:12px;font-size:11px;font-family:'SF Mono','Monaco',monospace;color:var(--txt);resize:vertical;line-height:1.5" readonly>${prompt}</textarea>
-      <div style="display:flex;gap:8px">
-        <button class="save-btn" onclick="navigator.clipboard.writeText(document.getElementById('wiki-prompt-text').value).then(()=>{this.textContent='コピーしました';setTimeout(()=>{this.textContent='コピー'},1500)})">コピー</button>
-        <button class="refresh-btn" onclick="document.getElementById('wiki-prompt-modal').remove()">閉じる</button>
-      </div>
-    </div>`;
-  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
-  document.body.appendChild(modal);
-}
-
-function showWikiMultiPrompt(type) {
-  if (!_wikiSelected.size) { alert('Select at least one page first.'); return; }
-  const isQuiz = type === 'quiz';
-  const items = [..._wikiSelected];
-  const pages = _wikiTab === 'pages'
-    ? items.map(id => { const p = _wikiPages.find(x => x.slug===id); return p ? `"${p.title}" (slug: ${id})` : id; })
-    : items.map(id => `file: ${id}`);
-  const pageList = pages.map((p,i) => `${i+1}. ${p}`).join('\n');
-  const ids = items.join(', ');
-
-  const prompt = isQuiz
-    ? `You are an expert educator. Using the following wiki pages, create a combined quiz topic JSON for the hachi quiz app.
-
-Pages to cover:
-${pageList}
-
-The format must match this schema:
-{
-  "id": "combined-quiz",
-  "title": "Combined Quiz",
-  "emoji": "🧠",
-  "slides": [
-    { "title": "...", "bullets": ["...", "..."], "note": "..." }
-  ],
-  "quiz": [
-    { "q": "Question?", "options": ["A", "B", "C", "D"], "answer": 0, "explanation": "..." }
-  ]
-}
-
-Rules:
-- 2–4 slides per source page covering key concepts
-- 3–6 quiz questions per source page, multiple choice, 4 options each
-- Mix questions across all pages for an integrated quiz
-- answer is the index (0-3) of the correct option
-- Include page title as a tag or note in each question's explanation
-- Output only valid JSON, no markdown fencing`
-    : `You are an expert educator. Using the following wiki pages, create vocabulary flashcard entries for the hachi vocab app.
-
-Pages to cover:
-${pageList}
-
-The format must match this schema (array of entries):
-[
-  {
-    "term": "Term or concept",
-    "definition": "Clear 1-2 sentence definition",
-    "example": "Example sentence or use case",
-    "tags": ["tag1", "tag2", "source-page-slug"]
-  }
-]
-
-Rules:
-- Extract 5–15 key terms per source page
-- Include the source page slug in the tags array so terms can be filtered by origin
-- Definitions should be precise and self-contained
-- Output only valid JSON array, no markdown fencing`;
-
-  const existingModal = document.getElementById('wiki-prompt-modal');
-  if (existingModal) existingModal.remove();
-
-  const modal = document.createElement('div');
-  modal.id = 'wiki-prompt-modal';
-  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)';
-  modal.innerHTML = `
-    <div style="background:var(--bg);box-shadow:var(--sh-lg);border-radius:16px;width:min(680px,95vw);max-height:85vh;display:flex;flex-direction:column;padding:20px;gap:12px">
-      <div style="font-weight:700;font-size:14px;color:var(--txt)">${isQuiz ? '✏️ クイズプロンプト' : '📖 ボキャブラリープロンプト'} — ${_wikiSelected.size} ページ</div>
-      <div style="font-size:11px;color:var(--m)">対象ページ: ${esc(pages.join(' · '))}。コピーして Gemini CLI または Claude Code でローカル実行してください。</div>
-      <textarea id="wiki-prompt-text" style="flex:1;min-height:300px;background:var(--bg);box-shadow:var(--sh-in);border:none;border-radius:10px;padding:12px;font-size:11px;font-family:'SF Mono','Monaco',monospace;color:var(--txt);resize:vertical;line-height:1.5" readonly>${prompt}</textarea>
-      <div style="display:flex;gap:8px">
-        <button class="save-btn" onclick="navigator.clipboard.writeText(document.getElementById('wiki-prompt-text').value).then(()=>{this.textContent='コピーしました';setTimeout(()=>{this.textContent='コピー'},1500)})">コピー</button>
-        <button class="refresh-btn" onclick="document.getElementById('wiki-prompt-modal').remove()">閉じる</button>
-      </div>
-    </div>`;
-  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
-  document.body.appendChild(modal);
 }
 
 /* Wiki files repeat their title as the first heading of the body, so the reader rendered it
