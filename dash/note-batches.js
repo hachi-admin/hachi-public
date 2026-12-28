@@ -1,11 +1,11 @@
 /* global apiUrl, _authHeaders, _handleUnauthorized, showToast */
-/* exported openNoteBatch, closeNoteBatch, toggleNoteBatchArticle, toggleAllNoteBatchArticles, exportNoteBatchWxr, cancelNoteBatch, openNoteBatchForm, closeNoteBatchForm, setNoteBatchMode, toggleNoteBatchCategory, toggleAllNoteBatchCategories, setNoteBatchCount, setNoteBatchDelivery, setNoteBatchConcurrency, updateNoteBatchField, submitNoteBatch */
+/* exported openNoteBatch, closeNoteBatch, toggleNoteBatchArticle, toggleAllNoteBatchArticles, exportNoteBatchWxr, cancelNoteBatch, openNoteBatchForm, closeNoteBatchForm, toggleNoteBatchCategory, toggleAllNoteBatchCategories, setNoteBatchCount, setNoteBatchDelivery, setNoteBatchConcurrency, updateNoteBatchField, submitNoteBatch */
 /* ═══════════════════════════════════════════════════════════
    note-batches.js — 記事 › バッチ (Note bulk v2 R3.1 + R3.2).
 
    Lists recent bulk generation runs from GET /api/note-batches, launches new
-   batches via POST /api/note-batches (categories + count, or pasted source URLs,
-   enforcing the R2.1 spend guard caps), opens one batch (GET /api/note-batches/:id)
+   batches via POST /api/note-batches (categories + count, enforcing the R2.1
+   spend guard caps), opens one batch (GET /api/note-batches/:id)
    to review its articles (title, hero thumbnail when present, quality/censor flags),
    lets the operator untick articles to exclude, and downloads one note.com WXR .xml
    file via POST /api/note-batches/:id/export. Active batches can be cancelled via
@@ -14,7 +14,7 @@
    Loaded before app.js (app.js opens #note-batches while loading); uses app.js's
    apiUrl, _authHeaders, _handleUnauthorized, showToast and shared/ui.js esc only
    when called. Pure render/validation helpers (_nbRenderList, _nbRenderDetail,
-   _nbRenderLaunchForm, _nbResolveSpendGuard, _nbParseUrls, _nbValidateForm,
+   _nbRenderLaunchForm, _nbResolveSpendGuard, _nbValidateForm,
    _nbResolveItems, _nbFlags, _nbCounts, _nbFileNameFromHeader) are exercised by
    scripts/smoke-render.js.
    ═══════════════════════════════════════════════════════════ */
@@ -87,10 +87,8 @@ function _nbDefaultFormState(guard = _NB_DEFAULT_SPEND_CAP) {
   const rem = Number(guard?.dailyRemainingYen);
   const initialCap = Number.isFinite(rem) && rem > 0 ? Math.min(def, rem) : def;
   return {
-    mode: 'categories',
     categoryIds: [],
     count: 5,
-    urlsText: '',
     budgetYen: String(Math.round(initialCap)),
     budgetTouched: false,
     delivery: 'hold',
@@ -709,35 +707,6 @@ function _nbResolveSpendGuard(raw, batches = [], now = Date.now()) {
   };
 }
 
-function _nbParseUrls(text) {
-  const lines = String(text || '').split(/[\r\n]+/).map((s) => s.trim()).filter(Boolean);
-  const seen = new Set();
-  const urls = [];
-  const invalid = [];
-  let duplicateCount = 0;
-
-  for (const line of lines) {
-    if (!/^https?:\/\//i.test(line)) {
-      invalid.push(line);
-      continue;
-    }
-    let parsed = null;
-    try { parsed = new URL(line); } catch { parsed = null; }
-    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname) {
-      invalid.push(line);
-      continue;
-    }
-    if (seen.has(line)) {
-      duplicateCount += 1;
-      continue;
-    }
-    seen.add(line);
-    urls.push(line);
-  }
-
-  return { urls, invalid, duplicateCount };
-}
-
 function _nbPickableCategories(categoryList) {
   const list = Array.isArray(categoryList) ? categoryList : [];
   const clean = list
@@ -753,7 +722,6 @@ function _nbPickableCategories(categoryList) {
 function _nbValidateForm(form, guard, categoryList = []) {
   const f = form && typeof form === 'object' ? form : _nbDefaultFormState(guard);
   const g = guard && typeof guard === 'object' ? guard : _nbResolveSpendGuard(null);
-  const mode = f.mode === 'urls' ? 'urls' : 'categories';
   const errors = [];
   const warnings = [];
   let overCap = false;
@@ -764,29 +732,16 @@ function _nbValidateForm(form, guard, categoryList = []) {
   const categoryIds = [...new Set(rawCatIds.map((id) => String(id || '').trim()).filter(Boolean))]
     .filter((id) => !pickableIds.size || pickableIds.has(id));
 
-  const parsedUrls = _nbParseUrls(f.urlsText);
   let itemCount = 0;
 
-  if (mode === 'categories') {
-    if (!categoryIds.length) {
-      errors.push('マガジンを1つ以上選んでください。');
-    }
-    const rawCount = f.count === '' || f.count === null || f.count === undefined ? NaN : Number(f.count);
-    if (!Number.isInteger(rawCount) || rawCount < _NB_MIN_COUNT || rawCount > _NB_MAX_COUNT) {
-      errors.push(`記事数は${_NB_MIN_COUNT}〜${_NB_MAX_COUNT}の整数で入力してください。`);
-    } else {
-      itemCount = rawCount;
-    }
+  if (!categoryIds.length) {
+    errors.push('マガジンを1つ以上選んでください。');
+  }
+  const rawCount = f.count === '' || f.count === null || f.count === undefined ? NaN : Number(f.count);
+  if (!Number.isInteger(rawCount) || rawCount < _NB_MIN_COUNT || rawCount > _NB_MAX_COUNT) {
+    errors.push(`記事数は${_NB_MIN_COUNT}〜${_NB_MAX_COUNT}の整数で入力してください。`);
   } else {
-    if (parsedUrls.invalid.length > 0) {
-      errors.push(`形式が正しくないURLが${parsedUrls.invalid.length}件あります（http:// または https:// で始まるURLを1行ずつ入力してください）。`);
-    }
-    if (!parsedUrls.urls.length) {
-      errors.push('参考URLを1件以上入力してください。');
-    } else if (parsedUrls.urls.length > _NB_MAX_COUNT) {
-      errors.push(`URLは最大${_NB_MAX_COUNT}件までです（現在${parsedUrls.urls.length}件）。`);
-    }
-    itemCount = parsedUrls.urls.length;
+    itemCount = rawCount;
   }
 
   const rawBudget = f.budgetYen === '' || f.budgetYen === null || f.budgetYen === undefined ? NaN : Number(f.budgetYen);
@@ -833,12 +788,9 @@ function _nbValidateForm(form, guard, categoryList = []) {
   const delivery = f.delivery === 'auto' ? 'auto' : 'hold';
 
   const valid = errors.length === 0;
-  let payload = null;
-  if (valid) {
-    payload = mode === 'categories'
-      ? { mode: 'categories', categoryIds, count: itemCount, budgetYen, concurrency, delivery }
-      : { mode: 'urls', urls: parsedUrls.urls, count: itemCount, budgetYen, concurrency, delivery };
-  }
+  const payload = valid
+    ? { mode: 'categories', categoryIds, count: itemCount, budgetYen, concurrency, delivery }
+    : null;
 
   return {
     valid,
@@ -846,7 +798,6 @@ function _nbValidateForm(form, guard, categoryList = []) {
     itemCount,
     estimatedCostYen,
     budgetYen: Number.isFinite(budgetYen) ? budgetYen : 0,
-    parsedUrls,
     errors,
     warnings,
     payload,
@@ -870,15 +821,6 @@ function _nbRenderCapBox(guard) {
     ${_nbProgressBar(guard.dailySpentYen, guard.dailyCapYen, tone)}
     <div class="nb-cap-sub">1バッチ上限 ${_nbYen(guard.maxBatchCapYen)} · 標準 ${_nbYen(guard.defaultBatchCapYen)} · 1記事目安 ${_nbYen(guard.estimatedArticleCostYen)}</div>
   </div>`;
-}
-
-function _nbLaunchUrlsMetaText(parsed) {
-  const parts = [];
-  if (parsed.urls.length) parts.push(`有効なURL ${parsed.urls.length}件`);
-  else parts.push('http:// または https:// で始まるURLを1行ずつ貼り付け');
-  if (parsed.duplicateCount > 0) parts.push(`重複 ${parsed.duplicateCount}件を除外`);
-  if (parsed.invalid.length > 0) parts.push(`形式エラー ${parsed.invalid.length}件`);
-  return parts.join(' · ');
 }
 
 function _nbLaunchEstimateText(v, guard) {
@@ -910,46 +852,10 @@ function _nbRenderLaunchForm(form, categoryList, guard) {
   const f = form && typeof form === 'object' ? form : _nbDefaultFormState(g);
   const cats = _nbPickableCategories(categoryList);
   const v = _nbValidateForm(f, g, cats);
-  const isCats = f.mode !== 'urls';
   const selSet = new Set(Array.isArray(f.categoryIds) ? f.categoryIds : []);
   const selectedCount = cats.filter((c) => selSet.has(c.id)).length;
   const maxAllowed = g.effectiveMaxBatchCapYen > 0 ? g.effectiveMaxBatchCapYen : g.maxBatchCapYen;
   const deliveryLabel = _NB_DELIVERY_LABEL[f.delivery] || _NB_DELIVERY_LABEL.hold;
-
-  const modeBody = isCats
-    ? `<div class="nb-field">
-        <div class="nb-field-hd">
-          <span class="nb-field-lbl">マガジン</span>
-          <div class="nb-field-act">
-            <span class="nb-field-count">${selectedCount}件選択中</span>
-            ${cats.length > 1 ? `<button type="button" class="held-link" onclick="toggleAllNoteBatchCategories()">${selectedCount === cats.length ? '選択を外す' : 'すべて選択'}</button>` : ''}
-          </div>
-        </div>
-        ${cats.length
-          ? `<div class="nb-cat-chips">${cats.map((c) => {
-              const checked = selSet.has(c.id);
-              return `<label class="nb-cat-chip${checked ? ' is-sel' : ''}">
-                <input type="checkbox" value="${esc(c.id)}" ${checked ? 'checked' : ''} onchange="toggleNoteBatchCategory(this.value, this.checked)">
-                <span>${esc(c.name)}</span>${c.status === 'paused' ? '<em>停止中</em>' : ''}
-              </label>`;
-            }).join('')}</div>`
-          : '<div class="nb-field-hint">選べるマガジンがありません。先に「マガジン」画面で確認してください。</div>'}
-      </div>
-      <div class="nb-field">
-        <label class="nb-field-lbl" for="nb-count">記事数</label>
-        <div class="nb-inline-row">
-          <span class="bud-input">
-            <input id="nb-count" class="ws-input nb-num-input" type="number" inputmode="numeric" min="${_NB_MIN_COUNT}" max="${_NB_MAX_COUNT}" step="1" value="${esc(String(f.count ?? ''))}" oninput="updateNoteBatchField('count', this.value)">
-            <em>件</em>
-          </span>
-          <div class="nb-presets">${_NB_COUNT_PRESETS.map((n) => `<button type="button" class="nb-preset${Number(f.count) === n ? ' is-sel' : ''}" onclick="setNoteBatchCount(${n})">${n}件</button>`).join('')}</div>
-        </div>
-      </div>`
-    : `<div class="nb-field">
-        <label class="nb-field-lbl" for="nb-urls">参考URL（1行に1件・最大${_NB_MAX_COUNT}件）</label>
-        <textarea id="nb-urls" class="ws-input nb-urls-input" rows="5" placeholder="https://example.com/article-1&#10;https://example.com/article-2" oninput="updateNoteBatchField('urlsText', this.value)">${esc(f.urlsText || '')}</textarea>
-        <div id="nb-launch-urls-meta" class="nb-field-hint${v.parsedUrls.invalid.length ? ' is-bad' : ''}">${esc(_nbLaunchUrlsMetaText(v.parsedUrls))}</div>
-      </div>`;
 
   return `<form class="nb-launch-card" id="nb-launch-form" onsubmit="submitNoteBatch(event)" novalidate>
     <div class="nb-launch-hd">
@@ -957,11 +863,34 @@ function _nbRenderLaunchForm(form, categoryList, guard) {
       <button type="button" class="ws-more" onclick="closeNoteBatchForm()">閉じる</button>
     </div>
     ${_nbRenderCapBox(g)}
-    <div class="cp-toggle nb-mode-tabs" role="tablist" aria-label="作成方法">
-      <button type="button" role="tab" aria-selected="${isCats ? 'true' : 'false'}" class="${isCats ? 'on' : ''}" onclick="setNoteBatchMode('categories')">マガジンから選ぶ</button>
-      <button type="button" role="tab" aria-selected="${!isCats ? 'true' : 'false'}" class="${!isCats ? 'on' : ''}" onclick="setNoteBatchMode('urls')">URLを貼る</button>
+    <div class="nb-field">
+      <div class="nb-field-hd">
+        <span class="nb-field-lbl">マガジン</span>
+        <div class="nb-field-act">
+          <span class="nb-field-count">${selectedCount}件選択中</span>
+          ${cats.length > 1 ? `<button type="button" class="held-link" onclick="toggleAllNoteBatchCategories()">${selectedCount === cats.length ? '選択を外す' : 'すべて選択'}</button>` : ''}
+        </div>
+      </div>
+      ${cats.length
+        ? `<div class="nb-cat-chips">${cats.map((c) => {
+            const checked = selSet.has(c.id);
+            return `<label class="nb-cat-chip${checked ? ' is-sel' : ''}">
+              <input type="checkbox" value="${esc(c.id)}" ${checked ? 'checked' : ''} onchange="toggleNoteBatchCategory(this.value, this.checked)">
+              <span>${esc(c.name)}</span>${c.status === 'paused' ? '<em>停止中</em>' : ''}
+            </label>`;
+          }).join('')}</div>`
+        : '<div class="nb-field-hint">選べるマガジンがありません。先に「マガジン」画面で確認してください。</div>'}
     </div>
-    ${modeBody}
+    <div class="nb-field">
+      <label class="nb-field-lbl" for="nb-count">記事数</label>
+      <div class="nb-inline-row">
+        <span class="bud-input">
+          <input id="nb-count" class="ws-input nb-num-input" type="number" inputmode="numeric" min="${_NB_MIN_COUNT}" max="${_NB_MAX_COUNT}" step="1" value="${esc(String(f.count ?? ''))}" oninput="updateNoteBatchField('count', this.value)">
+          <em>件</em>
+        </span>
+        <div class="nb-presets">${_NB_COUNT_PRESETS.map((n) => `<button type="button" class="nb-preset${Number(f.count) === n ? ' is-sel' : ''}" onclick="setNoteBatchCount(${n})">${n}件</button>`).join('')}</div>
+      </div>
+    </div>
     <div class="nb-field">
       <label class="nb-field-lbl" for="nb-budget">このバッチの予算上限</label>
       <div class="nb-inline-row">
@@ -1004,9 +933,6 @@ function _nbLaunchError(err) {
   }
   if (status === 400 && /budget|cap/i.test(msg)) {
     return '予算上限が許容範囲を超えています。上限を見直してください。';
-  }
-  if (/url.*not.*support|unsupported.*mode|mode.*urls/i.test(msg)) {
-    return 'URL指定のバッチ作成は現在のサーバーでは未対応です。';
   }
   return msg || 'バッチを作成できませんでした。';
 }
@@ -1073,11 +999,6 @@ function _nbSyncLaunchFeedback() {
   const v = _nbValidateForm(_nbForm, g, _nbCategoryList);
   const est = document.getElementById('nb-launch-estimate');
   if (est) est.textContent = _nbLaunchEstimateText(v, g);
-  const urlsMeta = document.getElementById('nb-launch-urls-meta');
-  if (urlsMeta) {
-    urlsMeta.textContent = _nbLaunchUrlsMetaText(v.parsedUrls);
-    urlsMeta.classList.toggle('is-bad', v.parsedUrls.invalid.length > 0);
-  }
   const notices = document.getElementById('nb-launch-notices');
   if (notices) notices.innerHTML = _nbRenderLaunchNotices(v, _nbForm.submitError);
   const btn = document.getElementById('nb-launch-submit');
@@ -1177,12 +1098,6 @@ function closeNoteBatchForm() {
   _paintNoteBatches();
 }
 
-function setNoteBatchMode(mode) {
-  _nbForm.mode = mode === 'urls' ? 'urls' : 'categories';
-  _nbForm.submitError = '';
-  _nbPaintLaunchWrap(true);
-}
-
 function toggleNoteBatchCategory(id, on) {
   const cid = String(id || '').trim();
   if (!cid) return;
@@ -1225,7 +1140,6 @@ function setNoteBatchConcurrency(n) {
 
 function updateNoteBatchField(field, value) {
   if (field === 'count') _nbForm.count = value;
-  else if (field === 'urlsText') _nbForm.urlsText = String(value ?? '');
   else if (field === 'budgetYen') {
     _nbForm.budgetYen = String(value ?? '');
     _nbForm.budgetTouched = true;

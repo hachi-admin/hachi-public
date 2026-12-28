@@ -1429,7 +1429,7 @@ let _nbFlowTest = null;
   const nbSrc = fs.readFileSync(path.join(root, 'dash/note-batches.js'), 'utf8');
   const nb = new Function(
     'esc',
-    `${nbSrc}\nreturn { _nbRenderList, _nbRenderDetail, _nbRenderLaunchForm, _nbResolveSpendGuard, _nbParseUrls, _nbValidateForm, _nbResolveItems, _nbFlags, _nbCounts, _nbFileNameFromHeader };`
+    `${nbSrc}\nreturn { _nbRenderList, _nbRenderDetail, _nbRenderLaunchForm, _nbResolveSpendGuard, _nbValidateForm, _nbResolveItems, _nbFlags, _nbCounts, _nbFileNameFromHeader };`
   )(esc);
   const now = Date.parse('2026-12-08T12:00:00Z');
   const cats = new Map([['c1', 'AI活用'], ['c2', '暮らし'], ['c3', '読書']]);
@@ -1545,55 +1545,48 @@ let _nbFlowTest = null;
     }
     return 'ok';
   });
-  run('_nbParseUrls dedupe and reject invalid schemes', () => {
-    const p = nb._nbParseUrls('https://example.com/a\n\nhttps://example.com/b\nhttps://example.com/a\njavascript:alert(1)\nnot-a-url');
-    if (JSON.stringify(p.urls) !== '["https://example.com/a","https://example.com/b"]') throw new Error(`unexpected parsed urls: ${JSON.stringify(p)}`);
-    if (p.duplicateCount !== 1 || p.invalid.length !== 2) throw new Error(`unexpected duplicate/invalid counts: ${JSON.stringify(p)}`);
-    return 'ok';
-  });
-  run('_nbValidateForm categories, urls, and R2.1 spend cap refusals', () => {
+  run('_nbValidateForm categories and R2.1 spend cap refusals (URL mode removed per D9)', () => {
     const catList = [
       { id: 'c1', name: 'AI活用', status: 'active' },
       { id: 'c2', name: '暮らし', status: 'paused' },
       { id: 'c_blk', name: '却下済み', status: 'blocked' },
     ];
     const guard = nb._nbResolveSpendGuard({ spendCap: { dailyCapYen: 1500, defaultBatchCapYen: 500, maxBatchCapYen: 2000, estimatedArticleCostYen: 60 }, daily: { spentYen: 400 } }, [], now);
-    const okCats = nb._nbValidateForm({ mode: 'categories', categoryIds: ['c1', 'c2'], count: 5, budgetYen: '500', delivery: 'hold', concurrency: 2 }, guard, catList);
+    const okCats = nb._nbValidateForm({ categoryIds: ['c1', 'c2'], count: 5, budgetYen: '500', delivery: 'hold', concurrency: 2 }, guard, catList);
     if (!okCats.valid || okCats.overCap || JSON.stringify(okCats.payload) !== '{"mode":"categories","categoryIds":["c1","c2"],"count":5,"budgetYen":500,"concurrency":2,"delivery":"hold"}') {
       throw new Error(`valid categories form failed: ${JSON.stringify(okCats)}`);
     }
-    const warnEst = nb._nbValidateForm({ mode: 'categories', categoryIds: ['c1'], count: 10, budgetYen: '500', delivery: 'hold', concurrency: 2 }, guard, catList);
+    const warnEst = nb._nbValidateForm({ categoryIds: ['c1'], count: 10, budgetYen: '500', delivery: 'hold', concurrency: 2 }, guard, catList);
     if (!warnEst.valid || !warnEst.warnings.length) throw new Error('estimated cost over budgetYen should warn while allowing capped run');
-    const overMax = nb._nbValidateForm({ mode: 'categories', categoryIds: ['c1'], count: 5, budgetYen: '2500', delivery: 'hold', concurrency: 2 }, guard, catList);
+    const overMax = nb._nbValidateForm({ categoryIds: ['c1'], count: 5, budgetYen: '2500', delivery: 'hold', concurrency: 2 }, guard, catList);
     if (overMax.valid || !overMax.overCap || overMax.payload !== null) throw new Error('budgetYen over maxBatchCapYen must be refused');
-    const overRem = nb._nbValidateForm({ mode: 'categories', categoryIds: ['c1'], count: 5, budgetYen: '1200', delivery: 'hold', concurrency: 2 }, guard, catList);
+    const overRem = nb._nbValidateForm({ categoryIds: ['c1'], count: 5, budgetYen: '1200', delivery: 'hold', concurrency: 2 }, guard, catList);
     if (overRem.valid || !overRem.overCap || overRem.payload !== null) throw new Error('budgetYen over dailyRemainingYen (1100) must be refused');
     const hitDaily = nb._nbResolveSpendGuard({ dailyCapYen: 1500, dailySpentYen: 1500 }, [], now);
-    const refusedDaily = nb._nbValidateForm({ mode: 'categories', categoryIds: ['c1'], count: 3, budgetYen: '300' }, hitDaily, catList);
+    const refusedDaily = nb._nbValidateForm({ categoryIds: ['c1'], count: 3, budgetYen: '300' }, hitDaily, catList);
     if (refusedDaily.valid || !refusedDaily.overCap) throw new Error('daily cap reached must refuse submission');
-    const okUrls = nb._nbValidateForm({ mode: 'urls', urlsText: 'https://example.com/1\nhttps://example.com/2', budgetYen: '300', delivery: 'hold', concurrency: 2 }, guard, catList);
-    if (!okUrls.valid || JSON.stringify(okUrls.payload) !== '{"mode":"urls","urls":["https://example.com/1","https://example.com/2"],"count":2,"budgetYen":300,"concurrency":2,"delivery":"hold"}') {
-      throw new Error(`valid urls form failed: ${JSON.stringify(okUrls)}`);
-    }
-    const badUrls = nb._nbValidateForm({ mode: 'urls', urlsText: 'https://example.com/1\nftp://bad.test/x', budgetYen: '300' }, guard, catList);
-    if (badUrls.valid || badUrls.payload !== null) throw new Error('invalid URL line must refuse submission');
+    const staleUrlForm = nb._nbValidateForm({ mode: 'urls', urlsText: 'https://example.com/1', budgetYen: '300', delivery: 'hold', concurrency: 2 }, guard, catList);
+    if (staleUrlForm.valid || staleUrlForm.payload !== null) throw new Error('URL-only form without categories must be refused');
     return 'ok';
   });
-  run('_nbRenderLaunchForm spend cap banner, categories/urls modes, escaping', () => {
+  run('_nbRenderLaunchForm spend cap banner, categories only (no URL tab), escaping', () => {
     const catList = [
       { id: 'c1', name: 'AI活用', status: 'active' },
       { id: 'c2', name: '暮らし<script>x</script>', status: 'paused' },
       { id: 'c3', name: 'ブロック済み', status: 'blocked' },
     ];
     const guard = nb._nbResolveSpendGuard({ spendCap: { dailyCapYen: 1500, defaultBatchCapYen: 500, maxBatchCapYen: 2000, estimatedArticleCostYen: 60 }, daily: { spentYen: 300 } }, [], now);
-    const hCat = nb._nbRenderLaunchForm({ mode: 'categories', categoryIds: ['c1'], count: 5, budgetYen: '500', delivery: 'hold', concurrency: 2 }, catList, guard);
-    for (const want of ['新しいバッチ', '今日の利用 ¥300 / ¥1,500', '残り ¥1,200', '1バッチ上限 ¥2,000', 'マガジンから選ぶ', 'URLを貼る', 'AI活用', '停止中', 'バッチを開始']) {
+    const hCat = nb._nbRenderLaunchForm({ categoryIds: ['c1'], count: 5, budgetYen: '500', delivery: 'hold', concurrency: 2 }, catList, guard);
+    for (const want of ['新しいバッチ', '今日の利用 ¥300 / ¥1,500', '残り ¥1,200', '1バッチ上限 ¥2,000', 'マガジン', 'AI活用', '停止中', 'バッチを開始']) {
       if (!hCat.includes(want)) throw new Error(`launch form missing ${want}`);
+    }
+    for (const banned of ['URLを貼る', 'nb-mode-tabs', 'nb-urls', 'setNoteBatchMode']) {
+      if (hCat.includes(banned)) throw new Error(`launch form must not include removed URL tab markup (${banned})`);
     }
     if (hCat.includes('ブロック済み')) throw new Error('blocked category must not appear in launch form');
     if (hCat.includes('<script>x</script>')) throw new Error('raw HTML leaked into launch form');
-    if (hCat.indexOf('nb-cap-box') > hCat.indexOf('nb-mode-tabs')) throw new Error('spend cap summary must precede inputs (P1)');
-    const hOver = nb._nbRenderLaunchForm({ mode: 'urls', urlsText: 'https://example.com/a', budgetYen: '2500', delivery: 'hold', concurrency: 2 }, catList, guard);
+    if (hCat.indexOf('nb-cap-box') > hCat.indexOf('nb-cat-chips')) throw new Error('spend cap summary must precede inputs (P1)');
+    const hOver = nb._nbRenderLaunchForm({ categoryIds: ['c1'], count: 3, budgetYen: '2500', delivery: 'hold', concurrency: 2 }, catList, guard);
     if (!hOver.includes('id="nb-launch-submit" class="ws-btn is-pri" disabled') || !hOver.includes('1バッチの予算上限（¥2,000）を超えています。')) {
       throw new Error('over-cap launch form must disable submit and explain the cap');
     }
@@ -1655,7 +1648,7 @@ let _nbFlowTest = null;
         }
         const reqBody = JSON.parse(opts.body);
         const created = {
-          id: reqBody.mode === 'urls' ? 'nb_new_url' : 'nb_new_cat',
+          id: 'nb_new_cat',
           status: 'queued',
           createdAt: new Date(now).toISOString(),
           input: reqBody,
@@ -1691,7 +1684,7 @@ let _nbFlowTest = null;
     const fakeWin = { confirm: () => { confirmCount += 1; return confirmResult; } };
     const rt = new Function(
       'esc', 'apiUrl', '_authHeaders', '_handleUnauthorized', 'showToast', 'fetch', 'document', 'window', 'URL', 'Blob', 'setTimeout', 'clearTimeout',
-      `${nbSrc}\nreturn { _loadNoteBatches, openNoteBatch, closeNoteBatch, toggleNoteBatchArticle, toggleAllNoteBatchArticles, exportNoteBatchWxr, cancelNoteBatch, openNoteBatchForm, closeNoteBatchForm, setNoteBatchMode, toggleNoteBatchCategory, setNoteBatchCount, updateNoteBatchField, submitNoteBatch };`
+      `${nbSrc}\nreturn { _loadNoteBatches, openNoteBatch, closeNoteBatch, toggleNoteBatchArticle, toggleAllNoteBatchArticles, exportNoteBatchWxr, cancelNoteBatch, openNoteBatchForm, closeNoteBatchForm, toggleNoteBatchCategory, setNoteBatchCount, updateNoteBatchField, submitNoteBatch };`
     )(esc, (p) => `https://api.test${p}`, () => ({ Authorization: 'Bearer test' }), () => {}, (m, t) => toasts.push([m, t]), fakeFetch, fakeDoc, fakeWin, MockURL, Blob, () => 0, () => {});
     if (typeof rt.openNoteBatch !== 'function' || typeof rt.exportNoteBatchWxr !== 'function' || typeof rt.submitNoteBatch !== 'function') throw new Error('missing interactive handlers');
     _nbFlowTest = async () => {
@@ -1720,18 +1713,6 @@ let _nbFlowTest = null;
       if (host.innerHTML.includes('id="nb-launch-form"') || !host.innerHTML.includes('0/5件 下書き済み')) {
         throw new Error('created categories batch did not close form and appear in list');
       }
-      // Valid URLs batch creation
-      rt.openNoteBatchForm();
-      rt.setNoteBatchMode('urls');
-      rt.updateNoteBatchField('urlsText', 'https://example.com/one\nhttps://example.com/two');
-      rt.updateNoteBatchField('budgetYen', '300');
-      const createdUrl = await rt.submitNoteBatch({ preventDefault() {} });
-      const urlPosts = calls.filter((c) => c.url === 'https://api.test/api/note-batches' && c.opts.method === 'POST');
-      const urlBody = JSON.parse(urlPosts[1].opts.body);
-      if (!createdUrl || urlBody.mode !== 'urls' || JSON.stringify(urlBody.urls) !== '["https://example.com/one","https://example.com/two"]' || urlBody.count !== 2) {
-        throw new Error(`unexpected urls POST payload: ${urlPosts[1]?.opts?.body}`);
-      }
-      if (!host.innerHTML.includes('URL指定（2件）')) throw new Error('created URL batch did not appear in list');
       // 429 daily cap server rejection keeps form open with clear error
       createMode = '429';
       rt.openNoteBatchForm();

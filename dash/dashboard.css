@@ -3909,8 +3909,6 @@ a.nb-art-title:hover{text-decoration:underline}
 .nb-cap-rem{font-size:13px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
 .nb-cap-rem.is-bad{color:var(--red)}
 .nb-cap-sub{font-size:12px;color:var(--m);font-variant-numeric:tabular-nums;line-height:1.4}
-.nb-mode-tabs{width:100%}
-.nb-mode-tabs button{flex:1}
 .nb-field{display:flex;flex-direction:column;gap:8px}
 .nb-field-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .nb-field-lbl{font-size:12px;font-weight:600;color:var(--m)}
@@ -3928,7 +3926,6 @@ a.nb-art-title:hover{text-decoration:underline}
 .nb-presets{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .nb-preset{border:0;min-height:32px;padding:0 12px;border-radius:999px;background:var(--bg);box-shadow:var(--sh-sm);font:inherit;font-size:12px;color:var(--m);cursor:pointer}
 .nb-preset.is-sel{color:var(--txt);font-weight:700}
-.nb-urls-input{min-height:112px;resize:vertical;line-height:1.5;font-family:inherit}
 .nb-adv{font-size:13px;color:var(--m)}
 .nb-adv summary{cursor:pointer;user-select:none;font-size:12px;font-weight:600;color:var(--m);padding:4px 0}
 .nb-adv-body{display:flex;flex-direction:column;gap:10px;padding-top:10px}
