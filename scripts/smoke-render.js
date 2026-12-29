@@ -1870,39 +1870,54 @@ let _nbFlowTest = null;
   });
 }
 
-/* X affiliate (Dash Glass M3.7 + P1): glass tokens, status dots, answer-first operations + folded details. */
+/* Old X affiliate screen removed from Dash (XBT1 M4.1); new posting app lives at ../x/. */
 {
-  const xSrc = fs.readFileSync(path.join(root, 'dash/x-affiliate.js'), 'utf8');
   const dashCss = fs.readFileSync(path.join(root, 'dash/dashboard.css'), 'utf8');
   const glassCss = fs.readFileSync(path.join(root, 'shared/glass.css'), 'utf8');
-  run('x-affiliate glass markup & P1 operations', () => {
-    new Function(xSrc);
-    for (const want of ['statusDot', 'primaryButton', 'rowMenu', 'rowDetails', 'x-card-acts', 'x-ops-summary', 'x-ops-head', 'x-ops-strip', 'x-budget-lead', 'x-budget-details', 'x-budget-kpis', 'x-runs-more', 'x-notif-more', 'x-approved-more', 'x-skill-admin-details']) {
-      if (!xSrc.includes(want)) throw new Error(`dash/x-affiliate.js missing ${want}`);
+  const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
+  run('old x-affiliate screen removed from dash/ and redirected to ../x/ (XBT1 M4.1)', () => {
+    for (const gone of ['dash/x-affiliate.js', 'scripts/x-affiliate.test.js']) {
+      if (fs.existsSync(path.join(root, gone))) throw new Error(`${gone} must be removed`);
     }
-    const opsPanel = xSrc.slice(xSrc.indexOf("sectionPanel('operations'"), xSrc.indexOf('activatePanel(state.activePanel)'));
-    const sumIdx = opsPanel.indexOf("id: 'x-ops-summary'");
-    const budIdx = opsPanel.indexOf("id: 'x-budget'");
-    if (sumIdx < 0 || budIdx < 0 || !(sumIdx < budIdx)) {
-      throw new Error('X BOT operations panel must render #x-ops-summary before #x-budget (P1)');
+    for (const banned of ['page-x-affiliate', 'x-affiliate.js']) {
+      if (html.includes(banned)) throw new Error(`dash/index.html still references ${banned}`);
     }
-    const budgetFn = xSrc.slice(xSrc.indexOf('function renderBudget('), xSrc.indexOf('async function loadBudget('));
-    const warnIdx = budgetFn.indexOf('応答不明の予約');
-    const detailIdx = budgetFn.indexOf('x-budget-details');
-    if (warnIdx < 0 || detailIdx < 0 || !(warnIdx < detailIdx)) {
-      throw new Error('renderBudget must surface warnings before folded x-budget-details (P1)');
+    for (const banned of ["['x-affiliate','X BOT']", 'HachiXAffiliate', '_xRouteActive', '_dashInvalidate']) {
+      if (src.includes(banned)) throw new Error(`dash/app.js still references ${banned}`);
     }
-    if (/#[0-9a-fA-F]{3,6}\b/.test(xSrc.replace(/#PR|#xentry|#x_code|#x-[a-z-]+|#page-[a-z-]+/g, ''))) {
-      throw new Error('hard-coded hex colour in dash/x-affiliate.js');
+    if (!src.includes("if (target === 'x-affiliate' || String(target).startsWith('xentry')) { location.href = '../x/'; return; }")) {
+      throw new Error('dash/app.js navTo must redirect old x-affiliate/xentry targets to ../x/');
     }
-    return 'ok';
-  });
-  run('x-affiliate css tokens', () => {
-    const xBlock = dashCss.slice(dashCss.indexOf('/* X affiliate management cards */'), dashCss.indexOf('/* ── Hero preset editor'));
-    if (/#[0-9a-fA-F]{3,6}\b/.test(xBlock.replace(/#fff\b/gi, ''))) throw new Error('hard-coded colour left in dashboard.css X affiliate block');
-    if (xBlock.includes('var(--accent)') || xBlock.includes('var(--error)')) throw new Error('undefined CSS var in dashboard.css X affiliate block');
-    for (const sel of ['html.dg .x-section-tabs', 'html.dg .x-card', 'html.dg .x-workspace-tabs', 'html.dg .x-ops-head', 'html.dg .x-ops-strip', 'html.dg .x-budget-details', 'html.dg .x-budget-kpis', 'html.dg .x-row-details', 'html.dg .x-product-review-progress']) {
-      if (!glassCss.includes(sel)) throw new Error(`shared/glass.css missing ${sel}`);
+    if (!src.includes("if (window.location.hash.startsWith('#xentry') || _openAt === 'x-affiliate') {\n  // Old #xentry / #x-affiliate bookmarks open the standalone X posting app (XBT1 M4.1).\n  location.replace('../x/');")) {
+      throw new Error('dash/app.js init must redirect old #xentry/#x-affiliate hash to ../x/');
+    }
+    for (const [name, css] of [['dash/dashboard.css', dashCss], ['shared/glass.css', glassCss]]) {
+      for (const banned of ['#page-x-affiliate', '.x-section-tabs', '.x-workspace-tabs', '.x-ops-head']) {
+        if (css.includes(banned)) throw new Error(`${name} still references ${banned}`);
+      }
+    }
+    const destMatch = src.match(/^const DESTINATIONS = [\s\S]*?^};/m);
+    if (!destMatch) throw new Error('DESTINATIONS not found in dash/app.js');
+    const dests = new Function(`${destMatch[0]}\nreturn DESTINATIONS;`)();
+    const opsIds = dests.ops.pages.map(([id]) => id);
+    if (opsIds.join(',') !== 'overview,channels,calendar') {
+      throw new Error(`expected ops pages overview,channels,calendar; got ${opsIds.join(',')}`);
+    }
+    const bar = { innerHTML: '', classes: new Set(), classList: { add(c) { bar.classes.add(c); }, remove(c) { bar.classes.delete(c); } }, querySelector: () => null };
+    const renderSubSrc = src.slice(src.indexOf('function _renderDestSub('), src.indexOf('/* A strip of tabs wider'));
+    new Function('DESTINATIONS', 'document', '_markScrollEdges', `${renderSubSrc}\n_renderDestSub('ops', 'overview');`)(
+      dests, { getElementById: (id) => (id === 'dest-sub' ? bar : null) }, () => {});
+    if (bar.innerHTML.includes('x-affiliate') || bar.innerHTML.includes('X BOT')) {
+      throw new Error('_renderDestSub(ops) still renders X BOT entry');
+    }
+    for (const label of ['エージェント', 'チャンネル', '予定']) {
+      if (!bar.innerHTML.includes(label)) throw new Error(`_renderDestSub(ops) missing ${label}`);
+    }
+    const navSrc = src.slice(src.indexOf('function navTo('), src.indexOf('// A single-page destination'));
+    for (const target of ['x-affiliate', 'xentry', 'xentry&foo=1']) {
+      const loc = { href: '' };
+      new Function('location', `${navSrc}\nnavTo(${JSON.stringify(target)});`)(loc);
+      if (loc.href !== '../x/') throw new Error(`navTo(${target}) did not redirect to ../x/ (got ${loc.href})`);
     }
     return 'ok';
   });

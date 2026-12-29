@@ -63,7 +63,6 @@ function _renderUserPill() {
 }
 
 function logoutUser() {
-  if (window.HachiXAffiliate?.isActive()) { window.HachiXAffiliate.signOut(); window.HachiXAffiliate.refresh(); return; }
   localStorage.removeItem('dash-jwt');
   if (API_BASE) window.location.href = `${API_BASE}/auth/login?return=${encodeURIComponent(window.location.href)}`;
   else window.location.reload();
@@ -194,13 +193,8 @@ function _markNewFeedRows(selector = '#task-feed .feed-item') {
 }
 
 async function loadDashboard() {
-  if (window.HachiXAffiliate?.isActive()) {
-    window._dashInvalidate?.();
-    window.HachiXAffiliate.refresh();
-    return;
-  }
   const loadGeneration = ++_dashboardLoadGeneration;
-  const isCurrent = () => loadGeneration === _dashboardLoadGeneration && !window.HachiXAffiliate?.isActive();
+  const isCurrent = () => loadGeneration === _dashboardLoadGeneration;
   if (!isCurrent()) return;
   if (!await _ensureAuth(isCurrent) || !isCurrent()) return;
   _renderUserPill();
@@ -356,7 +350,6 @@ function _renderAll(d) {
    NAVIGATION
 ══════════════════════════════════════════════════════════════ */
 let _activePage = 'tasks';
-let _xRouteActive = location.hash === '#xentry';
 let _navGeneration = 0;
 
 /* ═══════════════════════════════════════════════════════════
@@ -389,8 +382,8 @@ const DESTINATIONS = {
   today:     { label: '今日', pages: [ ['tasks','ホーム'] ] },
   articles:  { label: '記事', pages: [ ['articles','マガジン'], ['held','確認待ち'], ['note-batches','バッチ'], ['note-import','noteインポート'], ['hero-presets','文字スタイル'], ['image-prompts','画風'] ] },
   // 知識 is a direct link to the standalone knowledge browser (../knowledge/, KNW1 D6).
-  // X BOT is a page of 運用 (outline P4); x-affiliate.js owns its #xentry route and sign-in.
-  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['calendar','予定'], ['x-affiliate','X BOT'] ] },
+  // 旧「X BOT」画面（dash/x-affiliate.js）は外し、X 発信は独立アプリ ../x/ へ移行（XBT1 M4.1）。
+  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['calendar','予定'] ] },
   system:    { label: '設定', pages: [ ['settings','設定'], ['docs','ドキュメント'] ] },
 };
 
@@ -421,8 +414,8 @@ function navTo(target, asPage = false) {
   if (target === 'budget') { location.href = '../ops/#cost'; return; }
   // 旧「運用 > 分析」も費用とモデルへ（SYS1 D7）。予定は Dash に残る。
   if (target === 'analytics') { location.href = '../ops/#cost'; return; }
-  const returningFromX = window.HachiXAffiliate?.isActive();
-  { const sub = document.getElementById('dest-sub'); if (sub) sub.style.display = ''; }
+  // 旧「X BOT」画面は独立 X 発信アプリ（../x/）へ移行済み（XBT1 M4.1）。
+  if (target === 'x-affiliate' || String(target).startsWith('xentry')) { location.href = '../x/'; return; }
   // A detail sheet belongs to the page it was opened from; it stayed on top of the next page.
   if (document.getElementById('detail-overlay')?.classList.contains('open')) closeDetail();
   let dest, pageId;
@@ -436,15 +429,12 @@ function navTo(target, asPage = false) {
   }
   _activeDest = dest;
   _lastPage[dest] = pageId;
-  if (pageId === 'x-affiliate') { window.HachiXAffiliate?.open(); return; }
   _activePage = pageId;
-  _xRouteActive = false;
   const navGeneration = ++_navGeneration;
-  window.HachiXAffiliate?.setActive(false);
   _syncHash(pageId);
 
   const swap = () => {
-    if (navGeneration !== _navGeneration || window.HachiXAffiliate?.isActive()) return;
+    if (navGeneration !== _navGeneration) return;
     document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + pageId));
     document.querySelectorAll('.nav-pill[data-dest]').forEach(p => { p.classList.toggle('active', p.dataset.dest === dest); p.setAttribute('aria-selected', String(p.dataset.dest === dest)); });
     document.querySelectorAll('.mob-tab[data-dest]').forEach(b => { b.classList.toggle('active', b.dataset.dest === dest); b.setAttribute('aria-selected', String(b.dataset.dest === dest)); });
@@ -459,7 +449,6 @@ function navTo(target, asPage = false) {
   } else {
     swap();
   }
-  if (returningFromX) loadDashboard();
   _initPage(pageId);
 }
 
@@ -478,7 +467,7 @@ function _renderDestSub(dest, pageId) {
 }
 
 /* A strip of tabs wider than the phone scrolls; the fade on the side with more says so (P4: tabs
-   fit or scroll visibly). Used by the section strip here and X BOT's tabs in x-affiliate.js. */
+   fit or scroll visibly). Used by the section strip here. */
 function _markScrollEdges(strip) {
   if (!strip) return;
   const mark = () => {
@@ -493,7 +482,6 @@ function _markScrollEdges(strip) {
   }
   requestAnimationFrame(mark);
 }
-window._markScrollEdges = _markScrollEdges;
 
 // Per-page lazy initialisation, unchanged in behaviour — just moved out of navTo so the
 // destination logic above stays readable.
@@ -528,23 +516,11 @@ function _syncHash(pageId) {
 }
 window.addEventListener('hashchange', () => {
   const id = location.hash.slice(1);
-  if (id === 'xentry') {
-    const wasX = _xRouteActive;
-    _xRouteActive = true;
-    // Invalidate auth/data work already in flight before X owns the document.
-    _dashboardLoadGeneration += 1;
-    if (!wasX) window.HachiXAffiliate?.refresh();
-    return;
-  }
-  if (id && (_xRouteActive || id !== _activePage)) {
-    const leavingX = _xRouteActive;
-    _xRouteActive = false;
+  if (id && id !== _activePage) {
     // Hashes name pages. This matters for `#articles`, which is also a destination key.
     navTo(id, true);
-    if (leavingX) loadDashboard();
   }
 });
-window._dashInvalidate = () => { _dashboardLoadGeneration += 1; _xRouteActive = true; };
 const _openAt = location.hash.slice(1);
 
 
@@ -8868,8 +8844,6 @@ function _inline(text) {
   }
 
   function flush() {
-    // X-only entry must never flush legacy activity (or its Note JWT) to the API.
-    if (window.location.hash.startsWith('#xentry')) { _buf = []; return; }
     if (!_buf.length || _isIdle()) return;
     const batch = _buf.splice(0, MAX_BATCH);
     const payload = JSON.stringify({ events: batch });
@@ -9114,9 +9088,9 @@ async function saveContextSettings() {
 /* ═══════════════════════════════════════════════════════════
    INIT
 ══════════════════════════════════════════════════════════════ */
-// X affiliate has an isolated entrypoint; never let its fragment start the Note dashboard flow.
-if (window.location.hash.startsWith('#xentry')) {
-  // x-affiliate.js owns this route and will render its state after app.js is loaded.
+if (window.location.hash.startsWith('#xentry') || _openAt === 'x-affiliate') {
+  // Old #xentry / #x-affiliate bookmarks open the standalone X posting app (XBT1 M4.1).
+  location.replace('../x/');
 } else if (_openAt === 'knowledge' || _openAt === 'wiki') {
   // Old #knowledge / #wiki bookmarks open the standalone knowledge browser (KNW1 D6).
   location.replace('../knowledge/');
