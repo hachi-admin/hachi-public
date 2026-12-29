@@ -522,7 +522,8 @@ window.addEventListener('hashchange', () => {
     navTo(id, true);
   }
 });
-const _openAt = location.hash.slice(1);
+// Old #docs bookmarks open 設定: the docs screen is gone (SYS1 M4.3).
+const _openAt = location.hash.slice(1) === 'docs' ? 'settings' : location.hash.slice(1);
 
 
 function toggleDrop(id) {

@@ -1802,6 +1802,9 @@ let _nbFlowTest = null;
     if (!src.includes("if (target === 'docs') { navTo('settings', true); return; }")) {
       throw new Error('dash/app.js navTo must send the old docs target to settings');
     }
+    if (!src.includes("const _openAt = location.hash.slice(1) === 'docs' ? 'settings' : location.hash.slice(1);")) {
+      throw new Error('dash/app.js init must open settings for an old #docs hash');
+    }
     for (const f of ['dash/dashboard.css', 'shared/glass.css']) {
       const css = fs.readFileSync(path.join(root, f), 'utf8');
       for (const banned of ['#page-docs', '.docs-', '.wiki-back']) {
