@@ -78,7 +78,7 @@ const OpsClient = (function () {
 
   const FIXED_STORAGE_INFO = Object.freeze({
     mode: 'deferred',
-    note: '次段階で対応（現在は Dash で確認）',
+    note: '次段階で対応予定',
   });
 
   const FIXED_GCP_INFRA_ESTIMATE = Object.freeze({

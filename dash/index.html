@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&family=Righteous&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/neu.css?v=202">
-<link rel="stylesheet" href="dashboard.css?v=202">
-<link rel="stylesheet" href="../shared/glass.css?v=202">
+<link rel="stylesheet" href="../shared/neu.css?v=203">
+<link rel="stylesheet" href="dashboard.css?v=203">
+<link rel="stylesheet" href="../shared/glass.css?v=203">
 </head>
 <body>
 <!-- Dash Glass background: fixed, the only coloured layer (shared/glass.css) -->
@@ -134,7 +134,7 @@
 
     <div id="today-upcoming"></div>
 
-    <div class="today-hd"><span>直近の記録</span><button type="button" class="ws-more" onclick="navTo('analytics',true)">分析 ›</button></div>
+    <div class="today-hd"><span>直近の記録</span></div>
     <div id="today-recent"></div>
 
     <!-- The old 受信箱 page, folded. It opens by itself while something waits for a manual fix. -->
@@ -447,95 +447,6 @@
     </div>
   </section>
 
-  <!-- ── ANALYTICS ──────────────────────────────── -->
-  <section class="page" id="page-analytics" data-dest="ops">
-    <div class="page-hd">
-      <div class="page-title">分析</div>
-      <button class="refresh-btn" onclick="_loadAnalytics()" style="font-size:11px">&#8635; 更新</button>
-    </div>
-
-    <!-- KPI row -->
-    <div class="analytics-kpi-row" id="analytics-kpi-row">
-      <div class="an-kpi">
-        <div class="an-kpi-lbl">本日のタスク</div>
-        <div class="an-kpi-val" id="kpi-tasks-today">—</div>
-        <div class="an-kpi-sub is-bad" id="kpi-tasks-fail"></div>
-      </div>
-      <div class="an-kpi">
-        <div class="an-kpi-lbl">未処理のタスク</div>
-        <div class="an-kpi-val" id="kpi-queue">—</div>
-        <div class="an-kpi-sub">順番待ち＋実行中</div>
-      </div>
-      <div class="an-kpi">
-        <div class="an-kpi-lbl">本日のコスト</div>
-        <div class="an-kpi-val" id="kpi-cost-today">—</div>
-        <div class="an-kpi-sub">ドル・概算</div>
-      </div>
-      <div class="an-kpi">
-        <div class="an-kpi-lbl">ニュース配信</div>
-        <div class="an-kpi-val" id="kpi-news">—</div>
-        <div class="an-kpi-sub">今週の記事数</div>
-      </div>
-      <div class="an-kpi">
-        <div class="an-kpi-lbl">API 呼び出し</div>
-        <div class="an-kpi-val" id="kpi-calls">—</div>
-        <div class="an-kpi-sub">本日・全エージェント</div>
-      </div>
-      <div class="an-kpi">
-        <div class="an-kpi-lbl">画像ストレージ</div>
-        <div class="an-kpi-val" id="kpi-storage">—</div>
-        <div class="an-kpi-sub" id="kpi-storage-sub">—</div>
-      </div>
-    </div>
-
-    <!-- What is actually taking up storage. Images are never deleted, so this only grows; the
-         breakdown is what makes it actionable rather than just alarming. -->
-    <div class="section-hd" id="storage-hd" style="display:none">画像ストレージの内訳</div>
-    <div id="storage-breakdown" class="an-list"></div>
-
-    <!-- Cost chart + task activity chart side by side -->
-    <div class="analytics-chart-pair">
-      <div class="chart-box" style="margin-bottom:0">
-        <div class="chart-header">
-          <span class="chart-title">コスト — 直近7日</span>
-          <div class="chart-tabs">
-            <button class="chart-tab active" data-ctab="bar" onclick="setCostTab(this,'bar')">棒</button>
-            <button class="chart-tab" data-ctab="line" onclick="setCostTab(this,'line')">折れ線</button>
-          </div>
-        </div>
-        <div id="line-toggles" class="line-toggles hidden"></div>
-        <canvas id="cost-chart" height="140"></canvas>
-      </div>
-      <div class="chart-box" style="margin-bottom:0">
-        <div class="chart-header"><span class="chart-title">タスク実行 — 直近7日</span></div>
-        <canvas id="task-chart" height="140"></canvas>
-      </div>
-    </div>
-
-    <!-- Task type breakdown + Mail run log row -->
-    <div class="analytics-chart-pair">
-      <div>
-        <div class="section-hd" style="margin-top:0">タスクタイプ別</div>
-        <div id="task-type-list" class="an-list an-card"></div>
-      </div>
-      <div>
-        <div class="section-hd" style="margin-top:0">メール処理ログ</div>
-        <div id="mail-run-log" class="an-list an-card"></div>
-      </div>
-    </div>
-
-    <!-- Cost table -->
-    <div class="section-hd">本日のコスト — エージェント別</div>
-    <div class="ct-wrap"><table class="ct-table">
-      <thead><tr><th>エージェント</th><th>モデル</th><th>トークン</th><th>呼び出し</th><th>費用（概算）</th></tr></thead>
-      <tbody id="cost-table-body"></tbody>
-    </table></div>
-
-    <!-- Privilege matrix -->
-    <div class="section-hd" style="margin-top:20px">エージェントの権限</div>
-    <div id="priv-matrix"></div>
-  </section>
-
   <!-- ── SETTINGS ───────────────────────────────── -->
   <section class="page" id="page-settings" data-dest="system">
     <div class="page-hd"><div class="page-title">設定</div></div>
@@ -814,13 +725,13 @@
   mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
 })();
 </script>
-<script src="../shared/ui.js?v=202"></script>
-<script src="x-affiliate.js?v=202"></script>
+<script src="../shared/ui.js?v=203"></script>
+<script src="x-affiliate.js?v=203"></script>
 <!-- note-import.js before app.js: app.js opens the page in the URL hash (#note-import) while it loads. -->
-<script src="note-import.js?v=202"></script>
-<script src="control-plane.js?v=202"></script>
-<script src="held.js?v=202"></script>
-<script src="note-batches.js?v=202"></script>
-<script src="app.js?v=202"></script>
+<script src="note-import.js?v=203"></script>
+<script src="control-plane.js?v=203"></script>
+<script src="held.js?v=203"></script>
+<script src="note-batches.js?v=203"></script>
+<script src="app.js?v=203"></script>
 </body>
 </html>
