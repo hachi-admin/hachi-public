@@ -397,7 +397,7 @@ const DESTINATIONS = {
   // 知識 is a direct link to the standalone knowledge browser (../knowledge/, KNW1 D6).
   // X BOT is a page of 運用 (outline P4); x-affiliate.js owns its #xentry route and sign-in.
   ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['analytics','分析'], ['calendar','予定'], ['x-affiliate','X BOT'] ] },
-  system:    { label: '設定', pages: [ ['settings','設定'], ['budget','月間予算'], ['docs','ドキュメント'] ] },
+  system:    { label: '設定', pages: [ ['settings','設定'], ['docs','ドキュメント'] ] },
 };
 
 // Which page each destination was last left on, so returning to 運用 does not always dump you
@@ -423,6 +423,8 @@ function navTo(target, asPage = false) {
   if (target === 'inbox') { navTo('tasks', true); _todayOpenLog(); return; }
   // 旧「知識」画面（情報源・Wiki）は新閲覧1画面へ切替済み（KNW1 D6）。
   if (target === 'knowledge' || target === 'wiki') { location.href = '../knowledge/'; return; }
+  // 旧「月間予算」画面は独立運用アプリの「費用とモデル」へ移行済み（SYS1 M4.1 / D5）。
+  if (target === 'budget') { location.href = '../ops/#cost'; return; }
   const returningFromX = window.HachiXAffiliate?.isActive();
   { const sub = document.getElementById('dest-sub'); if (sub) sub.style.display = ''; }
   // A detail sheet belongs to the page it was opened from; it stayed on top of the next page.
@@ -499,7 +501,7 @@ window._markScrollEdges = _markScrollEdges;
 
 // Per-page lazy initialisation, unchanged in behaviour — just moved out of navTo so the
 // destination logic above stays readable.
-/* global _loadBudget, _loadNoteImport */ // dash/budget.js, loaded before this file
+/* global _loadNoteImport */ // dash/note-import.js, loaded before this file
 /* global _loadPipelines */ // dash/control-plane.js, loaded before this file
 /* global _loadHeld */ // dash/held.js, loaded before this file
 /* global _loadNoteBatches */ // dash/note-batches.js, loaded before this file
@@ -510,8 +512,7 @@ function _initPage(pageId) {
   if (pageId === 'articles') _loadTopics();
   if (pageId === 'hero-presets') _loadHeroPresets();
   if (pageId === 'image-prompts') _loadImagePrompts();
-  if (pageId === 'budget') _loadBudget();            // dash/budget.js
-  if (pageId === 'note-import') _loadNoteImport();   // dash/budget.js
+  if (pageId === 'note-import') _loadNoteImport();   // dash/note-import.js
   if (pageId === 'overview') _loadPipelines();       // dash/control-plane.js
   if (pageId === 'held') _loadHeld();                // dash/held.js
   if (pageId === 'note-batches') _loadNoteBatches(); // dash/note-batches.js
@@ -9468,6 +9469,9 @@ if (window.location.hash.startsWith('#xentry')) {
 } else if (_openAt === 'knowledge' || _openAt === 'wiki') {
   // Old #knowledge / #wiki bookmarks open the standalone knowledge browser (KNW1 D6).
   location.replace('../knowledge/');
+} else if (_openAt === 'budget') {
+  // Old #budget bookmarks open the standalone Ops cost screen (SYS1 M4.1 / D5).
+  location.replace('../ops/#cost');
 } else {
 // Draw the sub-navigation for whichever destination we open on, so the strip is correct before
 // the first click rather than only after one.

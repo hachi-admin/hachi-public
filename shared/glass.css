@@ -887,11 +887,11 @@ html.dg .wiki-back{border-radius:999px;background:var(--dg-glass2-bg);box-shadow
   html.dg .ct-table{min-width:520px}
 }
 
-/* ── 設定, 月間予算, ドキュメント, リポジトリ ───────────── */
-html.dg #page-settings .section-hd,html.dg #page-budget .section-hd,html.dg #page-repos .section-hd{
+/* ── 設定, ドキュメント, リポジトリ ───────────── */
+html.dg #page-settings .section-hd,html.dg #page-repos .section-hd{
   font-size:15px;font-weight:700;color:var(--dg-ink);text-transform:none;letter-spacing:0;margin:24px 4px 12px;border:0;padding-bottom:0
 }
-html.dg #page-settings .section-hd::after,html.dg #page-budget .section-hd::after,html.dg #page-repos .section-hd::after{display:none}
+html.dg #page-settings .section-hd::after,html.dg #page-repos .section-hd::after{display:none}
 html.dg .refresh-btn,html.dg .flash-toggle{
   border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);min-height:36px;padding:0 16px;
   transition:transform .5s var(--dg-spring)
@@ -949,45 +949,6 @@ html.dg .set-user-you{font-size:11px;font-weight:400;color:var(--dg-ink-3)}
 html.dg .src-tag.is-quiet{background:transparent;box-shadow:var(--sh-in);color:var(--dg-ink-3)}
 html.dg .admin-hint{font-size:12px;color:var(--dg-ink-3)}
 
-/* 月間予算: glass KPI cards; amber/red sit in a dot, numbers stay ink */
-html.dg #page-budget .bud-kpi,html.dg #page-budget .bud-card{
-  border-radius:22px;padding:16px;background:var(--dg-glass-bg);box-shadow:var(--sh);
-  -webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)
-}
-html.dg #page-budget .bud-kpi-label{font-size:12px;color:var(--dg-ink-2)}
-html.dg #page-budget .bud-kpi-sub{font-size:11px;color:var(--dg-ink-3)}
-html.dg #page-budget .bud-kpi-value,html.dg #page-budget .bud-kpi-value.is-warn,html.dg #page-budget .bud-kpi-value.is-bad{color:var(--dg-ink)}
-html.dg #page-budget .bud-kpi:has(.is-warn) .bud-kpi-label::before,html.dg #page-budget .bud-kpi:has(.is-bad) .bud-kpi-label::before{
-  content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--dg-warn)
-}
-html.dg #page-budget .bud-kpi:has(.is-bad) .bud-kpi-label::before{background:var(--dg-err)}
-html.dg #page-budget .bud-meter{height:4px;background:rgba(60,60,67,.1)}
-html.dg #page-budget .bud-meter i{background:var(--dg-ink)}
-html.dg #page-budget .bud-meter.is-bad i{background:var(--dg-err)}
-html.dg #page-budget .bud-notice{border-radius:22px;background:var(--dg-glass-bg);box-shadow:var(--sh);color:var(--dg-ink);font-size:13px}
-html.dg #page-budget .bud-notice::before{background:var(--dg-warn)}
-html.dg #page-budget .bud-notice.is-bad::before{background:var(--dg-err)}
-html.dg #page-budget .bud-help,html.dg #page-budget .bud-help.is-warn{font-size:12px;color:var(--dg-ink-2)}
-html.dg #page-budget .bud-rules{border-top:1px solid rgba(60,60,67,.1);font-size:12px;color:var(--dg-ink-2)}
-html.dg #page-budget .bud-rules summary{color:var(--dg-ink-2);font-weight:600;padding:4px 0}
-html.dg #page-budget .bud-rules summary:hover{color:var(--dg-ink)}
-html.dg #page-budget .bud-help-details{margin-top:12px;padding:10px 0 0}
-html.dg #page-budget .bud-est-row b.is-warn{color:var(--dg-ink)}
-html.dg #page-budget .bud-est-row b.is-warn::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--dg-warn)}
-html.dg #page-budget .bud-bar i{background:var(--dg-ink-3)}
-html.dg #page-budget .bud-bar[data-tip]:hover i{background:var(--dg-ink)}
-html.dg #page-budget .bud-table{font-size:13px;color:var(--dg-ink)}
-html.dg #page-budget .bud-table th{font-size:11px;font-weight:600;color:var(--dg-ink-3)}
-html.dg #page-budget .bud-table td{border-top:1px solid rgba(60,60,67,.1)}
-html.dg #page-budget .bud-foot,html.dg #page-budget .bud-why{color:var(--dg-ink-3)}
-html.dg #page-budget .bud-hist-item{border-radius:18px;background:var(--dg-glass-bg);box-shadow:var(--sh)}
-/* 判定 chips: ink pill, colour only in the dot */
-html.dg #page-budget .chip{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2);border:0;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
-html.dg #page-budget .chip::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--dg-off)}
-html.dg #page-budget .chip-done::before{background:var(--dg-live)}
-html.dg #page-budget .chip-queued::before,html.dg #page-budget .chip-scheduled::before{background:var(--dg-warn)}
-html.dg #page-budget .chip-failed::before{background:var(--dg-err)}
-
 /* ドキュメント: the tree as quiet glass rows, the open doc as one glass reader */
 html.dg #page-docs .docs-tree-panel{border-radius:22px;-webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
 html.dg #page-docs .docs-section-label{font-size:12px;font-weight:600;color:var(--dg-ink-3);text-transform:none;letter-spacing:0}
@@ -1027,8 +988,6 @@ html.dg .repo-row.off .src-name a{color:var(--dg-ink-2)}
   html.dg .settings-nav{border-radius:999px;padding:4px}
   html.dg .set-card .src-card-row{align-items:flex-start}
   html.dg .set-model-row .form-select{max-width:55%}
-  html.dg #page-budget .bud-kpis{gap:10px}
-  html.dg #page-budget .bud-kpi{padding:12px 14px;border-radius:20px}
 }
 
 /* ── X投稿BOT 管理 (page-x-affiliate) ─────────────────────── */

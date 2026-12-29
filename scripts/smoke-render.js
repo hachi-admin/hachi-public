@@ -1818,53 +1818,51 @@ let _nbFlowTest = null;
     }
     return 'ok';
   });
+  run('monthly budget tab removed from dash/ and redirected to ../ops/#cost (SYS1 M4.1 / D5)', () => {
+    if (fs.existsSync(path.join(root, 'dash/budget.js'))) throw new Error('dash/budget.js must be removed');
+    if (!fs.existsSync(path.join(root, 'dash/note-import.js'))) throw new Error('dash/note-import.js must exist for 記事 > noteインポート');
+    const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
+    for (const banned of ['page-budget', 'budget-body', 'budget.js']) {
+      if (html.includes(banned)) throw new Error(`dash/index.html still references ${banned}`);
+    }
+    for (const want of ['page-note-import', 'note-import-body', 'note-import.js']) {
+      if (!html.includes(want)) throw new Error(`dash/index.html lost ${want}`);
+    }
+    for (const banned of ["['budget','月間予算']", '_loadBudget']) {
+      if (src.includes(banned)) throw new Error(`dash/app.js still references ${banned}`);
+    }
+    if (!src.includes("if (target === 'budget') { location.href = '../ops/#cost'; return; }")) {
+      throw new Error('dash/app.js navTo must redirect old budget target to ../ops/#cost');
+    }
+    if (!src.includes("else if (_openAt === 'budget') {\n  // Old #budget bookmarks open the standalone Ops cost screen (SYS1 M4.1 / D5).\n  location.replace('../ops/#cost');")) {
+      throw new Error('dash/app.js init must redirect old #budget hash to ../ops/#cost');
+    }
+    if (!src.includes('_loadNoteImport') || !src.includes("get('/api/spend')")) {
+      throw new Error('dash/app.js lost note-import loader or 今日 /api/spend summary');
+    }
+    const dashCss = fs.readFileSync(path.join(root, 'dash/dashboard.css'), 'utf8');
+    const glassCss = fs.readFileSync(path.join(root, 'shared/glass.css'), 'utf8');
+    if (glassCss.includes('#page-budget')) throw new Error('shared/glass.css still references #page-budget');
+    for (const banned of ['.bud-meter', '.bud-split', '.bud-chart', '.bud-hist', '.bud-rules']) {
+      if (dashCss.includes(banned)) throw new Error(`dash/dashboard.css still has removed budget-only rule ${banned}`);
+    }
+    for (const keep of ['.bud-kpis', '.bud-notice', '.bud-empty', '.bud-input', '.bud-bundles']) {
+      if (!dashCss.includes(keep)) throw new Error(`dash/dashboard.css lost shared class ${keep}`);
+    }
+    return 'ok';
+  });
 }
 {
-  const budSrc = fs.readFileSync(path.join(root, 'dash/budget.js'), 'utf8');
-  const bd = new Function('esc', `${budSrc}\nreturn { _renderBudget, _renderNoteImport, _renderBundles };`)(esc);
-  run('_renderBudget folds long help text (P1)', () => {
-    const h = bd._renderBudget({
-      current: { month: '2026-12', capJpy: 3000, spentJpy: 450, remainingJpy: 2550, byDay: [{ day: 1, jpy: 450 }], byModel: [], searches: 2, freeSearchesLeft: 10, heldUsd: 0 },
-      forecast: { projectedJpy: 1200, dailyUsd: 0.3, basis: 'ledger', articlesPerDay: 2 },
-      settings: { jpyPerUsd: 155, safety: 1.2 },
-    });
-    const kpiPos = h.indexOf('class="bud-kpis"');
-    const capPos = h.indexOf('id="budget-cap"');
-    const detailsPos = h.indexOf('<details class="bud-rules bud-help-details">');
-    const helpPos = h.indexOf('30秒以内に反映されます');
-    const closePos = h.indexOf('</details>', detailsPos);
-    if (kpiPos < 0 || capPos < 0 || !(kpiPos < capPos)) throw new Error('budget KPIs must appear before cap form');
-    if (detailsPos < 0 || closePos < 0 || !(detailsPos < helpPos && helpPos < closePos)) {
-      throw new Error('long 月間予算 help paragraphs must be folded inside closed <details class="bud-rules bud-help-details">');
-    }
-    if (!h.includes('AI Studio の Spend') || !h.includes('換算 ¥155/$・安全率 120%')) {
-      throw new Error('folded budget help must keep existing copy intact');
-    }
-    return h;
-  });
-  run('_renderBudget over & reached notices', () => {
-    const over = bd._renderBudget({
-      current: { month: '2026-12', capJpy: 1000, spentJpy: 800, remainingJpy: 200 },
-      forecast: { projectedJpy: 1500, capHitDay: 22, billedJpyAtMost: 1000, dailyUsd: 0.5 },
-      settings: { jpyPerUsd: 155, safety: 1.2 },
-    });
-    const reached = bd._renderBudget({
-      current: { month: '2026-12', capJpy: 1000, spentJpy: 1000, remainingJpy: 0, capReachedAt: '2026-12-10T00:00:00Z' },
-      forecast: { projectedJpy: 1500, dailyUsd: 0.5 },
-      settings: { jpyPerUsd: 155, safety: 1.2 },
-    });
-    if (!over.includes('bud-notice is-warn') || !over.includes('22日ごろ')) throw new Error('missing over-pace budget notice');
-    if (!reached.includes('bud-notice is-bad') || !reached.includes('今月は上限に達しました')) throw new Error('missing cap-reached budget notice');
-    return over + reached;
-  });
+  const niSrc = fs.readFileSync(path.join(root, 'dash/note-import.js'), 'utf8');
+  const ni = new Function('esc', `${niSrc}\nreturn { _renderNoteImport, _renderBundles };`)(esc);
   run('_renderNoteImport', () => {
-    const h = bd._renderNoteImport({ articles:[{ id:'x1', title:'記事A', bundled:true }, { id:'x2', title:'記事B' }], skipped:[{ id:'x3', title:'古い記事' }] });
+    const h = ni._renderNoteImport({ articles:[{ id:'x1', title:'記事A', bundled:true }, { id:'x2', title:'記事B' }], skipped:[{ id:'x3', title:'古い記事' }] });
     for (const want of ['bulkImportUnpublished', 'ws-tag is-ok', '未作成', '古い記事']) if (!h.includes(want)) throw new Error(`note import missing ${want}`);
     if (h.includes('chip-')) throw new Error('old coloured chip on note import');
     return h;
   });
   run('_renderBundles', () => {
-    const h = bd._renderBundles({ bundles:[{ id:'b1', label:'1/1', count:2, bytes:2048, fileName:'n.xml' }] });
+    const h = ni._renderBundles({ bundles:[{ id:'b1', label:'1/1', count:2, bytes:2048, fileName:'n.xml' }] });
     if ((h.match(/class="ws-btn is-pri"/g) || []).length !== 1 || !h.includes('markNoteImported')) throw new Error('bundle needs one primary 保存 and インポート済み');
     return h;
   });
@@ -1901,7 +1899,7 @@ let _nbFlowTest = null;
     const xBlock = dashCss.slice(dashCss.indexOf('/* X affiliate management cards */'), dashCss.indexOf('/* ── Hero preset editor'));
     if (/#[0-9a-fA-F]{3,6}\b/.test(xBlock.replace(/#fff\b/gi, ''))) throw new Error('hard-coded colour left in dashboard.css X affiliate block');
     if (xBlock.includes('var(--accent)') || xBlock.includes('var(--error)')) throw new Error('undefined CSS var in dashboard.css X affiliate block');
-    for (const sel of ['html.dg .x-section-tabs', 'html.dg .x-card', 'html.dg .x-workspace-tabs', 'html.dg .x-ops-head', 'html.dg .x-ops-strip', 'html.dg .x-budget-details', 'html.dg .x-budget-kpis', 'html.dg .x-row-details', 'html.dg .x-product-review-progress', 'html.dg #page-budget .bud-help-details']) {
+    for (const sel of ['html.dg .x-section-tabs', 'html.dg .x-card', 'html.dg .x-workspace-tabs', 'html.dg .x-ops-head', 'html.dg .x-ops-strip', 'html.dg .x-budget-details', 'html.dg .x-budget-kpis', 'html.dg .x-row-details', 'html.dg .x-product-review-progress']) {
       if (!glassCss.includes(sel)) throw new Error(`shared/glass.css missing ${sel}`);
     }
     return 'ok';
