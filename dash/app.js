@@ -115,7 +115,7 @@ function _handleUnauthorized(isCurrent = () => true) {
 /* ── Global state (populated after fetch) ─────────────────── */
 let AVATARS = {}, DQ_AVATARS = {}, DQ_TYPE_MAP = {}, DQ_COLORS = {};
 let REGISTRY = [], DETAIL_DATA = {}, TASK_STATS = { recent:[], upcoming:[], byDay:{}, byType:{} };
-let ALL_BY_STATUS = {}, COSTS = {}, PRIVILEGE_MATRIX = {}, LEVEL_OVERRIDES = {};
+let ALL_BY_STATUS = {}, COSTS = {}, LEVEL_OVERRIDES = {};
 let FORCE_FLASH = false, INTENSITY_MODE = 'balanced', ACTIVE_PROVIDER = 'gemini', PROJECT_LANG = 'JP';
 let PANEL_PREFS = {}, COST_BY_DAY = {}, LAST_7_KEYS = [], COST_BY_AGENT_7D = {};
 let LOCATION_PROFILE = null;
@@ -132,7 +132,6 @@ const TASK_MODEL_MAP = {
   develop:'pro', content:'pro', content_review:'pro', plan:'pro', scout:'pro',
 };
 const LV_COLORS = ['','#64748B','#38BDF8','#A78BFA','#F97316','#EF4444'];
-const LV_NAMES = ['','Utility','Responder','Producer','Orchestrator','Builder'];
 const FLOWS = [
   {name:'Daily Intelligence', color:'#60A5FA', agents:['news-agent','context-agent','lint-agent','scout-agent']},
   {name:'Development',        color:'#F97316', agents:['orchestrator','dev-agent','review-agent']},
@@ -298,7 +297,6 @@ function _applyData(d) {
   TASK_STATS       = d.taskStats       || { recent:[], upcoming:[], byDay:{}, byType:{} };
   ALL_BY_STATUS    = d.allByStatus     || {};
   COSTS            = d.costs           || {};
-  PRIVILEGE_MATRIX = d.privilegeMatrix || {};
   LEVEL_OVERRIDES  = d.levelOverrides  || {};
   FORCE_FLASH      = !!d.forceFlash;
   INTENSITY_MODE   = d.intensityMode   || 'balanced';
@@ -313,8 +311,6 @@ function _applyData(d) {
   // Side-load data referenced by render helpers
   window._inboxData      = d.inbox         || { pending:[], done:[], ignored:[] };
   window._factChecks     = d.factChecks    || [];
-  // Measured daily by the cost report; null until it has run at least once.
-  window._storageUsage   = d.storageUsage  || null;
   window._routingRows    = d.routing?.rows || [];
   // /api/channels can answer before this data: redraw the channel cards now that agent names are known.
   if (_discordChannels.length) _renderRegisteredChannels(_discordChannels);
@@ -347,14 +343,12 @@ function _renderAll(d) {
   _renderTaskFeed();
   if (_activePage === 'tasks') _loadTodaySummary();
   _renderInbox();
-  _renderAnalytics();
   _renderSettings(d.channels || []);
   _syncProviderUI();
   _renderLocationPill();
   _renderFlashList();
   _renderBadges();
   _renderDocsTree(d.docs || []);
-  _initCharts();
   _startAvatarAnimations();
 }
 
@@ -396,7 +390,7 @@ const DESTINATIONS = {
   articles:  { label: '記事', pages: [ ['articles','マガジン'], ['held','確認待ち'], ['note-batches','バッチ'], ['note-import','noteインポート'], ['hero-presets','文字スタイル'], ['image-prompts','画風'] ] },
   // 知識 is a direct link to the standalone knowledge browser (../knowledge/, KNW1 D6).
   // X BOT is a page of 運用 (outline P4); x-affiliate.js owns its #xentry route and sign-in.
-  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['analytics','分析'], ['calendar','予定'], ['x-affiliate','X BOT'] ] },
+  ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['calendar','予定'], ['x-affiliate','X BOT'] ] },
   system:    { label: '設定', pages: [ ['settings','設定'], ['docs','ドキュメント'] ] },
 };
 
@@ -425,6 +419,8 @@ function navTo(target, asPage = false) {
   if (target === 'knowledge' || target === 'wiki') { location.href = '../knowledge/'; return; }
   // 旧「月間予算」画面は独立運用アプリの「費用とモデル」へ移行済み（SYS1 M4.1 / D5）。
   if (target === 'budget') { location.href = '../ops/#cost'; return; }
+  // 旧「運用 > 分析」も費用とモデルへ（SYS1 D7）。予定は Dash に残る。
+  if (target === 'analytics') { location.href = '../ops/#cost'; return; }
   const returningFromX = window.HachiXAffiliate?.isActive();
   { const sub = document.getElementById('dest-sub'); if (sub) sub.style.display = ''; }
   // A detail sheet belongs to the page it was opened from; it stayed on top of the next page.
@@ -506,7 +502,6 @@ window._markScrollEdges = _markScrollEdges;
 /* global _loadHeld */ // dash/held.js, loaded before this file
 /* global _loadNoteBatches */ // dash/note-batches.js, loaded before this file
 function _initPage(pageId) {
-  if (pageId === 'analytics') { _initCharts(); _loadAnalytics(); }
   if (pageId === 'docs') _initDocsIfNeeded();
   if (pageId === 'calendar') _loadCalendar();
   if (pageId === 'articles') _loadTopics();
@@ -830,7 +825,7 @@ const isRoutine = (t) => ('source' in t) ? t.source !== 'user'
    TODAY & OVERVIEW — STATS STRIP
 ══════════════════════════════════════════════════════════════ */
 /* 今日's strip: three numbers that fit a phone without cutting a label. Failures, work in progress
-   (running + waiting) and this month's spend; agents, waiting and done live in 分析. monthJpy is
+   (running + waiting) and this month's spend; the strip opens Ops 費用とモデル (SYS1 D7). monthJpy is
    null until /api/spend answers. */
 function _todayStatsHtml(byStatus, monthJpy, lang, capJpy) {
   const t = (_I18N && (_I18N[lang || PROJECT_LANG] || _I18N.JP)) || {};
@@ -841,7 +836,7 @@ function _todayStatsHtml(byStatus, monthJpy, lang, capJpy) {
   const failed = n('failed');
   const yen = Number.isFinite(monthJpy) ? `¥${Math.round(monthJpy).toLocaleString('ja-JP')}` : '—';
   const cap = Number(capJpy) > 0 ? ` / ¥${Math.round(capJpy).toLocaleString('ja-JP')}` : '';
-  return `<button type="button" class="dg-stats-strip" onclick="navTo('analytics',true)" aria-label="稼働状況・分析を開く">
+  return `<button type="button" class="dg-stats-strip" onclick="location.href='../ops/#cost'" aria-label="費用とモデルを開く">
     <span class="dg-stats-row is-3">
       <span class="dg-stat"><b class="dg-stat-val${failed > 0 ? ' is-fail' : ' is-zero'}" data-count="${failed}">${failed}</b><i class="dg-stat-lbl">${esc(t['kpi-failed'] || '失敗')}</i></span>
       <span class="dg-stat"><b class="dg-stat-val${active ? '' : ' is-zero'}">${running > 0 ? '<span class="dg-dot is-run" aria-hidden="true"></span>' : ''}<span data-count="${active}">${active}</span></b><i class="dg-stat-lbl">進行中</i></span>
@@ -7613,123 +7608,6 @@ function _renderFactChecks() {
 }
 
 /* ═══════════════════════════════════════════════════════════
-   ANALYTICS PAGE
-══════════════════════════════════════════════════════════════ */
-function _renderAnalytics() {
-  _renderCostTable();
-  _renderPrivMatrix();
-}
-
-/* Bytes are unreadable at scale — "3831709184" tells you nothing you can act on. */
-function _fmtBytes(n) {
-  const b = Number(n) || 0;
-  if (b >= 1e9) return `${(b / 1e9).toFixed(2)} GB`;
-  if (b >= 1e6) return `${(b / 1e6).toFixed(1)} MB`;
-  if (b >= 1e3) return `${Math.round(b / 1e3)} KB`;
-  return `${b} B`;
-}
-
-const _STORAGE_FAMILY_JA = {
-  images: '記事・ニュースの画像', 'cat-sample-photo': 'マガジン見本（写真）', 'cat-sample': 'マガジン見本',
-  'recipe-sample': '画風の見本', 'hero-preview': '文字スタイルの見本', hero: '見出し画像',
-};
-// "cat-sample-photo-cat_ai_naze-1727…​.png" → "cat-sample-photo"; "images/…" → "images".
-function _storageFamily(name) {
-  const n = String(name || '');
-  const known = Object.keys(_STORAGE_FAMILY_JA).sort((a, b) => b.length - a.length).find((k) => n.startsWith(k + '-') || n.startsWith(k + '/'));
-  if (known) return known;
-  if (n.includes('/')) return n.split('/')[0];
-  const base = n.replace(/\.[a-z0-9]+$/i, '');
-  const parts = base.split('-');
-  const out = [];
-  for (const p of parts) { if (/^(cat_|\d)|^[0-9a-f]{8,}$/i.test(p) || /_/.test(p)) break; out.push(p); }
-  return out.join('-') || base;
-}
-
-/* API calls and image storage — the two things the cost picture was missing.
-   Calls give the spend a shape: the same token total from forty requests instead of one points
-   at a retry loop rather than a long prompt. Storage only ever grows, because generated images
-   are never deleted, so it is the line that gets worse while nobody is looking. */
-function _renderUsageKpis() {
-  const calls = Object.values(COSTS || {}).reduce((s, c) => s + (c.calls || 0), 0);
-  _setText('kpi-calls', calls ? calls.toLocaleString() : '—');
-
-  const su = window._storageUsage;
-  const hd = document.getElementById('storage-hd');
-  const box = document.getElementById('storage-breakdown');
-
-  // The measurement runs once a day inside the cost report. Before it has ever run there is no
-  // figure, and saying so is better than showing a zero that looks like an answer.
-  if (!su || !su.ok) {
-    _setText('kpi-storage', '—');
-    _setText('kpi-storage-sub', '未計測（日次で更新）');
-    if (hd) hd.style.display = 'none';
-    if (box) box.innerHTML = '';
-    return;
-  }
-
-  _setText('kpi-storage', _fmtBytes(su.bytes));
-  _setText('kpi-storage-sub', `${(su.count || 0).toLocaleString()} 件 · ${su.measuredAt ? relTime(su.measuredAt) : ''}`);
-
-  /* The server groups by folder, and most objects sit at the top level — so each file came back
-     as its own "prefix" (cat-sample-photo-ca… ×N, every name cut off). Regroup by the family the
-     filename starts with, and name the family in Japanese. */
-  const fam = new Map();
-  for (const r of su.byPrefix || []) {
-    const key = _storageFamily(r.name);
-    const f = fam.get(key) || { name: key, bytes: 0, count: 0 };
-    f.bytes += r.bytes || 0; f.count += r.count || 0;
-    fam.set(key, f);
-  }
-  const rows = [...fam.values()].sort((a, b) => b.bytes - a.bytes)
-    .map((f) => ({ ...f, name: _STORAGE_FAMILY_JA[f.name] || f.name }));
-  if (hd) hd.style.display = rows.length ? '' : 'none';
-  if (!box) return;
-  const max = Math.max(1, ...rows.map((r) => r.bytes || 0));
-  box.innerHTML = rows.map((r) => `<div class="st-row">
-    <div class="st-name">${esc(r.name)}</div>
-    <div class="st-bar"><div class="st-fill" style="width:${Math.round(((r.bytes || 0) / max) * 100)}%"></div></div>
-    <div class="st-val">${_fmtBytes(r.bytes)}<span class="st-cnt">${(r.count || 0).toLocaleString()}件</span></div>
-  </div>`).join('');
-}
-
-function _renderCostTable() {
-  const tbody = document.getElementById('cost-table-body'); if (!tbody) return;
-  const entries = Object.entries(COSTS).sort((a,b) => b[1].estimatedCost - a[1].estimatedCost);
-  const t=_I18N[PROJECT_LANG]||_I18N.JP; if (!entries.length) { tbody.innerHTML = `<tr><td colspan="5" class="an-empty">${t['empty-cost']}</td></tr>`; return; }
-  tbody.innerHTML = entries.map(([agentId, c]) => {
-    const reg = REGISTRY.find(r => r.id === agentId);
-    const model = reg ? reg.model : agentId;
-    const tok = c.tokensUsed >= 1000 ? (c.tokensUsed/1000).toFixed(1)+'k' : String(c.tokensUsed||0);
-    return `<tr>
-      <td class="ct-name">${esc(reg?.name || agentId)}</td>
-      <td class="ct-model">${esc(model)}</td>
-      <td class="ct-tok">${tok}</td>
-      <td class="ct-tok">${c.calls ? c.calls.toLocaleString() : '—'}</td>
-      <td class="ct-cost">${c.estimatedCost > 0 ? '$'+c.estimatedCost.toFixed(4) : '—'}</td>
-    </tr>`;
-  }).join('');
-}
-
-function _renderPrivMatrix() {
-  const el = document.getElementById('priv-matrix'); if (!el) return;
-  const ALL_ACTIONS = ['read_firestore','post_discord_message','read_github_files',
-    'write_wiki','backup_to_drive','query_knowledge_base','write_firestore',
-    'queue_orchestrator_tasks','trigger_github_actions','manage_agent_privileges',
-    'create_branch','create_pr','execute_dev_workflow'];
-  el.innerHTML = Object.entries(PRIVILEGE_MATRIX).map(([lv, pm]) => {
-    const allowed = new Set(pm.actions || []);
-    /* Allowed reads as a solid ink pill, not allowed as a faint outline: colour stays for status. */
-    return `<div class="pm-lv">
-      <div class="pm-lv-name">Lv.${lv} ${LV_NAMES[lv]||''}</div>
-      <div class="pm-acts">
-        ${ALL_ACTIONS.map(a => `<span class="pm-act${allowed.has(a) ? ' on' : ''}">${a.replace(/_/g,' ')}</span>`).join('')}
-      </div>
-    </div>`;
-  }).join('');
-}
-
-/* ═══════════════════════════════════════════════════════════
    SETTINGS PAGE
 ══════════════════════════════════════════════════════════════ */
 function _renderSettings(channels) {
@@ -8373,13 +8251,6 @@ const _I18N = {
     'stat-failed':       '失敗',
     'stat-enabled':      '有効',
     'stat-pending':      '保留タスク',
-    // analytics page
-    'analytics-chart':   'トークンコスト — 直近7日',
-    'analytics-costs':   '本日のコスト',
-    'analytics-priv':    '権限マトリクス',
-    'analytics-agent':   'エージェント',
-    'analytics-tokens':  'トークン',
-    'analytics-cost':    'コスト (概算)',
     // docs page
     'docs-welcome':      'ドキュメントをツリーから選択',
     // inbox
@@ -8464,12 +8335,6 @@ const _I18N = {
     'stat-failed':       'Failed',
     'stat-enabled':      'Enabled',
     'stat-pending':      'Pending tasks',
-    'analytics-chart':   'Token cost — last 7 days',
-    'analytics-costs':   'Agent costs today',
-    'analytics-priv':    'Privilege matrix',
-    'analytics-agent':   'Agent',
-    'analytics-tokens':  'Tokens',
-    'analytics-cost':    'Cost (est.)',
     'docs-welcome':      'Select a document from the tree',
     'inbox-sub':         'What the system could not do on its own and handed to you',
     'ch-routing':        'Routing',
@@ -8752,220 +8617,6 @@ function _renderBadges() {
     el.style.display = inboxCount > 0 ? '' : 'none';
   });
 }
-
-/* ═══════════════════════════════════════════════════════════
-   ANALYTICS CHARTS (canvas)
-══════════════════════════════════════════════════════════════ */
-let _chartMode = 'bar', _chartInited = false;
-const _CD = { days:[], linesOn:{total:true,done:true,failed:true,flash:true,pro:true,cost:true}, hoverDay:null, maxV:1, costMax:0.01, flashFrac:.5, PL:32, PR:42, PT:14, PB:38, H:215, W:0 };
-const _LINES = [
-  {key:'total', color:'#60A5FA',width:2,   fill:true,  dash:null, dk:'total'},
-  {key:'done',  color:'#34D399',width:1.5, fill:false, dash:null, dk:'completed'},
-  {key:'failed',color:'#EF4444',width:1.5, fill:false, dash:null, dk:'failed'},
-  {key:'flash', color:'#22D3EE',width:1,   fill:false, dash:[4,3],dk:'flash'},
-  {key:'pro',   color:'#A78BFA',width:1,   fill:false, dash:[4,3],dk:'pro'},
-  {key:'cost',  color:'#FBBF24',width:1.5, fill:false, dash:null, dk:'cost', axis:'right'},
-];
-
-function _initCharts() {
-  if (!document.getElementById('cost-chart')) return;
-  _buildDays();
-  drawCostChart();
-}
-
-async function _loadAnalytics() {
-  try {
-    const res = await fetch(apiUrl('/api/analytics'), { headers: _authHeaders() });
-    if (!res.ok) return;
-    const d = await res.json();
-
-    // KPIs
-    const today = d.today || new Date().toISOString().split('T')[0];
-    const todayTasks = (d.byDay?.[today]?.total) ?? 0;
-    const todayFail  = (d.byDay?.[today]?.failed) ?? 0;
-    const newsTotal  = (d.newsHistory || []).reduce((s, n) => s + n.count, 0);
-    _setText('kpi-tasks-today', todayTasks);
-    _setText('kpi-tasks-fail', todayFail > 0 ? `${todayFail} 件失敗` : '');
-    _setText('kpi-queue', TASK_STATS?.byStatus ? ((TASK_STATS.byStatus.pending||0) + (TASK_STATS.byStatus.running||0)) : '—');
-    _setText('kpi-cost-today', `$${(COST_BY_DAY[d.today] || 0).toFixed(2)}`);
-    _setText('kpi-news', newsTotal);
-    _renderUsageKpis();
-
-    // Task activity chart
-    _drawTaskChart(d.byDay || {});
-
-    // Task type breakdown
-    const typeList = document.getElementById('task-type-list');
-    if (typeList) {
-      const entries = Object.entries(d.byType || {}).sort((a,b) => b[1]-a[1]).slice(0, 12);
-      const max = Math.max(1, ...entries.map(([,v]) => v));
-      typeList.innerHTML = entries.map(([type, cnt]) => {
-        const pct = Math.round(cnt/max*100);
-        return `<div class="tt-row">
-          <span class="tt-name">${esc(type)}</span>
-          <div class="tt-bar"><div class="tt-fill" style="width:${pct}%"></div></div>
-          <span class="tt-cnt">${cnt}</span>
-        </div>`;
-      }).join('') || '<div class="an-empty">データなし</div>';
-    }
-
-    // Mail run log
-    const mailLog = document.getElementById('mail-run-log');
-    if (mailLog) {
-      if (!d.mailRuns?.length) {
-        mailLog.innerHTML = '<div class="an-empty">メールタスク実行記録なし</div>';
-      } else {
-        mailLog.innerHTML = d.mailRuns.slice(0, 8).map(r => {
-          const dt = new Date(r.date).toLocaleString('ja-JP', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
-          const ok = r.status === 'completed';
-          const msg = ok ? (r.result || 'OK').slice(0, 60) : (r.error || 'failed').slice(0, 60);
-          return `<div class="ml-row">
-            <span class="st-dot ${ok ? 'is-ok' : 'is-bad'}" aria-label="${ok ? '成功' : '失敗'}"></span>
-            <div><div class="ml-date">${dt}</div><div class="ml-msg">${esc(msg)}</div></div>
-          </div>`;
-        }).join('');
-      }
-    }
-  } catch { /* silent */ }
-}
-
-function _setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
-
-function _drawTaskChart(byDay) {
-  const canvas = document.getElementById('task-chart'); if (!canvas) return;
-  const days = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(Date.now() - i*86400000);
-    const key = d.toISOString().split('T')[0];
-    const label = ['Su','Mo','Tu','We','Th','Fr','Sa'][d.getDay()];
-    days.push({ key, label, completed: byDay[key]?.completed||0, failed: byDay[key]?.failed||0, total: byDay[key]?.total||0 });
-  }
-  const dpr = window.devicePixelRatio||1;
-  const par = canvas.parentElement;
-  const W = par ? par.clientWidth - 28 : 300, H = 140, PL=32, PR=8, PT=8, PB=28;
-  canvas.width = W*dpr; canvas.height = H*dpr; canvas.style.width=W+'px'; canvas.style.height=H+'px';
-  const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
-  const CT = _chartTheme();
-  ctx.fillStyle = CT.bg; ctx.fillRect(0,0,W,H);
-  const CW = W-PL-PR, CH = H-PT-PB;
-  const n = days.length, gap = CW/n, barW = Math.max(4, gap*.6);
-  const maxV = Math.max(1, ...days.map(d=>d.total));
-  days.forEach((d, i) => {
-    const x = PL + i*gap + gap/2 - barW/2;
-    const bh = (d.total/maxV)*CH;
-    ctx.fillStyle = '#34D39966'; ctx.fillRect(x, PT+CH-bh, barW, bh);
-    const fh = (d.failed/maxV)*CH;
-    if (fh>0) { ctx.fillStyle = '#EF444466'; ctx.fillRect(x, PT+CH-fh, barW, fh); }
-    ctx.fillStyle = CT.label; ctx.font = '9px Courier New'; ctx.textAlign='center';
-    ctx.fillText(d.label, x+barW/2, H-PB+13);
-    if (d.total>0) { ctx.fillStyle=CT.axis; ctx.font='8px Courier New'; ctx.fillText(d.total, x+barW/2, PT+CH-bh-2); }
-  });
-  [0,.5,1].forEach(r => {
-    const y = PT+CH*(1-r); ctx.fillStyle=CT.label; ctx.font='8px Courier New'; ctx.textAlign='right';
-    ctx.fillText(Math.round(maxV*r), PL-3, y+3);
-    ctx.strokeStyle=CT.grid; ctx.lineWidth=.5; ctx.beginPath(); ctx.moveTo(PL,y); ctx.lineTo(W-PR,y); ctx.stroke();
-  });
-}
-
-function _buildDays() {
-  let ft = 0, pt = 0;
-  for (const [type, cnt] of Object.entries(TASK_STATS.byType || {})) {
-    if (TASK_MODEL_MAP[type] === 'flash') ft += cnt; else pt += cnt;
-  }
-  _CD.flashFrac = (ft+pt) > 0 ? ft/(ft+pt) : .5;
-  _CD.days = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(Date.now() - i*86400000);
-    const key = d.toISOString().split('T')[0];
-    const label = ['Su','Mo','Tu','We','Th','Fr','Sa'][d.getDay()];
-    const co = TASK_STATS.byDay?.[key]?.completed||0, fa = TASK_STATS.byDay?.[key]?.failed||0, tot = co+fa;
-    const cost = COST_BY_DAY?.[key] || 0;
-    _CD.days.push({key,label,completed:co,failed:fa,total:tot,flash:Math.round(tot*_CD.flashFrac),pro:Math.round(tot*(1-_CD.flashFrac)),cost});
-  }
-  _CD.maxV = Math.max(1,..._CD.days.map(d=>d.total));
-  _CD.costMax = Math.max(0.01,..._CD.days.map(d=>d.cost));
-}
-
-function _chartTheme() {
-  const cs = getComputedStyle(document.documentElement), g = v => cs.getPropertyValue(v).trim();
-  return { bg:g('--bg')||'#e7eaf1', grid:g('--div')||'#ccd3e0', axis:g('--m')||'#5c6478', label:g('--m2')||'#717b92', txt:g('--txt')||'#2b3350', warn:g('--yel')||'#f59e0b' };
-}
-
-function setCostTab(el, mode) {
-  _chartMode = mode;
-  document.querySelectorAll('.chart-tab[data-ctab]').forEach(t => t.classList.toggle('active', t === el));
-  const lt = document.getElementById('line-toggles'); if (lt) lt.classList.toggle('hidden', mode !== 'line');
-  if (mode === 'bar') drawCostChart();
-  else if (mode === 'line') drawLineChart(null, null, null);
-}
-
-function drawCostChart() {
-  const lc = document.getElementById('cost-chart'); if (!lc) return;
-  const dpr = window.devicePixelRatio||1, par = lc.parentElement;
-  const W = par ? par.clientWidth - 28 : 500, H = 160, PL=40, PR=12, PT=10, PB=30;
-  lc.width = W*dpr; lc.height = H*dpr; lc.style.width = W+'px'; lc.style.height = H+'px';
-  const ctx = lc.getContext('2d'); ctx.scale(dpr, dpr);
-  const CT = _chartTheme();
-  ctx.fillStyle = CT.bg; ctx.fillRect(0,0,W,H);
-  const CW = W-PL-PR, CH = H-PT-PB;
-  const days = _CD.days, n = days.length, barW = Math.max(4, CW/n*.6), gap = CW/n;
-  const maxV = Math.max(1, ...days.map(d => d.total));
-  days.forEach((d, i) => {
-    const x = PL + i*gap + gap/2 - barW/2, bh = (d.total/maxV)*CH;
-    ctx.fillStyle = '#60A5FA66'; ctx.fillRect(x, PT+CH-bh, barW, bh);
-    const fh = (d.failed/maxV)*CH;
-    if (fh > 0) { ctx.fillStyle = '#EF444466'; ctx.fillRect(x, PT+CH-fh, barW, fh); }
-    const isH = d.key === _CD.hoverDay;
-    ctx.fillStyle = isH ? CT.txt : CT.label; ctx.font = (isH ? 'bold ' : '') + '9px Courier New';
-    ctx.textAlign = 'center'; ctx.fillText(d.label, x+barW/2, H-PB+13);
-    if (d.total > 0) { ctx.fillStyle = CT.axis; ctx.font = '8px Courier New'; ctx.fillText(d.total, x+barW/2, PT+CH-bh-2); }
-  });
-  // Left axis
-  [0,.5,1].forEach(r => {
-    const y = PT+CH*(1-r); ctx.fillStyle = CT.label; ctx.font = '8px Courier New'; ctx.textAlign = 'right';
-    ctx.fillText(Math.round(maxV*r), PL-3, y+3);
-    ctx.strokeStyle = CT.grid; ctx.lineWidth = .5; ctx.beginPath(); ctx.moveTo(PL,y); ctx.lineTo(W-PR,y); ctx.stroke();
-  });
-}
-
-function drawLineChart(hoverDay, cxX, hovLine) {
-  const lc = document.getElementById('cost-chart'); if (!lc) return;
-  const dpr = window.devicePixelRatio||1, par = lc.parentElement;
-  const W = par ? par.clientWidth-28 : 500, H = _CD.H; _CD.W = W;
-  lc.width = W*dpr; lc.height = H*dpr; lc.style.width = W+'px'; lc.style.height = H+'px';
-  const ctx = lc.getContext('2d'); ctx.scale(dpr, dpr);
-  const {PL,PR,PT,PB} = _CD, CW = W-PL-PR, CH = H-PT-PB, maxV = _CD.maxV;
-  const CT = _chartTheme();
-  ctx.fillStyle = CT.bg; ctx.fillRect(0,0,W,H);
-  const hdi = hoverDay ? _CD.days.findIndex(d=>d.key===hoverDay) : -1;
-  if (hdi >= 0) { ctx.fillStyle='rgba(128,128,128,.07)'; ctx.fillRect(PL+hdi*(CW/6)-CW/12,PT,CW/6,CH); }
-  [0,.25,.5,.75,1].forEach(r => {
-    const y = PT+CH*(1-r);
-    ctx.strokeStyle = CT.grid; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(PL,y); ctx.lineTo(W-PR,y); ctx.stroke();
-    if (r > 0) { ctx.fillStyle = CT.axis; ctx.font = '9px Courier New'; ctx.textAlign = 'right'; ctx.fillText(Math.round(maxV*r), PL-3, y+3); }
-  });
-  _CD.days.forEach((d,i) => {
-    const x = PL+i*(CW/6), isH = d.key === hoverDay;
-    ctx.fillStyle = isH ? CT.txt : CT.label; ctx.font = (isH?'bold ':'')+'10px Courier New'; ctx.textAlign = 'center';
-    ctx.fillText(d.label, x, H-PB+12);
-  });
-  _LINES.forEach(ls => {
-    if (!_CD.linesOn[ls.key]) return;
-    const scale = ls.axis === 'right' ? _CD.costMax : maxV; if (scale <= 0) return;
-    const isHov = ls.key === hovLine;
-    const pts = _CD.days.map((d,i) => ({x:PL+i*(CW/6), y:PT+CH*(1-(d[ls.dk]||0)/scale)}));
-    ctx.strokeStyle = ls.color; ctx.lineWidth = isHov ? ls.width*2.5 : ls.width;
-    ctx.globalAlpha = (hovLine && !isHov) ? .4 : 1;
-    if (ls.dash) ctx.setLineDash(ls.dash); else ctx.setLineDash([]);
-    ctx.beginPath();
-    pts.forEach((p,i) => { if (i===0) ctx.moveTo(p.x,p.y); else { const prev=pts[i-1],mx=(prev.x+p.x)/2; ctx.bezierCurveTo(mx,prev.y,mx,p.y,p.x,p.y); } });
-    ctx.stroke(); ctx.setLineDash([]);
-    pts.forEach(p => { ctx.fillStyle=ls.color; ctx.beginPath(); ctx.arc(p.x,p.y,isHov?3.5:2.5,0,Math.PI*2); ctx.fill(); });
-    ctx.globalAlpha = 1;
-  });
-}
-
-window.addEventListener('themechange', () => { if (_chartMode==='bar') drawCostChart(); else drawLineChart(null,null,null); });
 
 /* ═══════════════════════════════════════════════════════════
    DOCS VIEWER
@@ -9471,6 +9122,9 @@ if (window.location.hash.startsWith('#xentry')) {
   location.replace('../knowledge/');
 } else if (_openAt === 'budget') {
   // Old #budget bookmarks open the standalone Ops cost screen (SYS1 M4.1 / D5).
+  location.replace('../ops/#cost');
+} else if (_openAt === 'analytics') {
+  // Old #analytics bookmarks open the same Ops cost screen (SYS1 D7).
   location.replace('../ops/#cost');
 } else {
 // Draw the sub-navigation for whichever destination we open on, so the strip is correct before

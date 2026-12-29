@@ -91,13 +91,13 @@ const sandbox = {
    evaluating to undefined — so the check fails for a reason unrelated to what it guards. That is
    how this suite went quietly red: the editor grew helpers, these lists did not, and thirteen
    checks reported a missing name instead of the behaviour they were written to catch. */
-const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','_STORAGE_FAMILY_JA','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
+const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_TYPES','isRoutine','SRC_CHIP','srcChip','_eyeWords','_jaWrap','_nickname','_tagHue','_ipShots','_IP_SUBJECTS',
   '_hpNum','_hpIsStopList','_IP_KIND','_IP_SOURCE','_ALIGN_H','_ALIGN_V','_CAL_KIND_JA',
   '_CAT_STATUS','_CAT_QUICK','_CAT_DOT','_MONEY_LABEL','_CAT_FMT','_CAT_FLAG','_CAT_MIN_SETTLED','_catFlag','_catNum','_opts','_SKELETON_FALLBACK',
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
-const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayTandemHtml','_todayUpcomingHtml','_jstDay','_todayRecentHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildArticleRows','_freshChip','_renderUsageKpis','_fmtBytes','_renderSettingsOverview','_renderRoutingTable','_renderRegisteredChannels','_showAssignAgentForm','_renderAssignAgentList','_toggleAgentOnChannel','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips','_storageFamily',
+const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayTandemHtml','_todayUpcomingHtml','_jstDay','_todayRecentHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildArticleRows','_freshChip','_renderSettingsOverview','_renderRoutingTable','_renderRegisteredChannels','_showAssignAgentForm','_renderAssignAgentList','_toggleAgentOnChannel','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips',
   // Helpers the editor renderers call, listed for the same reason as the consts above.
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
@@ -151,12 +151,12 @@ const run = (name, fn) => { try { const out = fn(); if (/undefined|\[object Obje
 
 run('_todayStatsHtml zero fail', () => {
   const h = api._todayStatsHtml({ pending:[T()], running:[], completed:[T(), T()], failed:[] }, 1240, 'JP');
-  if (!h.includes("navTo('analytics',true)")) throw new Error('stats strip tap must open analytics');
+  if (!h.includes("location.href='../ops/#cost'")) throw new Error('stats strip tap must open Ops 費用とモデル');
   if (!h.includes('dg-stat-val is-zero')) throw new Error('0 failures must render muted');
   if (h.includes('is-fail')) throw new Error('0 failures must not render red');
   if ((h.match(/class="dg-stat"/g) || []).length !== 3) throw new Error('今日 strip must have exactly 3 numbers (P1)');
   if (!h.includes('¥1,240') || !h.includes('今月') || !h.includes('進行中')) throw new Error('missing 進行中 or 今月 spend');
-  if (h.includes('エージェント')) throw new Error('agent count belongs in 分析, not 今日');
+  if (h.includes('エージェント')) throw new Error('agent count does not belong on 今日');
   return h;
 });
 run('_todayStatsHtml with fail + running', () => {
@@ -314,6 +314,19 @@ run('_buildArticleRows fresh', () => {
   try { const out = api._buildArticleRows(); if (!out.includes('期限切れ')) throw new Error('expired draft row has no chip'); return out; }
   finally { sandbox.CAT_ARTICLES.splice(0); }
 });
+// 旧「運用 > 分析」は Ops 費用とモデルへ移り、予定は Dash に残る (SYS1 D7).
+run('dash has no analytics page, keeps calendar', () => {
+  const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
+  for (const removed of ['page-analytics', "navTo('analytics'", 'cost-chart', 'priv-matrix']) {
+    if (html.includes(removed)) throw new Error(`dash/index.html still contains ${removed}`);
+  }
+  for (const removed of ['_loadAnalytics', '_initCharts', "['analytics','分析']", "navTo('analytics'"]) {
+    if (src.includes(removed)) throw new Error(`dash/app.js still contains ${removed}`);
+  }
+  if (!html.includes('id="page-calendar"') || !src.includes("['calendar','予定']")) throw new Error('運用 > 予定 must stay');
+  if (!src.includes("target === 'analytics') { location.href = '../ops/#cost'")) throw new Error('old analytics links must open Ops 費用とモデル');
+  return 'ok';
+});
 run('dash wiki has no quiz/vocab prompt controls', () => {
   const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
   for (const removed of ['wiki-fab', 'wiki-select-bar', 'showWikiMultiPrompt']) {
@@ -325,17 +338,6 @@ run('dash wiki has no quiz/vocab prompt controls', () => {
   return 'ok';
 });
 
-// _renderUsageKpis writes through _setText/DOM rather than returning markup, so the assertion is
-// that it does not throw. The never-measured path is the one that ships broken: storageUsage is
-// null until the daily cost report has run even once.
-run('_renderUsageKpis unmeasured', () => { sandbox.window._storageUsage = null; api._renderUsageKpis(); return 'ok'; });
-run('_renderUsageKpis measured',   () => {
-  sandbox.window._storageUsage = { ok:true, bytes:3.8e9, count:1240, measuredAt:new Date().toISOString(),
-    byPrefix:[{name:'heroes',bytes:3e9,count:900},{name:'diagrams',bytes:8e8,count:340}] };
-  api._renderUsageKpis(); return 'ok';
-});
-run('_renderUsageKpis failed',     () => { sandbox.window._storageUsage = { ok:false, reason:'no bucket' }; api._renderUsageKpis(); return 'ok'; });
-run('_fmtBytes scales',            () => [0, 512, 4096, 5.2e6, 3.8e9].map(api._fmtBytes).join(' '));
 // _renderSettingsOverview reads module globals and writes through the DOM; it also kicks off
 // _loadConnections, which is stubbed here since the assertion is about the synchronous summary.
 run('_renderSettingsOverview',     () => { api._renderSettingsOverview(); return String(store['settings-summary'] ?? store.last ?? 'ok'); });
