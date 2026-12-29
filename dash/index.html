@@ -187,16 +187,6 @@
     <div id="note-import-body"></div>
   </section>
 
-  <section class="page" id="page-docs" data-dest="system">
-    <div class="page-hd"><div class="page-title">ドキュメント</div></div>
-    <div class="docs-layout">
-      <div class="docs-tree-panel" id="docs-tree"></div>
-      <div class="docs-reader" id="docs-reader">
-        <div class="docs-welcome" data-i18n="docs-welcome">ドキュメントをツリーから選択</div>
-      </div>
-    </div>
-  </section>
-
   <!-- ── ARTICLES ───────────────────────────────── -->
   <section class="page" id="page-articles" data-dest="articles">
     <div class="page-hd">
@@ -713,16 +703,6 @@
 <!-- ═══════════════════════════════════════════════
      SCRIPTS
 ════════════════════════════════════════════════ -->
-<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
-<script>
-// Mermaid was pinned to the dark theme, so every diagram rendered dark-on-light for anyone using
-// the default light mode — which is most of the time. Follow the page instead.
-(function () {
-  const dark = document.documentElement.dataset.theme === 'dark'
-    || (!document.documentElement.dataset.theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
-})();
-</script>
 <script src="../shared/ui.js?v=204"></script>
 <!-- note-import.js before app.js: app.js opens the page in the URL hash (#note-import) while it loads. -->
 <script src="note-import.js?v=204"></script>

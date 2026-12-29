@@ -342,7 +342,6 @@ function _renderAll(d) {
   _renderLocationPill();
   _renderFlashList();
   _renderBadges();
-  _renderDocsTree(d.docs || []);
   _startAvatarAnimations();
 }
 
@@ -384,7 +383,8 @@ const DESTINATIONS = {
   // 知識 is a direct link to the standalone knowledge browser (../knowledge/, KNW1 D6).
   // 旧「X BOT」画面（dash/x-affiliate.js）は外し、X 発信は独立アプリ ../x/ へ移行（XBT1 M4.1）。
   ops:       { label: '運用', pages: [ ['overview','エージェント'], ['channels','チャンネル'], ['calendar','予定'] ] },
-  system:    { label: '設定', pages: [ ['settings','設定'], ['docs','ドキュメント'] ] },
+  // 旧「ドキュメント」画面は外し、構成図は hachi-core の docs/architecture/C4.ja.md へ（SYS1 M4.3）。
+  system:    { label: '設定', pages: [ ['settings','設定'] ] },
 };
 
 // Which page each destination was last left on, so returning to 運用 does not always dump you
@@ -414,6 +414,8 @@ function navTo(target, asPage = false) {
   if (target === 'budget') { location.href = '../ops/#cost'; return; }
   // 旧「運用 > 分析」も費用とモデルへ（SYS1 D7）。予定は Dash に残る。
   if (target === 'analytics') { location.href = '../ops/#cost'; return; }
+  // 旧「設定 > ドキュメント」は外したので設定へ（SYS1 M4.3）。
+  if (target === 'docs') { navTo('settings', true); return; }
   // 旧「X BOT」画面は独立 X 発信アプリ（../x/）へ移行済み（XBT1 M4.1）。
   if (target === 'x-affiliate' || String(target).startsWith('xentry')) { location.href = '../x/'; return; }
   // A detail sheet belongs to the page it was opened from; it stayed on top of the next page.
@@ -490,7 +492,6 @@ function _markScrollEdges(strip) {
 /* global _loadHeld */ // dash/held.js, loaded before this file
 /* global _loadNoteBatches */ // dash/note-batches.js, loaded before this file
 function _initPage(pageId) {
-  if (pageId === 'docs') _initDocsIfNeeded();
   if (pageId === 'calendar') _loadCalendar();
   if (pageId === 'articles') _loadTopics();
   if (pageId === 'hero-presets') _loadHeroPresets();
@@ -8227,8 +8228,6 @@ const _I18N = {
     'stat-failed':       '失敗',
     'stat-enabled':      '有効',
     'stat-pending':      '保留タスク',
-    // docs page
-    'docs-welcome':      'ドキュメントをツリーから選択',
     // inbox
     'inbox-sub':         '自動では実行できず、手元での対応に回されたもの',
     // channels page
@@ -8311,7 +8310,6 @@ const _I18N = {
     'stat-failed':       'Failed',
     'stat-enabled':      'Enabled',
     'stat-pending':      'Pending tasks',
-    'docs-welcome':      'Select a document from the tree',
     'inbox-sub':         'What the system could not do on its own and handed to you',
     'ch-routing':        'Routing',
     'set-save':          'Save',
@@ -8592,233 +8590,6 @@ function _renderBadges() {
     el.textContent = inboxCount || '';
     el.style.display = inboxCount > 0 ? '' : 'none';
   });
-}
-
-/* ═══════════════════════════════════════════════════════════
-   DOCS VIEWER
-══════════════════════════════════════════════════════════════ */
-let _docsInited = false, _activeDoc = null;
-
-function _renderDocsTree(sections) {
-  const el = document.getElementById('docs-tree'); if (!el) return;
-  if (!sections || !sections.length) { el.innerHTML = '<div class="docs-welcome" style="font-size:11px">No docs configured.</div>'; return; }
-  el.innerHTML = sections.map(sec => `
-    <div class="docs-section">
-      <div class="docs-section-label">${esc(sec.label || 'General')}</div>
-      ${(sec.docs || []).map(d => `<button class="docs-tree-item" data-doc-slug="${esc(d.slug||'')}" onclick="loadDoc(this,'${esc(d.slug||'')}','${esc(d.title||d.slug||'')}')">${esc(d.title||d.slug||'')}</button>`).join('')}
-    </div>`).join('');
-}
-
-async function _initDocsIfNeeded() {
-  if (_docsInited || !API_BASE) return;
-  _docsInited = true;
-  const el = document.getElementById('docs-tree');
-  if (el) el.innerHTML = '<div class="docs-welcome" style="font-size:11px">読み込み中…</div>';
-  try {
-    const res = await fetch(apiUrl('/api/docs/list'), { headers: _authHeaders() });
-    if (res.status === 401) { _handleUnauthorized(); return; }
-    const data = await res.json();
-    _renderDocsTree(data.sections || []);
-  } catch (e) {
-    if (el) el.innerHTML = `<div class="docs-welcome" style="font-size:11px;color:var(--error)">ドキュメントを読み込めませんでした</div>`;
-  }
-}
-
-async function loadDoc(btn, path, label) {
-  if (!path) return;
-  document.querySelectorAll('.docs-tree-item').forEach(b => b.classList.toggle('active', b === btn));
-  const reader = document.getElementById('docs-reader');
-  reader.innerHTML = '<div class="docs-loading">読み込み中…</div>';
-  try {
-    const res = await fetch(apiUrl(`/api/docs/file?slug=${encodeURIComponent(path)}`), { headers: _authHeaders() });
-    if (!res.ok) throw new Error(res.status);
-    const data = await res.json();
-    // Phone: list → document, one pane at a time, as in the wiki (the reader was an empty box under the list).
-    reader.innerHTML = `<button class="wiki-back" onclick="closeDocReading()">一覧にもどる</button>`
-      + `<div class="docs-content"><h1>${esc(label)}</h1>${_markdownToHtml(data.content || '')}</div>`;
-    document.querySelector('#page-docs .docs-layout')?.classList.add('reading');
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    if (window.mermaid) {
-      const nodes = reader.querySelectorAll('.mermaid');
-      if (nodes.length) mermaid.run({ nodes }).catch(() => {});
-    }
-  } catch (e) {
-    reader.innerHTML = `<div class="docs-welcome" style="color:var(--error)">読み込めませんでした: ${esc(e.message)}</div>`;
-  }
-}
-
-function closeDocReading() {
-  document.querySelector('#page-docs .docs-layout')?.classList.remove('reading');
-  document.querySelectorAll('.docs-tree-item').forEach(b => b.classList.remove('active'));
-}
-
-function _markdownToHtml(md) {
-  const blocks = [];
-
-  // Wiki files carry a YAML front-matter block (slug, entity_type, content_hash, …). It is
-  // storage metadata, not article text — rendered as markdown it becomes a horizontal rule
-  // followed by twenty lines of `key: value` before the reader reaches the first sentence.
-  md = String(md ?? '').replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
-
-  // ::: directive blocks. The news and editorial agents emit `:::callout 💡 TL;DR … :::end` for
-  // pull-outs; with no handler the fence markers printed as literal text around the paragraph.
-  md = md.replace(/^:::([a-z]+)[ \t]*(.*)\n([\s\S]*?)\n:::end[ \t]*$/gim, (_, kind, label, body) => {
-    const idx = blocks.length;
-    blocks.push(`<aside class="md-callout md-callout-${kind}">${
-      label.trim() ? `<div class="md-callout-label">${label.trim()}</div>` : ''
-    }<div class="md-callout-body">${_markdownToHtml(body.trim())}</div></aside>`);
-    return `\x00BLK${idx}\x00`;
-  });
-
-  // 1. Extract <details>/<summary> blocks (editorial agent uses these for collapsibles)
-  md = md.replace(/<details>([\s\S]*?)<\/details>/gi, (_, inner) => {
-    const idx = blocks.length;
-    const sum = inner.match(/<summary>([\s\S]*?)<\/summary>/i);
-    const body = inner.replace(/<summary>[\s\S]*?<\/summary>/i, '').trim();
-    const label = sum ? sum[1].trim() : 'Details';
-    blocks.push(`<details><summary>${label}</summary><div style="padding:8px 0">${_markdownToHtml(body)}</div></details>`);
-    return `\x00BLK${idx}\x00`;
-  });
-
-  // 2. Extract fenced code/mermaid blocks before any escaping
-  md = md.replace(/```(\w*)\r?\n([\s\S]*?)```/g, (_, lang, code) => {
-    const idx = blocks.length;
-    const safe = code.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n$/,'');
-    if (lang === 'mermaid') {
-      blocks.push(`<div class="mermaid">${safe}</div>`);
-    } else {
-      const cls = lang ? ` class="language-${lang}"` : '';
-      blocks.push(`<pre><code${cls}>${safe}</code></pre>`);
-    }
-    return `\x00BLK${idx}\x00`;
-  });
-
-  // 3. Fallback: bare "mermaid" keyword starting a line (context agent output without fences)
-  md = md.replace(/^mermaid\r?\n([\s\S]*?)(?=\n(?:##|#|\n|$))/gm, (_, diagram) => {
-    const idx = blocks.length;
-    const safe = diagram.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').trimEnd();
-    blocks.push(`<div class="mermaid">${safe}</div>`);
-    return `\x00BLK${idx}\x00`;
-  });
-
-  // HTML-escape remaining text
-  md = md.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-
-  const out = [], lines = md.split('\n');
-  let inUl = false, inOl = false, inPara = false, inBq = false;
-  const flush = () => {
-    if (inBq)  { out.push('</blockquote>'); inBq  = false; }
-    if (inUl)  { out.push('</ul>');  inUl  = false; }
-    if (inOl)  { out.push('</ol>');  inOl  = false; }
-    if (inPara){ out.push('</p>');   inPara = false; }
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^\x00BLK\d+\x00$/.test(line.trim())) { flush(); out.push(line.trim()); continue; }
-    if (!line.trim()) { flush(); continue; }
-
-    // Headings
-    const hm = line.match(/^(#{1,6}) (.+)$/);
-    if (hm) { flush(); out.push(`<h${hm[1].length}>${_inline(hm[2])}</h${hm[1].length}>`); continue; }
-
-    /* Tables.
-       A pipe row followed by a separator row (|---|---|). Without this the pipes survived
-       escaping and rendered as literal `| A | B |` lines inside a paragraph — so every table in
-       every document looked like a mistake. Detected here rather than in _inline because a table
-       spans lines, and consumed in one go so the row loop never sees its body. */
-    if (line.includes('|') && /^\s*\|?[\s:-]*-[\s:|-]*\|?\s*$/.test(lines[i + 1] ?? '')) {
-      const cells = (row) => row.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.trim());
-      // Alignment comes from the separator row's colons, the one piece of formatting a markdown
-      // table carries that a reader actually notices — numbers right, labels left.
-      const align = cells(lines[i + 1]).map((c) => (
-        /^:.*:$/.test(c) ? 'center' : /:$/.test(c) ? 'right' : /^:/.test(c) ? 'left' : ''
-      ));
-      const head = cells(line);
-      const body = [];
-      let j = i + 2;
-      for (; j < lines.length && lines[j].includes('|') && lines[j].trim(); j++) body.push(cells(lines[j]));
-
-      flush();
-      const th = head.map((c, n) => `<th${align[n] ? ` style="text-align:${align[n]}"` : ''}>${_inline(c)}</th>`).join('');
-      const rows = body.map((r) =>
-        `<tr>${r.map((c, n) => `<td${align[n] ? ` style="text-align:${align[n]}"` : ''}>${_inline(c)}</td>`).join('')}</tr>`
-      ).join('');
-      // Wide tables scroll inside their own container so the page body never scrolls sideways.
-      out.push(`<div class="md-table-wrap"><table class="md-table"><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table></div>`);
-      i = j - 1;
-      continue;
-    }
-
-    // Blockquote — group consecutive > lines into one <blockquote>
-    const bq = line.match(/^&gt; ?(.*)$/);
-    if (bq) {
-      if (inPara) { out.push('</p>'); inPara = false; }
-      if (inUl)   { out.push('</ul>'); inUl = false; }
-      if (inOl)   { out.push('</ol>'); inOl = false; }
-      if (!inBq)  { out.push('<blockquote>'); inBq = true; }
-      else out.push('<br>');
-      out.push(_inline(bq[1]));
-      continue;
-    }
-    if (inBq) { out.push('</blockquote>'); inBq = false; }
-
-    // HR
-    if (/^[-*_]{3,}$/.test(line.trim())) { flush(); out.push('<hr>'); continue; }
-
-    // Unordered list
-    const ul = line.match(/^\s*[-*+] (.+)$/);
-    if (ul) {
-      if (inPara) { out.push('</p>'); inPara = false; }
-      if (inOl)   { out.push('</ol>'); inOl = false; }
-      if (!inUl)  { out.push('<ul>'); inUl = true; }
-      out.push(`<li>${_inline(ul[1])}</li>`); continue;
-    }
-
-    // Ordered list
-    const ol = line.match(/^\s*\d+\. (.+)$/);
-    if (ol) {
-      if (inPara) { out.push('</p>'); inPara = false; }
-      if (inUl)   { out.push('</ul>'); inUl = false; }
-      if (!inOl)  { out.push('<ol>'); inOl = true; }
-      out.push(`<li>${_inline(ol[1])}</li>`); continue;
-    }
-
-    // Table header row (followed by separator)
-    if (line.startsWith('|') && (lines[i+1]||'').match(/^\|[-| :]+\|$/)) {
-      flush();
-      const cols = line.split('|').slice(1,-1);
-      out.push(`<table><thead><tr>${cols.map(c=>`<th>${_inline(c.trim())}</th>`).join('')}</tr></thead><tbody>`);
-      i++; continue; // skip separator line
-    }
-    // Table body row
-    if (line.startsWith('|') && line.endsWith('|') && out.length && (out[out.length-1].endsWith('</tr>') || out[out.length-1].endsWith('<tbody>'))) {
-      const cols = line.split('|').slice(1,-1);
-      out.push(`<tr>${cols.map(c=>`<td>${_inline(c.trim())}</td>`).join('')}</tr>`);
-      if (!(lines[i+1]||'').startsWith('|')) out.push('</tbody></table>');
-      continue;
-    }
-
-    // Regular paragraph text
-    if (inUl) { out.push('</ul>'); inUl = false; }
-    if (inOl) { out.push('</ol>'); inOl = false; }
-    if (!inPara) { out.push('<p>'); inPara = true; } else out.push('<br>');
-    out.push(_inline(line));
-  }
-  flush();
-
-  return out.join('').replace(/\x00BLK(\d+)\x00/g, (_, i) => blocks[+i]);
-}
-
-function _inline(text) {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    // Images before links: ![alt](src) also matches the link pattern, so links first would turn
-    // every image into a link with a stray leading "!".
-    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" loading="lazy">')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
 }
 
 /* ═══════════════════════════════════════════════════════════

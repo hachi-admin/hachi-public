@@ -878,8 +878,6 @@ html.dg .src-tag{
   background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink-2)
 }
 
-/* Docs back pill (shared by #page-docs) */
-html.dg .wiki-back{border-radius:999px;background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink)}
 @media (max-width:640px){
   html.dg .analytics-kpi-row{grid-template-columns:repeat(2,1fr);gap:10px}
   html.dg .an-kpi{padding:12px 14px;border-radius:20px}
@@ -948,16 +946,6 @@ html.dg .set-user.is-me{font-weight:700}
 html.dg .set-user-you{font-size:11px;font-weight:400;color:var(--dg-ink-3)}
 html.dg .src-tag.is-quiet{background:transparent;box-shadow:var(--sh-in);color:var(--dg-ink-3)}
 html.dg .admin-hint{font-size:12px;color:var(--dg-ink-3)}
-
-/* ドキュメント: the tree as quiet glass rows, the open doc as one glass reader */
-html.dg #page-docs .docs-tree-panel{border-radius:22px;-webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
-html.dg #page-docs .docs-section-label{font-size:12px;font-weight:600;color:var(--dg-ink-3);text-transform:none;letter-spacing:0}
-html.dg .docs-tree-item{border-radius:12px;color:var(--dg-ink-2);font-size:13px}
-html.dg .docs-tree-item:hover{background:rgba(60,60,67,.06);color:var(--dg-ink)}
-html.dg .docs-tree-item.active{background:var(--dg-glass2-bg);box-shadow:var(--sh-sm);color:var(--dg-ink);font-weight:700}
-/* on a phone the reader stays hidden until a doc is opened, so the tree gets the whole screen (as in Wiki) */
-@media (max-width:768px){html.dg #page-docs .docs-tree-panel{max-height:none;padding:12px 8px}}
-html.dg #page-docs .docs-reader{border-radius:22px;-webkit-backdrop-filter:var(--dg-glass-blur);backdrop-filter:var(--dg-glass-blur)}
 
 /* リポジトリ: pinned repos as glass tiles, the list as one glass card */
 html.dg .repo-new-sum{color:var(--dg-ink)!important;font-size:13px!important}
