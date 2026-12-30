@@ -112,5 +112,5 @@ export const createRef = (body) => post('/api/sites/refs', body);
 export const updateRef = (refId, body) => put(`/api/sites/refs/${id(refId)}`, body);
 export const deleteRef = (refId) => del(`/api/sites/refs/${id(refId)}`);
 
-/** Netlify publish. Not connected (or nothing publishable) comes back as { error }, not a throw. */
+/** GitHub Pages publish. Not connected (or nothing publishable) comes back as { error }, not a throw. */
 export const publishSite = (siteId) => request(`/api/sites/sites/${id(siteId)}/publish`, { method: 'POST', body: {}, allow409: true });

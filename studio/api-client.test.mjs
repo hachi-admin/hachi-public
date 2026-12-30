@@ -89,9 +89,9 @@ test('request: server error message becomes the Error message', async () => {
   await assert.rejects(api.overview(), /HTTP 500/);
 });
 
-test('publishSite: 409 (Netlify not connected) comes back as { error }', async () => {
-  replies.push(reply(409, { error: 'Netlify が未接続です' }));
-  assert.deepEqual(await api.publishSite('s1'), { error: 'Netlify が未接続です' });
+test('publishSite: 409 (GitHub Pages not connected) comes back as { error }', async () => {
+  replies.push(reply(409, { error: 'GitHub Pages が未接続です' }));
+  assert.deepEqual(await api.publishSite('s1'), { error: 'GitHub Pages が未接続です' });
   assert.equal(calls[0].url, `${api.DEFAULT_API}/api/sites/sites/s1/publish`);
   assert.equal(calls[0].method, 'POST');
 });
