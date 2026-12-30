@@ -97,7 +97,7 @@ const need = ['TASK_TYPE_LABELS','TASK_TO_AGENT_ID','STATUS_JA','_JA','ROUTINE_T
   'HP_CORE_KEYS','HP_GROUND_KEYS','HP_QUICK_KEYS','HP_DEAD_WITH_LINES','HP_VARIANT_LABEL',
   'HP_ROLE_LABELS','HP_SPLIT_LABELS','HP_SPLIT_SWATCH','HP_LINE_BLANK_ENUMS',
   'HP_VARIANT_KEYS','HP_VARIANT_LABELS'];
-const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayTandemHtml','_todayUpcomingHtml','_jstDay','_todayRecentHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildArticleRows','_freshChip','_renderSettingsOverview','_renderRoutingTable','_renderRegisteredChannels','_showAssignAgentForm','_renderAssignAgentList','_toggleAgentOnChannel','_markdownToHtml','_inline','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips',
+const fns  = ['_categoryTile','_categoryEditor','_buildCategoryCards','_catAlertStrip','_catResultsLine','_catResultsBlock','_catFlagTag','_formatStrip','_quickToggle','_moneyField','_priceHint','_catPatternGrid','_catTileMapBar','_todayStatsHtml','_todayTandemHtml','_todayUpcomingHtml','_jstDay','_todayRecentHtml','_taskTone','_taskAgentName','taskTitle','_taskCard','_routineGrid','_calTone','_calIcon','_inboxTone','_inboxCard','_inboxSheetHtml','_renderFactChecks','_buildArticleRows','_freshChip','_renderSettingsOverview','_renderRoutingTable','_renderRegisteredChannels','_showAssignAgentForm','_renderAssignAgentList','_toggleAgentOnChannel','_visualSection','_syncHpSummaries','_hpSpec','_hpControl','_renderStyleForm','_hpLines','_hpLineControl','_renderLineForm','_renderPreviewHits','_renderSampleTabs','_eyeTagChips',
   // Helpers the editor renderers call, listed for the same reason as the consts above.
   '_hpTypeOf','_hpStrokesCoreCtl','_hpGlowCoreCtl','_hpGroundNotice','_hpHighlightCtl','_hpPathAttr','_hpUnionCtl','_hpVariantMatches',
   '_hpObjectFields','_hpObjectAddRow','_hpArrayCtl','_hpStopListCtl',
@@ -401,29 +401,6 @@ run('_renderRegisteredChannels + assign form without _guildsData', () => {
   }
   return 'ok';
 });
-// The docs renderer had no table or image support; documents using them rendered as literal
-// pipes and stray "!". These assert the output actually contains the elements.
-run('_markdownToHtml table',   () => {
-  const out = api._markdownToHtml('# H\n\n| 種類 | 説明 |\n|---|---:|\n| A | 1 |\n| B | 2 |\n\nafter');
-  if (!/<table class="md-table">/.test(out)) throw new Error('no table element');
-  if (!/<th[^>]*>種類<\/th>/.test(out)) throw new Error('header cell missing');
-  if (!/text-align:right/.test(out)) throw new Error('alignment from separator row ignored');
-  if (/\|/.test(out.replace(/<[^>]+>/g, ''))) throw new Error('raw pipes leaked into the text');
-  if (!/after/.test(out)) throw new Error('content after the table was swallowed');
-  return 'ok';
-});
-run('_markdownToHtml no table', () => {
-  // A lone pipe in prose must not be mistaken for a table.
-  const out = api._markdownToHtml('a | b is not a table');
-  if (/<table/.test(out)) throw new Error('false positive table');
-  return 'ok';
-});
-run('_inline image',           () => {
-  const out = api._inline('![hero](https://x/y.png)');
-  if (!/<img src="https:\/\/x\/y.png" alt="hero"/.test(out)) throw new Error('image not rendered');
-  if (/<a /.test(out)) throw new Error('image was turned into a link');
-  return 'ok';
-});
 // The look section is new and reads CAT_META, which is empty until the meta endpoint answers —
 // the state every dashboard shows for a moment on load.
 const _section = (t, sum, body) => `<details><summary>${t}${sum}</summary>${body}</details>`;
@@ -451,11 +428,6 @@ run('_visualSection no meta',  () => {
   const saved = sandbox.CAT_META; sandbox.CAT_META = null;
   try { return api._visualSection({ id: 'c1', visual: {} }, _section).slice(0, 40); }
   finally { sandbox.CAT_META = saved; }
-});
-run('_inline link still works', () => {
-  const out = api._inline('[t](https://x)');
-  if (!/<a href="https:\/\/x"/.test(out)) throw new Error('link broken');
-  return 'ok';
 });
 
 /* The hero preset editor's collapsed sections.
@@ -1816,7 +1788,28 @@ let _nbFlowTest = null;
       for (const banned of ['#page-wiki', '#page-knowledge']) {
         if (css.includes(banned)) throw new Error(`${name} still references ${banned}`);
       }
-      if (!css.includes('.wiki-back')) throw new Error(`${name} lost .wiki-back needed by #page-docs`);
+    }
+    return 'ok';
+  });
+  run('docs screen removed from dash/ and old docs target sent to settings (SYS1 M4.3)', () => {
+    const html = fs.readFileSync(path.join(root, 'dash/index.html'), 'utf8');
+    for (const banned of ['page-docs', 'docs-tree', 'docs-reader', 'mermaid']) {
+      if (html.includes(banned)) throw new Error(`dash/index.html still references ${banned}`);
+    }
+    for (const banned of ["['docs','ドキュメント']", '/api/docs/', '_initDocsIfNeeded', '_renderDocsTree', 'loadDoc', '_markdownToHtml']) {
+      if (src.includes(banned)) throw new Error(`dash/app.js still references ${banned}`);
+    }
+    if (!src.includes("if (target === 'docs') { navTo('settings', true); return; }")) {
+      throw new Error('dash/app.js navTo must send the old docs target to settings');
+    }
+    if (!src.includes("const _openAt = location.hash.slice(1) === 'docs' ? 'settings' : location.hash.slice(1);")) {
+      throw new Error('dash/app.js init must open settings for an old #docs hash');
+    }
+    for (const f of ['dash/dashboard.css', 'shared/glass.css']) {
+      const css = fs.readFileSync(path.join(root, f), 'utf8');
+      for (const banned of ['#page-docs', '.docs-', '.wiki-back']) {
+        if (css.includes(banned)) throw new Error(`${f} still references ${banned}`);
+      }
     }
     return 'ok';
   });

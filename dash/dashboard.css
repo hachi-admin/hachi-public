@@ -1034,48 +1034,6 @@ body:has(.mob-more-sheet.open) .page-area{
 .qs-field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:140px}
 
 /* ══════════════════════════════════════════════════════════════
-   DOCS VIEWER
-══════════════════════════════════════════════════════════════ */
-.docs-layout{display:grid;grid-template-columns:220px 1fr;gap:14px;min-height:60vh;align-items:start}
-.docs-tree-panel{
-  background:var(--bg);box-shadow:var(--sh);border-radius:14px;
-  padding:14px 8px;overflow-y:auto;max-height:80vh;position:sticky;top:80px;align-self:start;
-}
-.docs-section{margin-bottom:8px}
-.docs-section-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--m2);padding:4px 8px 6px;}
-.docs-tree-item{
-  display:block;width:100%;text-align:left;background:none;border:none;
-  font-family:inherit;font-size:12px;color:var(--m);padding:7px 10px;
-  border-radius:8px;cursor:pointer;transition:background .12s,color .12s;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-.docs-tree-item:hover{background:color-mix(in srgb,var(--acc) 8%,transparent);color:var(--txt)}
-.docs-tree-item.active{box-shadow:var(--sh-press);color:var(--acc);font-weight:600}
-.docs-reader{background:var(--bg);box-shadow:var(--sh);border-radius:14px;padding:14px 24px;overflow-y:auto;max-height:80vh;}
-.docs-welcome{color:var(--m2);font-size:13px;padding:40px 0;text-align:center}
-.docs-loading{color:var(--m2);font-size:12px;padding:20px 0;text-align:center}
-.docs-content{font-size:13px;line-height:1.7;color:var(--txt)}
-.docs-content h1{font-size:20px;font-weight:800;color:var(--txt);margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--div)}
-.docs-content h2{font-size:16px;font-weight:700;color:var(--txt);margin:20px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--div)}
-.docs-content h3{font-size:14px;font-weight:700;color:var(--acc);margin:16px 0 6px}
-.docs-content h4{font-size:12px;font-weight:700;color:var(--m);margin:12px 0 4px;text-transform:uppercase;letter-spacing:.06em}
-.docs-content p{margin:8px 0}
-.docs-content ul,.docs-content ol{margin:8px 0 8px 20px}
-.docs-content li{margin:3px 0}
-.docs-content code{font-family:'SF Mono','Monaco','Courier New',monospace;font-size:11px;background:color-mix(in srgb,var(--d-sh) 30%,transparent);border-radius:4px;padding:1px 5px;color:var(--txt);}
-.docs-content pre{background:color-mix(in srgb,var(--d-sh) 25%,transparent);border-radius:12px;padding:12px 14px;overflow-x:auto;margin:10px 0;box-shadow:var(--sh-in);}
-.docs-content pre code{background:none;padding:0;font-size:11px}
-.docs-content table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12px}
-.docs-content th{background:color-mix(in srgb,var(--d-sh) 20%,transparent);color:var(--txt);font-weight:700;padding:8px 10px;text-align:left;border-bottom:1px solid var(--div)}
-.docs-content td{padding:7px 10px;border-top:1px solid color-mix(in srgb,var(--div) 50%,transparent)}
-.docs-content blockquote{box-shadow:var(--sh-in);padding:12px 14px;margin:10px 0;color:var(--m);border-radius:12px}
-.docs-content a{color:var(--acc)}
-.docs-content hr{border:none;border-top:1px solid var(--div);margin:16px 0}
-.docs-content strong{font-weight:700;color:var(--txt)}
-.docs-content .mermaid{background:color-mix(in srgb,var(--d-sh) 15%,transparent);border-radius:10px;padding:16px;margin:12px 0;overflow-x:auto;text-align:center}
-.docs-content .mermaid svg{max-width:100%;height:auto}
-
-/* ══════════════════════════════════════════════════════════════
    SETTINGS SIDEBAR LAYOUT
 ══════════════════════════════════════════════════════════════ */
 .settings-layout{display:grid;grid-template-columns:168px 1fr;gap:14px;align-items:start}
@@ -1189,7 +1147,6 @@ body:has(.mob-more-sheet.open) .page-area{
 }
 
 @media(min-width:768px) and (max-width:900px){
-  .docs-layout{grid-template-columns:190px 1fr}
   .settings-layout{grid-template-columns:148px 1fr}
   .nav-pill{font-size:.72rem;padding:0 10px}
 }
@@ -1229,9 +1186,6 @@ body:has(.mob-more-sheet.open) .page-area{
   .channel-cards{grid-template-columns:1fr}
   .page-title{font-size:15px}
   .cost-badge{display:none}
-  .docs-layout{grid-template-columns:1fr;min-height:unset}
-  .docs-tree-panel{max-height:160px;position:static;padding:10px 6px}
-  .docs-reader{max-height:none;min-height:50vh}
   /* Analytics page: collapse multi-column grids to 2/1 on phone */
   /* Detail overlay becomes a bottom sheet: full width, anchored to the thumb, not a floating
      box that leaves dead space above and below on a tall screen. */
@@ -1401,38 +1355,6 @@ body:has(.mob-more-sheet.open) .page-area{
 }
 
 /* ══════════════════════════════════════════════════════════════
-   WIKI — LIST → DETAIL ON A PHONE
-══════════════════════════════════════════════════════════════
-   Desktop keeps both panes: a permanently visible index beside the article is the point of a
-   wiki. A phone cannot hold both, and the old attempt — a 160px scroller stacked above the
-   reader — gave the index too little room to be useful, no way back to it once a page opened,
-   and the two panes overlapped, so the article showed through the list. One pane at a time. */
-.wiki-back{display:none}
-
-@media(max-width:767px){
-  /* Only the pane in play is in the layout at all, so nothing can overlap. */
-  #page-docs .docs-tree-panel{position:static;top:auto}
-  #page-docs .docs-layout > .docs-reader{display:none}
-  #page-docs .docs-layout.reading > .docs-tree-panel{display:none}
-  #page-docs .docs-layout.reading > .docs-reader{display:block}
-
-  .wiki-back{
-    display:inline-flex;align-items:center;gap:8px;
-    background:var(--bg);box-shadow:var(--sh-sm);border:none;border-radius:99px;
-    color:var(--acc);font-family:inherit;font-size:.72rem;font-weight:700;
-    padding:0 16px;height:36px;margin-bottom:14px;cursor:pointer;
-  }
-  .wiki-back::before{
-    content:'';width:14px;height:14px;background-color:currentColor;
-    -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;
-    -webkit-mask-size:contain;mask-size:contain;
-    -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 5.5L8 12l6.5 6.5'/%3E%3C/svg%3E");
-    mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 5.5L8 12l6.5 6.5'/%3E%3C/svg%3E");
-  }
-  .wiki-back:active{box-shadow:var(--sh-press)}
-}
-
-/* ══════════════════════════════════════════════════════════════
    AGENT CARD — WHAT IT IS, WHEN IT RUNS, WHAT IT COSTS
 ══════════════════════════════════════════════════════════════
    The card used to carry a name and an unlabelled bar, which said neither what the agent does
@@ -1455,23 +1377,6 @@ body:has(.mob-more-sheet.open) .page-area{
 /* Only an agent near its ceiling colours the number — that is the one state worth reacting to. */
 .acard-pct[data-hot]{color:var(--red)}
 .acard-cost{color:var(--m2)}
-
-/* ══════════════════════════════════════════════════════════════
-   MARKDOWN CALLOUTS
-══════════════════════════════════════════════════════════════
-   A pull-out is the one part of an article the reader is meant to be able to take without
-   reading the rest, so it sits in a well — pressed into the page rather than raised off it. */
-.md-callout{
-  background:var(--bg);box-shadow:var(--sh-in);border-radius:14px;
-  padding:14px 16px;margin:18px 0;
-}
-.md-callout-label{
-  font-size:.64rem;font-weight:700;color:var(--m);
-  letter-spacing:.06em;margin-bottom:8px;
-}
-.md-callout-body>*:first-child{margin-top:0}
-.md-callout-body>*:last-child{margin-bottom:0}
-.md-callout-body{font-size:.72rem;line-height:1.75;color:var(--txt)}
 
 /* Row actions are secondary to the row. At 36px with a full raised shadow the dismiss control
    was the heaviest thing in a task card — louder than the task it belonged to. */
@@ -2050,31 +1955,6 @@ body:has(.mob-more-sheet.open) .page-area{
 .agent-menu-what{
   display:block;font-size:.5rem;color:var(--m2);line-height:1.45;margin-top:2px;font-weight:600;
 }
-
-/* ── DOC TABLES ───────────────────────────────────────────────
-   The markdown renderer had no table support, so every table in every document rendered as
-   literal `| A | B |` lines. These are plain and quiet on purpose: a table in a reference
-   document is read, not admired. */
-.md-table-wrap{overflow-x:auto;margin:14px 0;border-radius:12px}
-.md-table{
-  border-collapse:collapse;width:100%;min-width:min(100%,420px);
-  font-size:.62rem;line-height:1.6;
-}
-.md-table th,.md-table td{
-  padding:8px 12px;text-align:left;vertical-align:top;
-}
-.md-table th{
-  font-weight:800;color:var(--txt);white-space:nowrap;
-  background:var(--bg);box-shadow:var(--sh-press);
-}
-.md-table td{color:var(--m)}
-/* Zebra striping instead of rules: the design system has no borders, and a grid of hairlines
-   against soft shadows reads as a rendering artefact. */
-.md-table tbody tr:nth-child(odd) td{background:color-mix(in srgb,var(--m2) 7%,transparent)}
-.md-table td code,.md-table th code{font-size:.92em;white-space:nowrap}
-
-/* Images in documents — a screenshot is worth the width it takes. */
-.docs-content img{max-width:100%;height:auto;border-radius:12px;margin:10px 0;box-shadow:var(--sh-out)}
 
 /* ── MAGAZINE COLOUR PICKER ───────────────────────────────────
    A swatch alongside a hex box rather than either alone. The picker is how you choose a colour;

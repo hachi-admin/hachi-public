@@ -30,7 +30,7 @@ export default [
         MutationObserver: 'readonly', IntersectionObserver: 'readonly', CustomEvent: 'readonly',
         FileReader: 'readonly', structuredClone: 'readonly',
         getComputedStyle: 'readonly', alert: 'readonly', confirm: 'readonly', prompt: 'readonly',
-        mermaid: 'readonly', Chart: 'readonly', process: 'readonly', CSS: 'readonly',
+        Chart: 'readonly', process: 'readonly', CSS: 'readonly',
         // Defined in shared/ui.js, which every page loads before its own script.
         esc: 'readonly', toggleTheme: 'readonly', shuffle: 'readonly',
       },
