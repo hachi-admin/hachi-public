@@ -29,3 +29,24 @@ export function siteCost(pages = []) {
 
 /** The pages of one site, from overview().pages. */
 export const pagesOf = (pages = [], siteId) => pages.filter((p) => p.siteId === siteId);
+
+/**
+ * Normalize publishing status from /api/sites/overview.
+ * Prefers overview.publish (GitHub Pages); falls back to legacy overview.netlify when the backend
+ * has not been updated yet.
+ */
+export function publishInfo(data) {
+  const src = data?.publish ?? data?.netlify ?? {};
+  const rawRepo = src.repo;
+  const repo = typeof rawRepo === 'string'
+    ? rawRepo.trim()
+    : rawRepo && typeof rawRepo === 'object' && rawRepo.owner && (rawRepo.repo || rawRepo.name)
+      ? `${String(rawRepo.owner).trim()}/${String(rawRepo.repo || rawRepo.name).trim()}`
+      : '';
+  return {
+    provider: src.provider || 'github-pages',
+    connected: !!src.connected,
+    repo,
+    baseUrl: typeof src.baseUrl === 'string' ? src.baseUrl.trim() : '',
+  };
+}

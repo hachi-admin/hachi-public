@@ -3,11 +3,11 @@
    ③ type catalogue (#/types), ④ delivery and publishing (#/deliver/:siteId).
 
    Every backend call goes through api-client.js; site state and cost come from state.js.
-   Look: studio.css (G3 clear prism). Spec: projects/web1/SPEC-THIN-BUILD.md and LOOK-G3.md.
+   Look: studio.css (G3 clear prism). Spec: projects/web1/SPEC-THIN-BUILD.md, SPEC-GITHUB-PAGES.md and LOOK-G3.md.
    ═══════════════════════════════════════════════════════════ */
 
-import * as api from './api-client.js?v=1';
-import { SITE_STATE_JA, siteState, siteCost, pagesOf } from './state.js?v=1';
+import * as api from './api-client.js?v=2';
+import { SITE_STATE_JA, siteState, siteCost, pagesOf, publishInfo } from './state.js?v=2';
 
 const doc = window.document;
 const $ = (id) => doc.getElementById(id);
@@ -30,6 +30,20 @@ function when(iso) {
   if (diff === 0) return `今日 ${hm}`;
   if (diff === 1) return `昨日 ${hm}`;
   return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+function whenDateTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  const now = new Date();
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0) return `今日 ${hm}`;
+  if (diff === 1) return `昨日 ${hm}`;
+  const prefix = d.getFullYear() === now.getFullYear() ? '' : `${d.getFullYear()}/`;
+  return `${prefix}${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 }
 
 function toast(msg, type = 'info') {
@@ -100,6 +114,10 @@ function renderSites(main) {
   const shown = S.filter === 'all' ? rows : rows.filter((r) => r.state === S.filter);
   const total = rows.reduce((sum, r) => sum + r.cost, 0);
   const chip = (key, label, n) => `<button class="chip${S.filter === key ? ' on' : ''}" data-filter="${key}">${label} ${n}</button>`;
+  const pub = publishInfo(d);
+  const pubTip = pub.connected
+    ? `GitHub Pages 接続済み${pub.repo ? `（${esc(pub.repo)}）` : ''} ・ 承認済みページを一括公開できます`
+    : 'GitHub Pages 未接続 ・ 単一HTML納品は設定不要ですぐ使えます';
 
   main.innerHTML = `
     ${S.newSite ? siteForm() : ''}
@@ -110,7 +128,7 @@ function renderSites(main) {
     </div>
     <div class="chips">${chip('all', 'すべて', rows.length)}${chip('review', '確認待ち', count('review'))}${chip('draft', '下書き', count('draft'))}${count('approved') ? chip('approved', '承認済み', count('approved')) : ''}${chip('published', '公開中', count('published'))}</div>
     <div class="cards">${shown.map(siteCard).join('') || `<div class="card empty">${rows.length ? 'この状態の案件はありません' : 'まだ案件がありません。「＋ 新しい案件」から作ります。'}</div>`}</div>
-    <div class="tip"><span class="dot ${d.netlify?.connected ? 'live' : ''}"></span>${d.netlify?.connected ? 'Netlify 接続済み ・ 承認済みページを一括公開できます' : 'Netlify 未接続 ・ 単一HTML納品は設定不要ですぐ使えます'}</div>`;
+    <div class="tip"><span class="dot ${pub.connected ? 'live' : ''}"></span><span>${pubTip}</span></div>`;
 
   $('new-site').onclick = () => { S.newSite = !S.newSite; renderSites(main); };
   main.querySelectorAll('[data-filter]').forEach((b) => { b.onclick = () => { S.filter = b.dataset.filter; renderSites(main); }; });
@@ -527,7 +545,12 @@ function renderDeliver(main, siteId) {
   const pages = sitePages(s.id);
   const state = siteState(pages);
   const ready = pages.filter((p) => LOCKED.has(p.status)).length;
-  const connected = !!S.data.netlify?.connected;
+  const pub = publishInfo(S.data);
+  const pubRows = [
+    pub.repo ? `<div class="pub-row"><span class="k">公開先リポジトリ</span><span class="v">${esc(pub.repo)}</span></div>` : '',
+    s.url ? `<div class="pub-row"><span class="k">公開済み URL</span><span class="v"><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(s.url)}</a></span></div>` : '',
+    s.publishedAt ? `<div class="pub-row"><span class="k">最終公開日時</span><span class="v">${esc(whenDateTime(s.publishedAt))}</span></div>` : '',
+  ].filter(Boolean).join('');
   header(brand('納品・公開'), statePill(state, SITE_STATE_JA[state]));
   const others = S.data.sites.filter((x) => x.id !== s.id && x.url);
 
@@ -550,14 +573,20 @@ function renderDeliver(main, siteId) {
       </div>
       <div class="stack">
         <div class="card">
-          <div class="between"><div class="card-title">Netlify 一括公開</div>${statePill(connected ? 'live' : '', connected ? '接続済み' : '未接続')}</div>
+          <div class="between"><div class="card-title">GitHub Pages 一括公開</div>${statePill(pub.connected ? 'live' : '', pub.connected ? '接続済み' : '未接続')}</div>
           <div class="between"><span class="label">公開対象（承認済みのみ）</span><span class="label num">${ready} / ${pages.length} ページ</span></div>
           <div class="bar"><i style="width:${pages.length ? Math.round((ready / pages.length) * 100) : 0}%"></i></div>
-          ${connected
-            ? `<div class="sub">承認済みのページを /URLの一部/ に公開します。未承認のページは公開されません。</div>
-               ${s.url ? `<div class="meta">公開中: <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(s.url)}</a>${s.publishedAt ? ` ・ ${when(s.publishedAt)}` : ''}</div>` : ''}
-               <div class="row"><button class="btn pri" id="dv-publish"${ready ? '' : ' disabled'}>${s.url ? '更新して公開' : '一括公開'}</button></div>`
-            : '<div class="sub">Netlify はまだつないでいません。公開 URL の自動発行を使うときは、つなぐかどうかを Tandem で確認します。それまでは単一 HTML 納品で渡せます。</div><div class="meta">未承認のページは公開されません</div>'}
+          ${pub.connected
+            ? `<div class="sub">承認済みのページを GitHub Pages に一括公開します。未承認のページは公開されません。</div>
+               ${pubRows ? `<div class="pub-info">${pubRows}</div>` : ''}
+               <div class="row">
+                 <button class="btn pri" id="dv-publish"${ready ? '' : ' disabled'}>${s.url ? '更新して公開' : '一括公開'}</button>
+                 ${s.url ? `<a class="btn" href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">公開ページを開く ↗</a>` : ''}
+               </div>
+               <div class="notes">公開後、反映まで30〜60秒かかる場合があります。</div>`
+            : `<div class="sub">GitHub Pages の公開先リポジトリがまだ設定されていません。設定が完了すると、承認済みページを確認用 URL（*.github.io）へ一括公開できます。それまでは単一 HTML 納品で渡せます。</div>
+               ${pubRows ? `<div class="pub-info">${pubRows}</div>` : ''}
+               <div class="meta">未承認のページは公開されません</div>`}
         </div>
         ${others.map((x) => `<div class="card"><div class="between"><div class="grow" style="min-width:0"><div class="card-title" style="font-size:14px">公開中の別案件: ${esc(x.name)}</div>
           <div class="meta"><span class="dot live"></span> ${esc(String(x.url).replace(/^https?:\/\//, ''))}</div></div><a class="btn sm" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener">開く ↗</a></div></div>`).join('')}
@@ -570,7 +599,9 @@ function renderDeliver(main, siteId) {
   if ($('dv-publish')) $('dv-publish').onclick = () => busy($('dv-publish'), async () => {
     const r = await api.publishSite(s.id);
     if (r.error) { toast(r.error, 'error'); return; }
-    await reload(); toast(`公開しました（${r.pages?.length ?? ready}ページ）`, 'success'); renderDeliver(main, s.id);
+    await reload();
+    toast(`公開しました（${r.pages?.length ?? ready}ページ）。反映まで30〜60秒かかる場合があります`, 'success');
+    renderDeliver(main, s.id);
   });
 }
 
