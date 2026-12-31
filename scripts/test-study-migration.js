@@ -214,9 +214,20 @@ test('root index.html removes quiz/ and vocab/ cards while keeping remaining app
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.equal(html.includes('href="quiz/"'), false);
   assert.equal(html.includes('href="vocab/"'), false);
-  for (const kept of ['href="sites/"', 'href="ops/"', 'href="dash/"']) {
+  for (const kept of ['href="studio/"', 'href="ops/"', 'href="dash/"']) {
     assert.equal(html.includes(kept), true, `missing ${kept}`);
   }
+});
+
+test('root index.html points to Hachi Studio (studio/) and legacy sites/ folder is removed', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal(html.includes('href="studio/"'), true, 'missing href="studio/"');
+  assert.equal(html.includes('Hachi Studio'), true, 'missing Hachi Studio title');
+  assert.equal(html.includes('GitHub Pages'), true, 'missing GitHub Pages description');
+  assert.equal(html.includes('href="sites/"'), false, 'legacy href="sites/" must be removed');
+  assert.equal(html.includes('Hachi Sites'), false, 'legacy Hachi Sites title must be removed');
+  assert.equal(/netlify/i.test(html), false, 'Netlify wording must be removed from index.html');
+  assert.equal(fs.existsSync(path.join(ROOT, 'sites')), false, 'legacy sites/ folder must be removed');
 });
 
 test('legacy quiz/ and vocab/ pages redirect to hachi-org.github.io/study/ without old login scripts', () => {

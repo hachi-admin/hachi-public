@@ -2,7 +2,7 @@
   "name": "hachi-public",
   "private": true,
   "scripts": {
-    "lint": "eslint dash/ shared/ sites/ studio/ ops/ knowledge/ x/ scripts/",
+    "lint": "eslint dash/ shared/ studio/ ops/ knowledge/ x/ scripts/",
     "test": "node --test studio/*.test.mjs knowledge/*.test.mjs x/*.test.mjs scripts/test-ops-client.js scripts/test-study-migration.js",
     "smoke": "node scripts/smoke-render.js && node scripts/smoke-ops.js"
   },
