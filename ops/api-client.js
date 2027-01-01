@@ -9,8 +9,8 @@
    Contract:
    - Strictly GET-only: no POST / PUT / PATCH / DELETE methods exist here.
    - Auth shares Dash's GitHub OAuth JWT (`localStorage['dash-jwt']`) and
-     API base resolution (`?api=` -> `localStorage['nogem-api']` -> default
-     Cloud Run URL).
+     API base resolution (shared/api-base.js: only allowed backends, `?api=`
+     -> `localStorage['nogem-api']` -> default Cloud Run URL).
    - Partial failures are isolated via `Promise.allSettled`.
    - `/api/workstations` 403 is never escalated to an app-wide auth error;
      it falls back to `{ forbidden: true }` inside the Mac card.
@@ -21,13 +21,12 @@
    ═══════════════════════════════════════════════════════════ */
 
 const OpsClient = (function () {
-  const DEFAULT_API_BASE = 'https://hachi-core-685554938840.asia-northeast1.run.app';
+  const DEFAULT_API_BASE = HachiApiBase.DEFAULT_API;
   const DEFAULT_MONTHLY_SEARCH_LIMIT = 4800;
   const WS_OFFLINE_MS = 2 * 60_000;
 
   const STORAGE_KEYS = Object.freeze({
     jwt: 'dash-jwt',
-    apiBase: 'nogem-api',
   });
 
   const ENDPOINTS = Object.freeze({
@@ -148,11 +147,6 @@ const OpsClient = (function () {
 
   function _stripTrailingSlashes(url) {
     return String(url || '').trim().replace(/\/+$/, '');
-  }
-
-  function _normalizeHttpOrigin(url) {
-    const cleaned = _stripTrailingSlashes(url);
-    return /^https?:\/\/[^/\s]+/i.test(cleaned) ? cleaned : '';
   }
 
   function _stripTokenParam(rawUrl) {
@@ -805,14 +799,12 @@ const OpsClient = (function () {
 
     function resolveApiBase() {
       if ('apiBase' in env) return _stripTrailingSlashes(env.apiBase);
-      const fromQuery = _normalizeHttpOrigin(_searchParams().get('api'));
-      if (fromQuery) {
-        _storageSet(STORAGE_KEYS.apiBase, fromQuery);
-        return fromQuery;
-      }
-      const fromStorage = _normalizeHttpOrigin(_storageGet(STORAGE_KEYS.apiBase));
-      if (fromStorage) return fromStorage;
-      return DEFAULT_API_BASE;
+      const loc = getLocation();
+      return HachiApiBase.resolve({
+        search: _searchParams().toString(),
+        pageHref: loc && typeof loc.href === 'string' ? loc.href : '',
+        storage: getStorage(),
+      });
     }
 
     function captureAuthToken() {

@@ -1,20 +1,16 @@
 /* Bumped with every change to a cached asset — see scripts/check-asset-version.js. */
-const DASH_BUILD = '200';
+const DASH_BUILD = '201';
 
 /* ═══════════════════════════════════════════════════════════
    app.js — hachi Dashboard (static GitHub Pages edition)
    Auth: GitHub OAuth → JWT stored in localStorage.
-   API_BASE read from ?api=... URL param; no key in URLs.
-   Local dev (no ?api=): direct /api/... calls, no auth guard.
+   API_BASE from shared/api-base.js: only allowed backends (?api= is checked, never trusted).
    ═══════════════════════════════════════════════════════════ */
 
 /* ── Config from URL ─────────────────────────────────────── */
 const _params = new URLSearchParams(window.location.search);
-// Persist api= param so the URL is bookmarkable without query strings.
-// Default to the production Cloud Run URL so no manual setup is needed.
-const _DEFAULT_API = 'https://hachi-core-685554938840.asia-northeast1.run.app';
-const API_BASE = (_params.get('api') || localStorage.getItem('nogem-api') || _DEFAULT_API).replace(/\/$/, '');
-if (_params.get('api')) localStorage.setItem('nogem-api', _params.get('api')); // persist override
+// The login token goes to API_BASE, so it is only ever an allowed backend (shared/api-base.js).
+const API_BASE = HachiApiBase.resolve({ search: window.location.search, pageHref: window.location.href, storage: localStorage });
 
 // If /auth/callback redirected here with ?token=, store it and clean the URL.
 (function _handleAuthReturn() {
@@ -246,8 +242,7 @@ async function loadDashboard() {
         <div class="dash-error-title">ダッシュボードの読み込みに失敗しました</div>
         <div class="dash-error-msg">${esc(err.message)}</div>
         <div class="dash-error-hint">
-          バックエンド <code>${API_BASE}</code> に接続できることを確認してください。<br>
-          別のバックエンドを使用する場合は <code>?api=https://your-cloud-run-url</code> をURLに追加してください。
+          バックエンド <code>${API_BASE}</code> に接続できることを確認してください。
         </div>
         <button class="save-btn" style="margin-top:14px" onclick="loadDashboard()">再試行</button>
       </div>`;

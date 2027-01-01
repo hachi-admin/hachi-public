@@ -12,14 +12,17 @@
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const clientSrc = read('ops/api-client.js');
 const uiSrc = read('ops/ops.js');
 
 // Both are classic browser scripts. Run them with no document so ops.js does not boot.
+// shared/api-base.js is loaded before them on the page, as here.
+const HachiApiBase = createRequire(import.meta.url)('../shared/api-base.js');
 const sandbox = {};
-const OpsClient = new Function('globalThis', `${clientSrc}\nreturn OpsClient;`)(sandbox);
+const OpsClient = new Function('globalThis', 'HachiApiBase', `${clientSrc}\nreturn OpsClient;`)(sandbox, HachiApiBase);
 const OpsUI = new Function('globalThis', `${uiSrc}\nreturn OpsUI;`)(sandbox);
 
 const NOW = Date.parse('2026-12-24T00:40:00Z');

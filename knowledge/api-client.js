@@ -5,10 +5,12 @@
    section 5). Nothing here writes; add, block and merge are Tandem question cards (KNW1 D3).
 
    Login is Dash's: GitHub OAuth, allowlisted users only, token in localStorage 'dash-jwt' on this
-   origin. ?api= picks another backend (remembered as 'nogem-api', like studio/).
+   origin. ?api= may only pick an allowed backend (shared/api-base.js).
    ═══════════════════════════════════════════════════════════ */
 
-export const DEFAULT_API = 'https://hachi-core-685554938840.asia-northeast1.run.app';
+import '../shared/api-base.js';
+
+export const DEFAULT_API = globalThis.HachiApiBase.DEFAULT_API;
 
 // Swappable for tests (node has no window); in the browser these are the real globals.
 const browser = typeof window !== 'undefined';
@@ -23,9 +25,9 @@ let base = DEFAULT_API;
 
 export function configure(opts = {}) {
   for (const k of ['fetch', 'storage', 'location', 'history', 'redirect']) if (opts[k]) env[k] = opts[k];
-  const fromUrl = env.location ? new URLSearchParams(env.location.search).get('api') : null;
-  if (fromUrl) env.storage?.setItem('nogem-api', fromUrl);
-  base = (opts.base || fromUrl || env.storage?.getItem('nogem-api') || DEFAULT_API).replace(/\/$/, '');
+  base = opts.base
+    ? opts.base.replace(/\/$/, '')
+    : globalThis.HachiApiBase.resolve({ search: env.location?.search, pageHref: env.location?.href, storage: env.storage });
   return base;
 }
 

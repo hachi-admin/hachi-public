@@ -10,9 +10,7 @@
    ═══════════════════════════════════════════════════════════ */
 
 const _params = new URLSearchParams(window.location.search);
-const _DEFAULT_API = 'https://hachi-core-685554938840.asia-northeast1.run.app';
-const API_BASE = (_params.get('api') || localStorage.getItem('nogem-api') || _DEFAULT_API).replace(/\/$/, '');
-if (_params.get('api')) localStorage.setItem('nogem-api', _params.get('api'));
+const API_BASE = HachiApiBase.resolve({ search: window.location.search, pageHref: window.location.href, storage: localStorage });
 
 (function _authReturn() {
   const token = _params.get('token');
