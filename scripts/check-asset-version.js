@@ -30,10 +30,10 @@ try {
 
 // Each page and the cached files it loads with a ?v=. A change to any of them must bump that page.
 const PAGES = [
-  { page: 'dash/index.html', assets: ['dash/app.js', 'dash/dashboard.css', 'shared/neu.css', 'shared/ui.js'],
-    pattern: /(?:app\.js|dashboard\.css|neu\.css|ui\.js)\?v=(\d+)/g },
-  { page: 'ops/index.html', assets: ['ops/ops.js', 'ops/api-client.js', 'ops/ops.css'],
-    pattern: /(?:ops\.js|api-client\.js|ops\.css)\?v=(\d+)/g },
+  { page: 'dash/index.html', assets: ['dash/app.js', 'dash/dashboard.css', 'shared/neu.css', 'shared/ui.js', 'shared/api-base.js'],
+    pattern: /(?:app\.js|dashboard\.css|neu\.css|ui\.js|api-base\.js)\?v=(\d+)/g },
+  { page: 'ops/index.html', assets: ['ops/ops.js', 'ops/api-client.js', 'ops/ops.css', 'shared/api-base.js'],
+    pattern: /(?:ops\.js|api-client\.js|ops\.css|api-base\.js)\?v=(\d+)/g },
 ];
 
 const versionOf = (src, pattern) => {

@@ -33,6 +33,8 @@ export default [
         Chart: 'readonly', process: 'readonly', CSS: 'readonly',
         // Defined in shared/ui.js, which every page loads before its own script.
         esc: 'readonly', toggleTheme: 'readonly', shuffle: 'readonly',
+        // Defined in shared/api-base.js, which Dash, Sites and Ops load before their own scripts.
+        HachiApiBase: 'readonly',
       },
     },
     linterOptions: { reportUnusedDisableDirectives: true },

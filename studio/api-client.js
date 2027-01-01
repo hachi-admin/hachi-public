@@ -9,7 +9,9 @@
    origin (same as sites/sites.js). Responses are the server's JSON as is; errors are Error(message).
    ═══════════════════════════════════════════════════════════ */
 
-export const DEFAULT_API = 'https://hachi-core-685554938840.asia-northeast1.run.app';
+import '../shared/api-base.js';
+
+export const DEFAULT_API = globalThis.HachiApiBase.DEFAULT_API;
 
 // Swappable for tests (node has no window); in the browser these are the real globals.
 const browser = typeof window !== 'undefined';
@@ -24,15 +26,15 @@ const env = {
 let base = DEFAULT_API;
 
 /**
- * Pick the API base (?api= wins and is remembered, then localStorage 'nogem-api', then Cloud Run).
+ * Pick the API base with shared/api-base.js (only allowed backends: ?api=, then 'nogem-api', then Cloud Run).
  * `base` forces one; the other options replace the browser globals in tests.
  * `onAuth(kind)` is told 'login' (about to go to GitHub) or 'forbidden' so the screen can say so.
  */
 export function configure(opts = {}) {
   for (const k of ['fetch', 'storage', 'location', 'history', 'redirect', 'onAuth']) if (opts[k]) env[k] = opts[k];
-  const fromUrl = env.location ? new URLSearchParams(env.location.search).get('api') : null;
-  if (fromUrl) env.storage?.setItem('nogem-api', fromUrl);
-  base = (opts.base || fromUrl || env.storage?.getItem('nogem-api') || DEFAULT_API).replace(/\/$/, '');
+  base = opts.base
+    ? opts.base.replace(/\/$/, '')
+    : globalThis.HachiApiBase.resolve({ search: env.location?.search, pageHref: env.location?.href, storage: env.storage });
   return base;
 }
 export const apiBase = () => base;

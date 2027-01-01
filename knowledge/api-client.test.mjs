@@ -47,10 +47,10 @@ test('403, 429 and other errors read plainly', async () => {
   await assert.rejects(api.node('z'), /not found/);
 });
 
-test('?token= is stored and removed; ?api= is remembered', () => {
-  setup({ href: 'https://x.test/knowledge/?token=NEW&api=http://localhost:9/#q=a', jwt: '' });
+test('?token= is stored and removed; an allowed ?api= is remembered', () => {
+  setup({ href: 'http://localhost:5500/knowledge/?token=NEW&api=http://localhost:9/#q=a', jwt: '' });
   assert.equal(api.captureToken(), true);
   assert.equal(store['dash-jwt'], 'NEW');
-  assert.equal(store['nogem-api'], 'http://localhost:9/');
+  assert.equal(store['nogem-api'], 'http://localhost:9');
   assert.equal(api.signedIn(), true);
 });

@@ -7,6 +7,7 @@ let calls, store, redirects, authEvents, replies;
 const storage = {
   getItem: (k) => (k in store ? store[k] : null),
   setItem: (k, v) => { store[k] = String(v); },
+  removeItem: (k) => { delete store[k]; },
 };
 const reply = (status, body, type = 'json') => ({
   status, ok: status >= 200 && status < 300,
@@ -29,15 +30,32 @@ test('configure: default base is Cloud Run', () => {
   assert.equal(setup(), api.DEFAULT_API);
 });
 
-test('configure: ?api= wins, is remembered and loses its trailing slash', () => {
-  assert.equal(setup({ href: 'https://x.test/studio/?api=http://localhost:9999/' }), 'http://localhost:9999');
-  assert.equal(store['nogem-api'], 'http://localhost:9999/');
+test('configure: ?api= may only name the Cloud Run backend; the token never goes anywhere else', () => {
+  const page = 'https://hachi-org.github.io/studio/';
+  assert.equal(setup({ href: `${page}?api=${api.DEFAULT_API}/` }), api.DEFAULT_API);
+  assert.equal(store['nogem-api'], api.DEFAULT_API);
+  for (const bad of ['https://evil.example', `${api.DEFAULT_API}.example.com`, api.DEFAULT_API.replace('https:', 'http:'),
+    'http://localhost:9999', '::not a url::']) {
+    assert.equal(setup({ href: `${page}?api=${encodeURIComponent(bad)}` }), api.DEFAULT_API, bad);
+    assert.equal(store['nogem-api'], undefined, bad);
+  }
+  replies.push(reply(200, {}));
+  return api.overview().then(() => assert.ok(calls[0].url.startsWith(`${api.DEFAULT_API}/`)));
 });
 
-test('configure: remembered nogem-api is used when there is no ?api=', () => {
+test('configure: a remembered unknown backend is removed', () => {
   setup();
-  store['nogem-api'] = 'http://localhost:7000';
-  assert.equal(api.configure({}), 'http://localhost:7000');
+  store['nogem-api'] = 'https://stored.example';
+  assert.equal(api.configure({}), api.DEFAULT_API);
+  assert.equal(store['nogem-api'], undefined);
+});
+
+test('configure: on a localhost page, ?api= and a remembered localhost backend work', () => {
+  assert.equal(setup({ href: 'http://localhost:5500/studio/?api=http://localhost:9999/' }), 'http://localhost:9999');
+  assert.equal(store['nogem-api'], 'http://localhost:9999');
+  setup({ href: 'http://127.0.0.1:5500/studio/' });
+  store['nogem-api'] = 'http://127.0.0.1:7000';
+  assert.equal(api.configure({}), 'http://127.0.0.1:7000');
 });
 
 test('captureToken: stores ?token= and removes it from the URL', () => {

@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 
+const HachiApiBase = createRequire(import.meta.url)('../shared/api-base.js');
 const clientSource = fs.readFileSync(new URL('../ops/api-client.js', import.meta.url), 'utf8');
 
-function loadOpsClient(extraGlobals = {}) {
+function loadOpsClient(globals = {}) {
+  const extraGlobals = { HachiApiBase, ...globals };
   const keys = Object.keys(extraGlobals);
   const values = keys.map((k) => extraGlobals[k]);
   // Run in the host realm with shadowed globals so cross-realm Array prototypes never diverge.
@@ -109,37 +112,48 @@ test('GET-only contract: no mutating methods on OpsClient and all requests use G
 
 /* ── 2. API base resolution & ?token= capture ────────────── */
 
-test('API base resolution follows ?api= -> localStorage[nogem-api] -> default Cloud Run URL', () => {
-  // Default Cloud Run URL
+test('API base: only the Cloud Run origin is accepted; anything else falls back and is not kept', () => {
+  const DEFAULT = 'https://hachi-core-685554938840.asia-northeast1.run.app';
+  const resolve = (pageUrl, stored) => {
+    const storage = createMemoryStorage(stored === undefined ? {} : { 'nogem-api': stored });
+    const { location, history } = createLocationAndHistory(pageUrl);
+    return { base: OpsClient.createOpsClient({ storage, location, history }).resolveApiBase(), storage };
+  };
+  const OPS = 'https://hachi-admin.github.io/hachi-public/ops/';
+  assert.equal(resolve(OPS).base, DEFAULT);
+  // The real backend in ?api= is accepted (trailing slashes dropped) and remembered
   {
-    const storage = createMemoryStorage();
-    const { location, history } = createLocationAndHistory('https://hachi-admin.github.io/hachi-public/ops/');
-    const client = OpsClient.createOpsClient({ storage, location, history });
-    assert.equal(client.resolveApiBase(), 'https://hachi-core-685554938840.asia-northeast1.run.app');
+    const { base, storage } = resolve(`${OPS}?api=${DEFAULT}///`);
+    assert.equal(base, DEFAULT);
+    assert.equal(storage.getItem('nogem-api'), DEFAULT);
   }
-  // Stored nogem-api
-  {
-    const storage = createMemoryStorage({ 'nogem-api': 'https://stored.example.run.app/' });
-    const { location, history } = createLocationAndHistory('https://hachi-admin.github.io/hachi-public/ops/');
-    const client = OpsClient.createOpsClient({ storage, location, history });
-    assert.equal(client.resolveApiBase(), 'https://stored.example.run.app');
+  // Unknown, look-alike, http: and broken values never become the base and are never stored
+  for (const bad of [
+    'https://override.example.run.app',
+    `${DEFAULT}.example.com`,
+    'https://hachi-core-685554938840.asia-northeast1.run.app@evil.example',
+    DEFAULT.replace('https:', 'http:'),
+    'http://localhost:8080',
+    'javascript:alert(1)',
+    'not a url',
+  ]) {
+    const { base, storage } = resolve(`${OPS}?api=${encodeURIComponent(bad)}`);
+    assert.equal(base, DEFAULT, bad);
+    assert.equal(storage.getItem('nogem-api'), null, bad);
   }
-  // Query ?api= overrides stored and persists
+  // A remembered unknown backend is removed
   {
-    const storage = createMemoryStorage({ 'nogem-api': 'https://stored.example.run.app' });
-    const { location, history } = createLocationAndHistory('https://hachi-admin.github.io/hachi-public/ops/?api=https://override.example.run.app///');
-    const client = OpsClient.createOpsClient({ storage, location, history });
-    assert.equal(client.resolveApiBase(), 'https://override.example.run.app');
-    assert.equal(storage.getItem('nogem-api'), 'https://override.example.run.app');
-  }
-  // Invalid scheme in ?api= is ignored and falls back safely
-  {
-    const storage = createMemoryStorage();
-    const { location, history } = createLocationAndHistory('https://hachi-admin.github.io/hachi-public/ops/?api=javascript:alert(1)');
-    const client = OpsClient.createOpsClient({ storage, location, history });
-    assert.equal(client.resolveApiBase(), 'https://hachi-core-685554938840.asia-northeast1.run.app');
+    const { base, storage } = resolve(OPS, 'https://stored.example.run.app/');
+    assert.equal(base, DEFAULT);
     assert.equal(storage.getItem('nogem-api'), null);
   }
+  // On a localhost page, a localhost backend works (local tests and shots.mjs)
+  {
+    const { base, storage } = resolve('http://localhost:5500/ops/?api=http://localhost:8080/');
+    assert.equal(base, 'http://localhost:8080');
+    assert.equal(storage.getItem('nogem-api'), 'http://localhost:8080');
+  }
+  assert.equal(resolve('http://127.0.0.1:5500/ops/', 'http://127.0.0.1:9').base, 'http://127.0.0.1:9');
 });
 
 test('?token= is persisted to localStorage[dash-jwt] and stripped from URL via history.replaceState', () => {
